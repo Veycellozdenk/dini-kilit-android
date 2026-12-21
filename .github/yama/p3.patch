@@ -1,0 +1,47 @@
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index 650d916..a59452d 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -901,4 +901,3 @@ object Degistirici {
+         val pr = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE)
+-        if (pr.getBoolean("baskasiAldi", false)) return true
+-        if (!pr.contains("bizimAna")) return false
++        if (!pr.contains("bizimAna")) return pr.getBoolean("baskasiAldi", false)
+         val wm = WallpaperManager.getInstance(ctx)
+@@ -908,4 +907,5 @@ object Degistirici {
+         val anaBizde = s == pr.getInt("bizimAna", -1)
+-        // Kullanıcı canlı duvar kâğıdımızı yeniden seçtiyse (yeni sistem kimliği, paket bizim) en son eklenen yine bu uygulamadır.
++        // Kullanıcı canlı duvar kâğıdımızı yeniden seçtiyse (yeni sistem kimliği, paket bizim) en son eklenen yine bu uygulamadır (beklemedeyse de).
+         if (canli && !anaBizde) { kimlikKaydet(ctx); return false }
++        if (pr.getBoolean("baskasiAldi", false)) return true
+         val degisti = !anaBizde || l != pr.getInt("bizimKilit", -1) || (pr.getBoolean("bizimCanli", false) && !canli)
+@@ -1249,2 +1249,7 @@ class Egim {
+ }
++/** Eğim sensörü: telefonda yerçekimi sensörü (el titremesinden arınmış), yoksa ivmeölçer. Emülatör testi ivmeölçeri zorlayabilir. */
++fun egimSensoru(ctx: Context, sm: SensorManager?): Sensor? {
++    val ivme = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getBoolean("ivmeSensoru", false)
++    return (if (ivme) null else sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
++}
+ /** Arka plan büyütmesi (kayma payı): Az / Orta / Çok. Ön katman (kişi) arka planın bu oranı kadar kayar. */
+@@ -1324,3 +1329,3 @@ class ParallaxDuvar : WallpaperService() {
+                 hareket = Store(this@ParallaxDuvar).parallaxAcik
+-                val s = if (hareket) sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) else null
++                val s = if (hareket) egimSensoru(this@ParallaxDuvar, sm) else null
+                 if (s != null) sm?.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
+@@ -1437,3 +1442,6 @@ class MainActivity : AppCompatActivity() {
+             val mx = iv.width * (iv.scaleX - 1f) / 2f; val my = iv.height * (iv.scaleY - 1f) / 2f
+-            iv.translationX = egim.x * mx; iv.translationY = -egim.y * my
++            val tx = egim.x * mx; val ty = -egim.y * my
++            // Yarım pikselden küçük değişimde yeniden çizilmez: ekran boşa yenilenmez (pil) ve arayüz boşta kalır.
++            if (abs(tx - iv.translationX) < .5f && abs(ty - iv.translationY) < .5f) return
++            iv.translationX = tx; iv.translationY = ty
+             onizlemeOn?.let { o -> o.translationX = iv.translationX * ON_KAYMA; o.translationY = iv.translationY * ON_KAYMA }
+@@ -1445,3 +1453,3 @@ class MainActivity : AppCompatActivity() {
+         sm = getSystemService(SENSOR_SERVICE) as? SensorManager
+-        if (st.parallaxAcik) (sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER))?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
++        if (st.parallaxAcik) egimSensoru(this, sm)?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
+         // Duvar kâğıdını başka uygulama değiştirdiyse bu uygulama durmuştur: kullanıcıya nasıl devam edeceği söylenir.
+@@ -1503,2 +1511,3 @@ class MainActivity : AppCompatActivity() {
+         if (intent.hasExtra("kilitResmi")) getSharedPreferences("kilit", MODE_PRIVATE).edit().putBoolean("kilitResmi", intent.getBooleanExtra("kilitResmi", false)).commit()
++        if (intent.hasExtra("ivmeSensoru")) getSharedPreferences("kilit", MODE_PRIVATE).edit().putBoolean("ivmeSensoru", intent.getBooleanExtra("ivmeSensoru", false)).commit() // test: emülatörde eğim ivmeölçerden
+         if (intent.hasExtra("telSaat")) st.telSaat = intent.getIntExtra("telSaat", 0)
