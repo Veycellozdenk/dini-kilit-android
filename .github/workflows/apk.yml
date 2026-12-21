@@ -72,6 +72,11 @@ jobs:
             adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei sayfa 0; sleep 6; bash .github/dokun.sh "Şimdi uygula"; sleep 10
             adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 8; adb exec-out screencap -p > 15_yeniden_uygulandi_kilit.png
             sleep 61; adb exec-out screencap -p > 16_yeniden_uygulandi_1dk_sonra.png; adb shell wm dismiss-keyguard; sleep 2
+            adb shell am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.ParallaxDuvar; sleep 6; adb exec-out screencap -p > 30_parallax_secici.png
+            adb shell input tap 540 2248; sleep 3; adb exec-out screencap -p > 30b_parallax_nereye.png; adb shell input tap 540 1353; sleep 6
+            adb shell input keyevent 3; sleep 4; adb emu sensor set acceleration 0:9.81:0; sleep 3; adb exec-out screencap -p > 31_parallax_duz.png
+            adb emu sensor set acceleration 4:9:0; sleep 0.2; adb exec-out screencap -p > 32a_egik_0_2sn.png; sleep 0.4; adb exec-out screencap -p > 32b_egik_0_6sn.png; sleep 2; adb exec-out screencap -p > 32c_egik_2_6sn.png
+            adb emu sensor set acceleration 0:9.81:0; sleep 3; adb exec-out screencap -p > 33_geri_duz.png
             adb logcat -d | grep -iE "AndroidRuntime|FATAL|Vakit" | tail -60 > logcat.txt; true
       - uses: actions/upload-artifact@v4
         with:
