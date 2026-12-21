@@ -1,5 +1,5 @@
 """Seçilen adayları (aday.json numaraları) indirir: dikey 3:5 kırpma, en çok 2304x3840 (4K yükseklik), eski fotoğrafları değiştirir."""
-import json, sys, os, io, glob, urllib.request
+import json, sys, os, io, glob, time, urllib.request
 from PIL import Image
 UA = {"User-Agent": "HuzurKilitBuild/1.1 (GitHub Actions; contact via repository)"}
 aday = {a["no"]: a for a in json.load(open(sys.argv[1]))}
@@ -20,8 +20,14 @@ for n in secim:
         if url is None:
             import urllib.parse
             url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(a["dosya"][5:])
-        b = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180).read()
+        b = None
+        for dene in range(6):  # Wikimedia 429 (çok istek) verirse bekleyip yeniden dener
+            try: b = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180).read(); break
+            except Exception as e:
+                print("tekrar", n, dene, e); time.sleep(15 * (dene + 1))
+        if b is None: raise RuntimeError("6 denemede indirilemedi")
         im = Image.open(io.BytesIO(b)).convert("RGB")
+        time.sleep(3)
     except Exception as e:
         print("indirilemedi", n, e); continue
     if im.height > 3840: im = im.resize((round(im.width * 3840 / im.height), 3840), Image.LANCZOS)
