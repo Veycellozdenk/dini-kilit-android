@@ -66,6 +66,12 @@ jobs:
             adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 10_kilit_ekrani.png
             sleep 61; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 11_kilit_ekrani_1dk_sonra.png; adb shell wm dismiss-keyguard; sleep 2
             adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity -f 0x10008000 --ei sayfa 3; sleep 6; for n in 1 2 3; do adb exec-out screencap -p > 20_ayarlar_$n.png; adb shell input swipe 540 1900 540 700 500; sleep 2; done
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez statikDuvar true --ei sayfa 0; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 12_baska_uygulama_degistirdi.png
+            adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 8; adb exec-out screencap -p > 13_kilit_beklemede.png
+            sleep 61; adb exec-out screencap -p > 14_kilit_beklemede_1dk_sonra.png; adb shell wm dismiss-keyguard; sleep 2
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei sayfa 0; sleep 6; bash .github/dokun.sh "Şimdi uygula"; sleep 10
+            adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 8; adb exec-out screencap -p > 15_yeniden_uygulandi_kilit.png
+            sleep 61; adb exec-out screencap -p > 16_yeniden_uygulandi_1dk_sonra.png; adb shell wm dismiss-keyguard; sleep 2
             adb logcat -d | grep -iE "AndroidRuntime|FATAL|Vakit" | tail -60 > logcat.txt; true
       - uses: actions/upload-artifact@v4
         with:

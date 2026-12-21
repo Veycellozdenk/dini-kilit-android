@@ -1,0 +1,22 @@
+name: yama
+on:
+  push:
+    paths: ['.github/yama/**']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  yama:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Yamalari uygula, kaydet, APK derlet
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -e
+          for p in .github/yama/*.patch; do git apply --whitespace=nowarn "$p"; git rm -q "$p"; done
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Yama uygulandi: $(git log -1 --format=%s)"
+          git push
+          gh workflow run apk.yml --ref main
