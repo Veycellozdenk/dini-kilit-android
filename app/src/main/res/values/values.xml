@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Huzur Kilit</string>
+    <string name="dream_name">Huzur Kilit Ekran Koruyucu</string>
+    <string name="parallax_ad">Huzur Kilit Parallax</string>
+    <string name="parallax_aciklama">Telefonu eğdikçe hafifçe kayan; ayet, hadis ve namaz vakitli duvar kâğıdı</string>
+    <style name="Theme.Kilit" parent="Theme.Material3.DayNight.NoActionBar"><item name="colorPrimary">#0F7B5F</item></style>
+</resources>
