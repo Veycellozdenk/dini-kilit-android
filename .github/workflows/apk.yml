@@ -1,0 +1,78 @@
+name: APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[apk]') || contains(github.event.head_commit.message, '[derle]')
+    runs-on: ubuntu-latest
+    outputs:
+      etiket: v1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - run: base64 -d app/sabit.keystore.b64 > app/sabit.keystore
+      - run: gradle :app:assembleDebug --stacktrace
+      - run: cp app/build/outputs/apk/debug/app-debug.apk HuzurKilit.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: huzur-kilit-apk, path: HuzurKilit.apk }
+      - uses: softprops/action-gh-release@v2
+        if: ${{ !contains(github.event.head_commit.message, '[derle]') }}
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Huzur Kilit v1.0 (derleme ${{ github.run_number }})
+          files: HuzurKilit.apk
+  ekran:
+    needs: build
+    if: ${{ !contains(github.event.head_commit.message, '[derle]') }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: huzur-kilit-apk }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb root || true; sleep 3; adb shell cmd alarm set-timezone Europe/Istanbul || adb shell setprop persist.sys.timezone Europe/Istanbul || true
+            adb install -r HuzurKilit.apk
+            adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell locksettings set-disabled false; adb shell settings put system screen_off_timeout 600000
+            adb shell date; adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez kilitResmi true --ez xiaomiDuzen true --ez saatServisi true --ei sayfa 0; sleep 15; adb exec-out screencap -p > 01_ana_sayfa.png
+            adb shell input swipe 540 1900 540 700 500; sleep 2; adb exec-out screencap -p > 01b_ana_sayfa_alt.png
+            adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity -f 0x10008000 --ei sayfa 4; sleep 8; adb exec-out screencap -p > 02_vakitler.png
+            bash .github/dokun.sh "↻ Güncelle"; sleep 8; adb exec-out screencap -p > 02b_vakitler_guncel.png
+            adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity -f 0x10008000 --ei sayfa 2; sleep 6; adb exec-out screencap -p > 03_ayet_hadis.png
+            adb shell input swipe 540 1900 540 600 500; sleep 2; adb exec-out screencap -p > 03b_ayet_hadis_kaydir.png
+            bash .github/dokun.sh "Hadis"; sleep 3; adb exec-out screencap -p > 03c_hadisler.png
+            adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity -f 0x10008000 --ei sayfa 1; sleep 8; adb exec-out screencap -p > 04_gorseller.png
+            adb shell input swipe 540 1900 540 600 500; sleep 3; adb exec-out screencap -p > 04b_gorseller_izgara.png
+            for g in $(seq 0 11); do adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei tamEkranTema 0 --ez onizleme true --ei gorsel $g --ei soz $((g*7)); sleep 5; adb exec-out screencap -p > f_$(printf %02d $g).png; done
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei sayfa 0; sleep 6; bash .github/dokun.sh "Şimdi uygula"; sleep 8
+            adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 8; adb exec-out screencap -p > 10_kilit_ekrani.png
+            sleep 61; adb exec-out screencap -p > 11_kilit_ekrani_1dk_sonra.png; adb shell wm dismiss-keyguard; sleep 2
+            adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity -f 0x10008000 --ei sayfa 3; sleep 6; for n in 1 2 3; do adb exec-out screencap -p > 20_ayarlar_$n.png; adb shell input swipe 540 1900 540 700 500; sleep 2; done
+            adb logcat -d | grep -iE "AndroidRuntime|FATAL|Vakit" | tail -60 > logcat.txt; true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ekran-goruntuleri
+          path: |
+            *.png
+            logcat.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.build.outputs.etiket }}
+          files: '*.png'
