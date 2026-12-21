@@ -1,0 +1,78 @@
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index 53b00ab..650d916 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -1219,4 +1219,9 @@ object Derinlik {
+ /** Parallax hareketi: yerçekimi sensöründen eğim; taban yavaşça (≈6 sn) yeni duruşa uyar, böylece telefon nasıl tutulursa tutulsun hareket devam eder. */
++/** Telefon eğimi → kayma miktarı (-1..1). Sensör gürültüsü süzülür, sınırda sert durma yerine yumuşak doygunluk (tanh) kullanılır,
++ *  görüntü her karede zamana bağlı yumuşatmayla hedefe yaklaşır: sensör olay hızından ve kare atlamalarından bağımsız, sıçramasız hareket. */
+ class Egim {
+-    private var bx = Float.NaN; private var by = 0f
++    private var gx = Float.NaN; private var gy = 0f
++    private var bx = 0f; private var by = 0f
++    private var hx = 0f; private var hy = 0f
++    private var sonBesle = 0L; private var sonAdim = 0L
+     var x = 0f; private set
+@@ -1224,7 +1229,21 @@ class Egim {
+     fun besle(ex: Float, ey: Float) {
+-        if (bx.isNaN()) { bx = ex; by = ey }
+-        bx += (ex - bx) * .004f; by += (ey - by) * .004f
+-        x += (((ex - bx) / 2.5f).coerceIn(-1f, 1f) - x) * .2f; y += (((ey - by) / 2.5f).coerceIn(-1f, 1f) - y) * .2f
+-    }
+-    fun sifirla() { x = 0f; y = 0f; bx = Float.NaN }
++        val t = System.nanoTime()
++        if (gx.isNaN()) { gx = ex; gy = ey; bx = ex; by = ey; sonBesle = t; return }
++        val dt = ((t - sonBesle) / 1e9f).coerceIn(0f, .25f); sonBesle = t
++        // Ham sensör alçak geçiren süzgeçten geçer (titreme gider), referans duruş birkaç saniyede yavaşça yeni tutuşa uyar.
++        val a = 1f - kotlin.math.exp(-dt / .07f); gx += (ex - gx) * a; gy += (ey - gy) * a
++        val b = 1f - kotlin.math.exp(-dt / 5f); bx += (gx - bx) * b; by += (gy - by) * b
++        hx = kotlin.math.tanh((gx - bx) / 3f); hy = kotlin.math.tanh((gy - by) / 3f)
++    }
++    /** Bir görüntü karesi ilerletir; hareket sürüyorsa true. */
++    fun adim(): Boolean {
++        val t = System.nanoTime()
++        val dt = if (sonAdim == 0L) .016f else ((t - sonAdim) / 1e9f).coerceIn(0f, .1f); sonAdim = t
++        val k = 1f - kotlin.math.exp(-dt / .15f)
++        x += (hx - x) * k; y += (hy - y) * k
++        return abs(hx - x) > .0008f || abs(hy - y) > .0008f
++    }
++    /** Görünmezken bekleyen zaman farkı atlanır (geri dönüşte sıçrama olmaz). */
++    fun durakla() { sonAdim = 0L }
++    fun sifirla() { x = 0f; y = 0f; hx = 0f; hy = 0f; gx = Float.NaN; sonAdim = 0L }
+ }
+@@ -1244,3 +1263,10 @@ class ParallaxDuvar : WallpaperService() {
+         @Volatile private var hareket = true
+-        private var w = 0; private var hg = 0; private var sonCizim = 0L
++        private var w = 0; private var hg = 0
++        /** Kareye bağlı çizim (Choreographer): ekran tazeleme hızında, yalnızca hareket sürerken çalışır. */
++        private var gorunur = false; private var kareBekliyor = false
++        private val kare = object : android.view.Choreographer.FrameCallback {
++            override fun doFrame(n: Long) { kareBekliyor = false; val devam = egim.adim(); ciz(); if (devam && gorunur) kareIste() }
++        }
++        private fun kareIste() { if (!kareBekliyor) { kareBekliyor = true; android.view.Choreographer.getInstance().postFrameCallback(kare) } }
++        private fun kareDurdur() { android.view.Choreographer.getInstance().removeFrameCallback(kare); kareBekliyor = false; egim.durakla() }
+         private val gecikmeli = Runnable { hazirla() }
+@@ -1294,2 +1320,3 @@ class ParallaxDuvar : WallpaperService() {
+         override fun onVisibilityChanged(visible: Boolean) {
++            gorunur = visible
+             if (visible) {
+@@ -1300,6 +1327,6 @@ class ParallaxDuvar : WallpaperService() {
+                 h.removeCallbacks(dakika); h.post(dakika)
+-            } else { sm?.unregisterListener(this); h.removeCallbacks(dakika) }
++            } else { sm?.unregisterListener(this); h.removeCallbacks(dakika); kareDurdur() }
+         }
+         override fun onDestroy() {
+-            sm?.unregisterListener(this); h.removeCallbacks(dakika); h.removeCallbacks(gecikmeli); h.removeCallbacks(kilitDakika); h.removeCallbacks(kilitYenile); is_.shutdown()
++            kareDurdur(); sm?.unregisterListener(this); h.removeCallbacks(dakika); h.removeCallbacks(gecikmeli); h.removeCallbacks(kilitDakika); h.removeCallbacks(kilitYenile); is_.shutdown()
+             getSharedPreferences("kilit", Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(ayarDinle)
+@@ -1312,4 +1339,3 @@ class ParallaxDuvar : WallpaperService() {
+             egim.besle(e.values[0], e.values[1])
+-            val simdi = System.currentTimeMillis()
+-            if (simdi - sonCizim > 33) { sonCizim = simdi; ciz() }
++            if (gorunur) kareIste()
+         }
+@@ -1409,3 +1435,3 @@ class MainActivity : AppCompatActivity() {
+             val iv = onizleme ?: return; val u = onizlemeUst ?: return
+-            egim.besle(e.values[0], e.values[1])
++            egim.besle(e.values[0], e.values[1]); egim.adim()
+             val mx = iv.width * (iv.scaleX - 1f) / 2f; val my = iv.height * (iv.scaleY - 1f) / 2f
