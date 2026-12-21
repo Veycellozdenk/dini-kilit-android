@@ -52,7 +52,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1; adb shell settings put secure lockscreen_use_double_line_clock 0; sleep 40; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell locksettings set-disabled false; adb shell settings put system screen_off_timeout 600000
-            adb shell date; adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez kilitResmi true --ez xiaomiDuzen true --ez saatServisi true --ei sayfa 0; sleep 15; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 01_ana_sayfa.png
+            adb shell date; adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez kilitResmi true --ez xiaomiDuzen true --ez saatServisi true --ez ivmeSensoru true --ei sayfa 0; sleep 15; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 01_ana_sayfa.png
             adb shell input swipe 540 1900 540 700 500; sleep 2; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 01b_ana_sayfa_alt.png
             adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity -f 0x10008000 --ei sayfa 4; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 02_vakitler.png
             bash .github/dokun.sh "↻ Güncelle"; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 02b_vakitler_guncel.png
