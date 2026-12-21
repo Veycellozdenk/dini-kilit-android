@@ -73,6 +73,15 @@ class Store(private val ctx: Context) {
     private val p = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE)
 
     init { // v0.2: hazır sahne fotoğraflarını eski listeye ekle
+        // Ayet mealleri kaynaktaki (Diyanet İşleri, tanzil.net) metinle birebir: kayıtlı listedeki hazır ayetlerin metni yenilenir
+        if (p.getInt("ayetMetin", 0) < 1) {
+            p.getString("sozler", null)?.let { js -> runCatching {
+                val hazir = hazirSozler(ctx).associateBy { it.id }; val a = JSONArray(js)
+                for (i in 0 until a.length()) { val o = a.getJSONObject(i); val h = hazir[o.getString("id")] ?: continue
+                    if (h.kategori == "Ayet" && o.optString("kaynak") == h.kaynak) o.put("metin", h.metin) }
+                p.edit().putString("sozler", a.toString()).apply() } }
+            p.edit().putInt("ayetMetin", 1).apply()
+        }
         if (p.getInt("surum", 1) < 2) {
             val eski = p.getString("gorseller", null)
             if (eski != null) {
@@ -708,7 +717,7 @@ object Cizici {
             l2 = StaticLayout.Builder.obtain(kaynak, 0, kaynak.length, tp2, kw).setAlignment(Layout.Alignment.ALIGN_CENTER).build()
             val sigdi = l1.height + l2.height + u * .03f <= alt - ust
             if (!sigdi) boy *= .9f
-        } while (!sigdi && boy >= u * .026f)
+        } while (!sigdi && boy >= u * (if (s.id.startsWith("k")) .014f else .026f)) // Kur'an sayfasından seçilen uzun ayet: kesilmez, daha da küçülür
         val top = ust + ((alt - ust) - (l1.height + l2.height + u * .03f)).coerceAtLeast(0f) / 2
         val a1 = l1; val a2 = l2
         oge("soz", c, w / 2f, top + (a1.height + a2.height + u * .03f) / 2f) { c ->
@@ -856,7 +865,9 @@ object Cizici {
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = if (koyuYazi) 0xFF222222.toInt() else Color.WHITE; textSize = u * .046f
             typeface = if (tema == 0) Typeface.SERIF else if (tema == 2) Typeface.MONOSPACE else Typeface.SANS_SERIF }
         val metin = "“${s.metin}”"
-        val l1 = StaticLayout.Builder.obtain(metin, 0, metin.length, tp, kw).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.15f).build()
+        var l1 = StaticLayout.Builder.obtain(metin, 0, metin.length, tp, kw).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.15f).build()
+        while (l1.height > h * .42f && tp.textSize > u * .014f) { tp.textSize *= .9f // uzun ayet kesilmeden küçülür
+            l1 = StaticLayout.Builder.obtain(metin, 0, metin.length, tp, kw).setAlignment(Layout.Alignment.ALIGN_NORMAL).setLineSpacing(0f, 1.15f).build() }
         val alt = if (st.kaynakGoster) "— ${s.kisi}" + (if (s.kaynak.isNotBlank()) ", ${s.kaynak}" else "") else ""
         val tp2 = TextPaint(tp).apply { textSize = u * .032f; alpha = 220 }
         val l2 = StaticLayout.Builder.obtain(alt, 0, alt.length, tp2, kw).build()
@@ -1497,6 +1508,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        onBackPressedDispatcher.addCallback(this, geriKuran)
         st = Store(this)
         if (intent.hasExtra("uiTema")) st.uiTema = intent.getIntExtra("uiTema", 0)
         if (intent.hasExtra("sayfa")) sayfa = intent.getIntExtra("sayfa", 0)
@@ -1506,6 +1518,10 @@ class MainActivity : AppCompatActivity() {
             val f = java.io.File(filesDir, "test_" + ad.substringAfterLast('/')); assets.open(ad).use { i -> f.outputStream().use { o -> i.copyTo(o) } }
             val l = st.gorseller(); val u = Uri.fromFile(f).toString(); if (l.none { it.uri == u }) l.add(Gorsel("u${System.nanoTime()}", "Benim fotoğrafım", u, -1)); st.kaydetGorseller(l); st.gIndex = l.indexOfFirst { it.uri == u } } }
         if (intent.hasExtra("secGorsel")) st.gIndex = intent.getIntExtra("secGorsel", 0)
+        // Test: Kur'an sayfası (kuranSure, kuranBas) ve bir ayeti kilit ekranına koyma (kuranKoy "sure:ayet")
+        if (intent.hasExtra("kuranSure")) { kuranSure = intent.getIntExtra("kuranSure", 1); kuranBas = intent.getIntExtra("kuranBas", 0); sayfa = 6 }
+        intent.getStringExtra("kuranKoy")?.split(':')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }?.let { (s, a) ->
+            Kuran.sureler(this)[s]?.firstOrNull { a in it.bas..it.son }?.let { ayetEkle(it, true) } }
         // Test: Görseller sayfası çoklu seçim modunda, verilen sıradaki görseller işaretli
         intent.getStringExtra("isaretle")?.let { v -> val l = st.gorseller(); secimModu = true; v.split(',').mapNotNull { it.toIntOrNull() }.forEach { i -> l.getOrNull(i)?.let { isaretli.add(it.id) } } }
         if (intent.getBooleanExtra("degistir", false)) Thread { runCatching { Degistirici.uygula(applicationContext, false, true) } }.start() // test: saatlik değişim
@@ -1557,12 +1573,16 @@ class MainActivity : AppCompatActivity() {
         setContentView(kok)
         sayfaCiz()
     }
+    private val geriKuran = object : androidx.activity.OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() { when (sayfa) { 6 -> { sayfa = 5; kur() }; 5 -> { sayfa = 2; kur() }
+            else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true } } }
+    }
 
     private fun yenile() { val y = kaydir.scrollY; sayfaKutu.removeAllViews(); sayfaCiz(); kaydir.post { kaydir.scrollTo(0, y) } }
 
     private fun sayfaCiz() {
         onizleme = null; onizlemeUst = null; onizlemeOn = null; temaKutu = null
-        when (sayfa) { 1 -> gorselSayfa(); 2 -> sozSayfa(); 3 -> ayarSayfa(); 4 -> vakitSayfa(); else -> anaSayfa() }
+        when (sayfa) { 1 -> gorselSayfa(); 2 -> sozSayfa(); 3 -> ayarSayfa(); 4 -> vakitSayfa(); 5 -> kuranSayfa(); 6 -> sureSayfa(); else -> anaSayfa() }
     }
 
     // ---------- Alt menü ----------
@@ -1570,7 +1590,7 @@ class MainActivity : AppCompatActivity() {
         val m = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(6), px(6), px(6), px(6))
             background = sekil(t.menu, 40, t.cerceve); elevation = px(12).toFloat() }
         listOf(Triple("🏠", "Ana", 0), Triple("🖼️", "Görseller", 1), Triple("📖", "Ayet/Hadis", 2), Triple("🕌", "Vakitler", 4), Triple("⚙️", "Ayarlar", 3)).forEach { (ik, ad, i) ->
-            val sec = i == sayfa
+            val sec = i == sayfa || (i == 2 && sayfa >= 5)
             val o = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 if (sec) { background = if (t.parilti) gradyan(t.vurgu, t.vurgu2, 40) else sekil(t.menuSec, 40); if (t.parilti) parilt(this) }
                 setOnClickListener { if (sayfa != i) { sayfa = i; secimModu = false; isaretli.clear(); kur() } } }
@@ -1849,6 +1869,7 @@ class MainActivity : AppCompatActivity() {
             cipler.addView(c, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = px(8) })
         }
         ekle(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(cipler) }, 14)
+        kart().also { k -> satir(k, "📖", "Kur'ân-ı Kerîm · 114 sure, Arapça ve meal", deger("Aç"), true) { sayfa = 5; kur() }; ekle(k, 12) }
         val hepsiAcik = gorunen.all { l[it].acik }
         yatay(hap("Şimdi uygula", true) { uygula() }, hap("+ Söz ekle", false) { sozEkle() }, hap(if (hepsiAcik) "Bunları kaldır" else "Bunları seç", false) {
             val x = st.sozler(); gorunen.forEach { x[it].acik = !hepsiAcik }; st.kaydetSozler(x); yenile() })
@@ -1884,6 +1905,67 @@ class MainActivity : AppCompatActivity() {
                 else if (w == 1) { st.sIndex = i; sayfa = 0; kur() }
                 else AlertDialog.Builder(this).setTitle("Söz silinsin mi?").setMessage("“" + s.metin.take(120) + "”").setPositiveButton("Sil") { _, _ -> val x = st.sozler(); x.removeAt(i); st.kaydetSozler(x); st.sIndex = -1; yenile() }.setNegativeButton("Vazgeç", null).show() }.show(); true }
         return k
+    }
+
+    // ---------- Kur'ân-ı Kerîm ----------
+    private var kuranSure = 1
+    private var kuranBas = 0
+    private val KURAN_SAYFA = 30
+
+    private fun kuranSayfa() {
+        val v = Kuran.sureler(this)
+        baslik("Kur'ân-ı Kerîm"); altBaslik("114 sure, tüm ayetler · Arapça asıl metin ve Diyanet İşleri meali, kaynaktaki gibi, değiştirilmeden · ayete dokunun: kilit ekranına koyun")
+        yatay(hap("‹ Ayet/Hadis", false) { sayfa = 2; kur() })
+        val k = kart()
+        for (n in 1..114) satir(k, "$n", Kuran.sureAdi(n), deger("${v[n]?.lastOrNull()?.son ?: 0} ayet"), n == 114) { kuranSure = n; kuranBas = 0; sayfa = 6; kur() }
+        ekle(k, 14)
+        ekle(yazi("Arapça metin: Kral Fahd Mushaf Matbaası Hafs metni (quran-api, ara-quranuthmanihaf). Meal: Diyanet İşleri meali (tanzil.net, quran-api tur-diyanetisleri). Mealde birlikte çevrilmiş ardışık ayetler tek satırda gösterilir. Yazı tipi: Amiri Quran (SIL OFL).", 11.5f, t.soluk), 14)
+    }
+
+    private fun sureSayfa() {
+        val l = Kuran.sureler(this)[kuranSure] ?: emptyList(); val n = kuranSure
+        kuranBas = kuranBas.coerceIn(0, maxOf(0, l.size - 1))
+        baslik("$n. ${Kuran.sureAdi(n)} Sûresi"); altBaslik("${l.lastOrNull()?.son ?: 0} ayet · ayete dokunun: kilit ekranına koyun ya da listeye ekleyin")
+        yatay(hap("‹ Sureler", false) { sayfa = 5; kur() },
+            hap("‹ Önceki", false) { if (n > 1) { kuranSure = n - 1; kuranBas = 0; kur() } },
+            hap("Sonraki ›", false) { if (n < 114) { kuranSure = n + 1; kuranBas = 0; kur() } })
+        val arap = Kuran.arapcaYazi(this)
+        if (kuranBas == 0 && n != 1 && n != 9) Kuran.besmele(this)?.let { b ->
+            ekle(yazi(b, 24f, t.yazi).apply { typeface = arap; gravity = Gravity.CENTER; textDirection = View.TEXT_DIRECTION_RTL }, 16) }
+        val son = minOf(l.size, kuranBas + KURAN_SAYFA)
+        for (g in l.subList(kuranBas, son)) {
+            val k = kart().apply { setPadding(px(16), px(12), px(16), px(14)); setOnClickListener { ayetDialog(g) } }
+            val ust = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            ust.addView(yazi(g.ayetYazi, 12.5f, t.vurguYazi, true).apply { setPadding(px(10), px(3), px(10), px(3)); background = gradyan(t.vurgu, t.vurgu2, 30) })
+            ust.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            ust.addView(yazi("🔒 Kilit ekranına koy", 12.5f, t.soluk).apply { setOnClickListener { ayetDialog(g) } })
+            k.addView(ust)
+            k.addView(yazi(Kuran.arapcaMetin(g), 23f, t.yazi).apply { typeface = arap; gravity = Gravity.END; textDirection = View.TEXT_DIRECTION_RTL; setLineSpacing(0f, 1.25f) },
+                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(10) })
+            k.addView(yazi(g.meal, 15f, t.yazi).apply { setLineSpacing(0f, 1.12f) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(10) })
+            ekle(k, 12)
+        }
+        if (l.size > KURAN_SAYFA) {
+            ekle(yazi("${l[kuranBas].bas}-${l[son - 1].son}. ayetler gösteriliyor (toplam ${l.last().son})", 12.5f, t.soluk).apply { gravity = Gravity.CENTER }, 14)
+            yatay(hap("‹ Önceki ayetler", false) { if (kuranBas > 0) { kuranBas = maxOf(0, kuranBas - KURAN_SAYFA); kur() } },
+                hap("Sonraki ayetler ›", son < l.size) { if (son < l.size) { kuranBas = son; kur() } })
+        } else if (n < 114) yatay(hap("Sonraki sure: ${Kuran.sureAdi(n + 1)} ›", true) { kuranSure = n + 1; kuranBas = 0; kur() })
+    }
+
+    /** Ayeti kilit ekranı listesine ekler (zaten varsa onu kullanır); hemenKoy ise onu seçer. */
+    private fun ayetEkle(g: Kuran.Grup, hemenKoy: Boolean): Int {
+        val l = st.sozler(); var i = l.indexOfFirst { it.id == g.id }
+        if (i < 0) { l.add(0, Kuran.soz(g)); i = 0 } else l[i].acik = true
+        st.kaydetSozler(l); if (hemenKoy) st.sIndex = i
+        return i
+    }
+
+    private fun ayetDialog(g: Kuran.Grup) {
+        val uzun = when { g.meal.length > 700 -> "\n\nBu ayet çok uzun: kilit ekranında tamamı küçük yazıyla gösterilir."; g.meal.length > 300 -> "\n\nUzun ayet: kilit ekranında tamamı, sığması için daha küçük yazıyla gösterilir."; else -> "" }
+        AlertDialog.Builder(this).setTitle(g.kaynak).setMessage(g.meal + uzun)
+            .setPositiveButton("Kilit ekranına koy") { _, _ -> ayetEkle(g, true); uygula() }
+            .setNeutralButton("Listeye ekle") { _, _ -> ayetEkle(g, false); Toast.makeText(this, "Ayet/Hadis listesine eklendi", Toast.LENGTH_SHORT).show() }
+            .setNegativeButton("Vazgeç", null).show()
     }
 
     private fun sozEkle() {

@@ -145,7 +145,10 @@ object Widgetlar {
         val st = Store(ctx); val sl = st.sozler()
         val s = sl.getOrNull(st.sIndex) ?: sl.firstOrNull { it.acik }
         rv.setTextViewText(R.id.w_tur, (s?.kategori?.takeIf { it.isNotBlank() } ?: "Ayet").let { if (it == "Esmaül Hüsna") "Esmâü'l-Hüsnâ" else it })
-        rv.setTextViewText(R.id.w_metin, s?.metin ?: "")
+        // Ayet kesilmez: uzunsa yazı küçülür; widget'a hiç sığmayacak kadar uzunsa tam metin için uygulamaya yönlendirilir
+        val m = s?.metin ?: ""
+        rv.setTextViewTextSize(R.id.w_metin, android.util.TypedValue.COMPLEX_UNIT_SP, when { m.length <= 200 -> 15f; m.length <= 320 -> 12.5f; else -> 10.5f })
+        rv.setTextViewText(R.id.w_metin, if (m.length <= 480) m else "Bu ayet widget'a sığmayacak kadar uzun. Dokunun, tam metni uygulamada okuyun.")
         rv.setTextViewText(R.id.w_kaynak, listOfNotNull(s?.kisi?.takeIf { it.isNotBlank() && s?.kategori != "Esmaül Hüsna" }, s?.kaynak?.takeIf { it.isNotBlank() }).joinToString(" · "))
         rv.setViewVisibility(R.id.w_kaynak, if (s?.kaynak.isNullOrBlank() && s?.kisi.isNullOrBlank()) View.GONE else View.VISIBLE)
         rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx, 0))
