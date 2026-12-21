@@ -21,7 +21,7 @@ jobs:
           if [ "$ADIM" = "ara" ]; then
             python3 .github/foto_aday.py
             gh release delete foto-aday -y --cleanup-tag || true
-            gh release create foto-aday --prerelease --title "Fotograf adaylari" --notes "Inceleme panolari" aday.json pano_*.jpg
+            gh release create foto-aday --prerelease --title "Fotograf adaylari" --notes "Inceleme panolari" aday.json aday_log.txt pano_*.jpg
           else
             gh release download foto-aday -p aday.json
             python3 .github/foto_indir.py aday.json "$SECIM" "$MERKEZ"
