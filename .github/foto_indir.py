@@ -1,6 +1,7 @@
 """Seçilen adayları (aday.json numaraları) indirir: dikey 3:5 kırpma, en çok 2304x3840 (4K yükseklik), eski fotoğrafları değiştirir."""
 import json, sys, os, io, glob, time, urllib.request
 from PIL import Image
+Image.MAX_IMAGE_PIXELS = None
 UA = {"User-Agent": "HuzurKilitBuild/1.1 (GitHub Actions; contact via repository)"}
 aday = {a["no"]: a for a in json.load(open(sys.argv[1]))}
 secim = [int(x) for x in sys.argv[2].replace(" ", "").split(",") if x]
@@ -14,12 +15,10 @@ satir = ["# dosya\tbaşlık\tyazar\tlisans\tcommons_dosyası"]
 k = 0
 for n in secim:
     a = aday[n]
-    hedefH = min(3840, a["h"]); gen = max(1, round(a["w"] * hedefH / a["h"]))
-    url = a["kucuk"].replace("/360px-", f"/{gen}px-") if gen < a["w"] else None
+    # Özgün dosya indirilir: Wikimedia standart dışı genişlikte küçük resim (thumbnail) isteğini 429 ile reddediyor
+    import urllib.parse
+    url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(a["dosya"][5:])
     try:
-        if url is None:
-            import urllib.parse
-            url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(a["dosya"][5:])
         b = None
         for dene in range(6):  # Wikimedia 429 (çok istek) verirse bekleyip yeniden dener
             try: b = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180).read(); break
