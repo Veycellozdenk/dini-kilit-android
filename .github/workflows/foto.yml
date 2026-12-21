@@ -1,0 +1,33 @@
+name: Fotograflar
+# .github/foto_istek.txt degisince calisir. Satir 1: ara | indir, satir 2: secilen numaralar (virgullu), satir 3: no:yatay_merkez (ornek 12:0.3)
+on:
+  push:
+    paths: ['.github/foto_istek.txt']
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+jobs:
+  foto:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install pillow
+      - name: Calistir
+        run: |
+          ADIM=$(sed -n 1p .github/foto_istek.txt | tr -d '\r ')
+          SECIM=$(sed -n 2p .github/foto_istek.txt | tr -d '\r ')
+          MERKEZ=$(sed -n 3p .github/foto_istek.txt | tr -d '\r ')
+          echo "adim=$ADIM"
+          if [ "$ADIM" = "ara" ]; then
+            python3 .github/foto_aday.py
+            gh release delete foto-aday -y --cleanup-tag || true
+            gh release create foto-aday --prerelease --title "Fotograf adaylari" --notes "Inceleme panolari" aday.json pano_*.jpg
+          else
+            gh release download foto-aday -p aday.json
+            python3 .github/foto_indir.py aday.json "$SECIM" "$MERKEZ"
+            git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+            git add -A app/src/main/assets/foto
+            git commit -m "Yeni fotograflar: gece cami, hilal, ic mekan"
+            git push
+            gh workflow run apk.yml --ref main
+          fi

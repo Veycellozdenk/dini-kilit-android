@@ -56,28 +56,24 @@ jobs:
             adb shell input swipe 540 1900 540 700 500; sleep 2; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 01b_ana_sayfa_alt.png
             adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity -f 0x10008000 --ei sayfa 4; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 02_vakitler.png
             bash .github/dokun.sh "↻ Güncelle"; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 02b_vakitler_guncel.png
-            adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity -f 0x10008000 --ei sayfa 2; sleep 6; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 03_ayet_hadis.png
-            adb shell input swipe 540 1900 540 600 500; sleep 2; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 03b_ayet_hadis_kaydir.png
-            bash .github/dokun.sh "Hadis"; sleep 3; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 03c_hadisler.png
-            adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity -f 0x10008000 --ei sayfa 1; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 04_gorseller.png
-            adb shell input swipe 540 1900 540 600 500; sleep 3; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 04b_gorseller_izgara.png
             for g in $(seq 0 11); do adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei tamEkranTema 0 --ez onizleme true --ei gorsel $g --ei soz $((g*7)); sleep 5; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > f_$(printf %02d $g).png; done
             adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei sayfa 0; sleep 6; bash .github/dokun.sh "Şimdi uygula"; sleep 8
             adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 10_kilit_ekrani.png
             sleep 61; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 11_kilit_ekrani_1dk_sonra.png; adb shell wm dismiss-keyguard; sleep 2
-            adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity -f 0x10008000 --ei sayfa 3; sleep 6; for n in 1 2 3; do adb exec-out screencap -p > 20_ayarlar_$n.png; adb shell input swipe 540 1900 540 700 500; sleep 2; done
-            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez statikDuvar true --ei sayfa 0; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 12_baska_uygulama_degistirdi.png
-            adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 8; adb exec-out screencap -p > 13_kilit_beklemede.png
-            sleep 61; adb exec-out screencap -p > 14_kilit_beklemede_1dk_sonra.png; adb shell wm dismiss-keyguard; sleep 2
-            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei sayfa 0; sleep 6; bash .github/dokun.sh "Şimdi uygula"; sleep 10
-            adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 8; adb exec-out screencap -p > 15_yeniden_uygulandi_kilit.png
-            sleep 61; adb exec-out screencap -p > 16_yeniden_uygulandi_1dk_sonra.png; adb shell wm dismiss-keyguard; sleep 2
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez widgetTest true; sleep 6; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 40_widgetlar.png
+            adb shell cmd location set-location-enabled true || true; adb shell pm grant com.bizozdenkiz.dinikilit android.permission.ACCESS_COARSE_LOCATION; adb emu geo fix 32.8597 39.9334; sleep 3; adb emu geo fix 32.8597 39.9334
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez otoKonum true --ei sayfa 4; sleep 4; adb emu geo fix 32.8597 39.9334; sleep 25; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 41_otomatik_konum_ankara.png
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez widgetTest true; sleep 6; adb exec-out screencap -p > 41b_widget_ankara.png
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei secGorsel 0 --es serbestSoz 0.5,0.28,1.25 --es duzenKopyala 0 --ei sayfa 0; sleep 8
+            for g in 3 7; do adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei tamEkranTema 0 --ez onizleme true --ei gorsel $g --ei soz $((g*7)); sleep 5; adb exec-out screencap -p > 42_tumune_uygulandi_$g.png; done
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei secGorsel 3 --ez duzenle true --ei sayfa 0; sleep 8; adb exec-out screencap -p > 43_elle_duzenleme.png
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei sayfa 3; sleep 6; for n in 1 2 3 4; do adb exec-out screencap -p > 20_ayarlar_$n.png; adb shell input swipe 540 1900 540 700 500; sleep 2; done
             adb shell am start -a android.service.wallpaper.CHANGE_LIVE_WALLPAPER --ecn android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.ParallaxDuvar; sleep 6; adb exec-out screencap -p > 30_parallax_secici.png
             adb shell input tap 540 2248; sleep 3; adb exec-out screencap -p > 30b_parallax_nereye.png; adb shell input tap 540 1353; sleep 6
             adb shell input keyevent 3; sleep 4; adb emu sensor set acceleration 0:9.81:0; sleep 3; adb exec-out screencap -p > 31_parallax_duz.png
             adb emu sensor set acceleration 4:9:0; sleep 0.2; adb exec-out screencap -p > 32a_egik_0_2sn.png; sleep 0.4; adb exec-out screencap -p > 32b_egik_0_6sn.png; sleep 2; adb exec-out screencap -p > 32c_egik_2_6sn.png
             adb emu sensor set acceleration 0:9.81:0; sleep 3; adb exec-out screencap -p > 33_geri_duz.png
-            adb logcat -d | grep -iE "AndroidRuntime|FATAL|Vakit" | tail -60 > logcat.txt; true
+            adb logcat -d | grep -iE "AndroidRuntime|FATAL|Vakit|Konum|Widget" | tail -60 > logcat.txt; true
       - uses: actions/upload-artifact@v4
         with:
           name: ekran-goruntuleri
