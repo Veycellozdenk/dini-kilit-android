@@ -1,6 +1,6 @@
 """Wikimedia Commons'ta gece çekimi cami / hilal / iç mekân fotoğrafı adaylarını arar (özgür lisans, yüksek çözünürlük).
 Çıktı: aday.json + numaralı pano_N.jpg (inceleme için)."""
-import json, re, io, sys, html, urllib.request, urllib.parse, concurrent.futures as cf
+import json, re, io, sys, html, time, urllib.request, urllib.parse, concurrent.futures as cf
 from PIL import Image, ImageDraw, ImageStat
 API = "https://commons.wikimedia.org/w/api.php"
 UA = {"User-Agent": "HuzurKilitBuild/1.1 (GitHub Actions; contact via repository)"}
@@ -16,18 +16,27 @@ IC = ["mosque interior", "Sultan Ahmed Mosque interior", "Süleymaniye Mosque in
       "Rüstem Pasha Mosque interior", "mosque dome interior", "mihrab mosque", "Mosque chandelier", "Hassan II Mosque interior",
       "Sultan Qaboos Grand Mosque interior", "Şehzade Mosque interior", "Mihrimah Sultan Mosque interior", "Kılıç Ali Pasha Mosque interior",
       "Ulu Cami Bursa interior", "Yeni Cami interior", "Nuruosmaniye Mosque interior", "Wazir Khan Mosque interior", "Jameh Mosque Isfahan"]
+LOG = open("aday_log.txt", "w")
 def api(**p):
     p.update(format="json", action="query")
-    r = urllib.request.Request(API + "?" + urllib.parse.urlencode(p), headers=UA)
-    return json.load(urllib.request.urlopen(r, timeout=60))
+    for den in range(4):
+        try:
+            r = urllib.request.Request(API + "?" + urllib.parse.urlencode(p), headers=UA)
+            d = json.load(urllib.request.urlopen(r, timeout=60))
+            if "error" in d: print("API", d["error"], file=LOG)
+            return d
+        except Exception as e:
+            print("deneme", den, e, file=LOG); time.sleep(5 + 10 * den)
+    return {}
 def temiz(s):
     s = re.sub(r"<[^>]+>", "", html.unescape(s or "")); return re.sub(r"\s+", " ", s).strip()
 aday = {}
 for tur, liste in (("gece", GECE), ("ic", IC)):
     for q in liste:
         try:
-            d = api(generator="search", gsrsearch=q + " filemime:image/jpeg fileh:>2600", gsrnamespace="6", gsrlimit="40",
+            d = api(generator="search", gsrsearch=q, gsrnamespace="6", gsrlimit="50",
                     prop="imageinfo", iiprop="url|size|extmetadata|mime", iiurlwidth="360")
+            time.sleep(1)
         except Exception as e:
             print("HATA", q, e); continue
         n = 0
@@ -42,7 +51,7 @@ for tur, liste in (("gece", GECE), ("ic", IC)):
                                     baslik=(temiz(m.get("ObjectName", {}).get("value")) or re.sub(r"^File:|\.[a-z]+$", "", p["title"], flags=re.I))[:60],
                                     yazar=temiz(m.get("Artist", {}).get("value"))[:60])
             n += 1
-        print(tur, q, n, "toplam", len(aday))
+        print(tur, q, len((d.get("query", {}).get("pages", {}) or {})), n, "toplam", len(aday), file=LOG, flush=True)
 def kucuk(t):
     a = aday[t]
     try:
@@ -51,7 +60,7 @@ def kucuk(t):
         a["parlak"] = round(ImageStat.Stat(im.convert("L")).mean[0], 1); return t, im
     except Exception as e:
         print("küçük yok", t, e); return t, None
-with cf.ThreadPoolExecutor(8) as ex: sonuc = dict(ex.map(kucuk, list(aday)))
+with cf.ThreadPoolExecutor(4) as ex: sonuc = dict(ex.map(kucuk, list(aday)))
 liste = [t for t in aday if sonuc.get(t) is not None]
 # gece adayları: karanlık olanlar (ortalama parlaklık < 95); iç mekânlar olduğu gibi
 liste = [t for t in liste if aday[t]["tur"] == "ic" or aday[t]["parlak"] < 95]
@@ -64,4 +73,4 @@ for s in range(0, len(liste), SUT * SAT):
         im = sonuc[t].copy(); im.thumbnail((KW - 6, KH - 26)); x, y = (j % SUT) * KW + 3, (j // SUT) * KH + 3
         pano.paste(im, (x, y)); dr.rectangle([x, y + KH - 24, x + 60, y + KH - 6], fill="yellow"); dr.text((x + 3, y + KH - 22), str(s + j + 1), fill="black")
     pano.save(f"pano_{s // (SUT * SAT) + 1:02d}.jpg", quality=80)
-print("aday sayısı", len(liste))
+print("aday sayısı", len(liste), "ham", len(aday), file=LOG); LOG.close()
