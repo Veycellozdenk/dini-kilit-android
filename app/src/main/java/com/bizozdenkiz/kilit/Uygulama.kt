@@ -899,15 +899,15 @@ object Degistirici {
      *  kullanıcı "Şimdi uygula" deyince (ya da canlı duvar kâğıdımızı yeniden seçince) devam eder. En son eklenen kalır. */
     fun baskasiAldi(ctx: Context): Boolean {
         val pr = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE)
-        if (pr.getBoolean("baskasiAldi", false)) return true
-        if (!pr.contains("bizimAna")) return false
+        if (!pr.contains("bizimAna")) return pr.getBoolean("baskasiAldi", false)
         val wm = WallpaperManager.getInstance(ctx)
         val s = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM) }.getOrDefault(-1)
         val l = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_LOCK) }.getOrDefault(-1)
         val canli = runCatching { wm.wallpaperInfo?.packageName == ctx.packageName }.getOrDefault(false)
         val anaBizde = s == pr.getInt("bizimAna", -1)
-        // Kullanıcı canlı duvar kâğıdımızı yeniden seçtiyse (yeni sistem kimliği, paket bizim) en son eklenen yine bu uygulamadır.
+        // Kullanıcı canlı duvar kâğıdımızı yeniden seçtiyse (yeni sistem kimliği, paket bizim) en son eklenen yine bu uygulamadır (beklemedeyse de).
         if (canli && !anaBizde) { kimlikKaydet(ctx); return false }
+        if (pr.getBoolean("baskasiAldi", false)) return true
         val degisti = !anaBizde || l != pr.getInt("bizimKilit", -1) || (pr.getBoolean("bizimCanli", false) && !canli)
         if (degisti) pr.edit().putBoolean("baskasiAldi", true).commit()
         return degisti
@@ -1247,6 +1247,11 @@ class Egim {
     fun durakla() { sonAdim = 0L }
     fun sifirla() { x = 0f; y = 0f; hx = 0f; hy = 0f; gx = Float.NaN; sonAdim = 0L }
 }
+/** Eğim sensörü: telefonda yerçekimi sensörü (el titremesinden arınmış), yoksa ivmeölçer. Emülatör testi ivmeölçeri zorlayabilir. */
+fun egimSensoru(ctx: Context, sm: SensorManager?): Sensor? {
+    val ivme = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getBoolean("ivmeSensoru", false)
+    return (if (ivme) null else sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+}
 /** Arka plan büyütmesi (kayma payı): Az / Orta / Çok. Ön katman (kişi) arka planın bu oranı kadar kayar. */
 fun parallaxPay(st: Store) = if (st.parallaxAcik) 1f + .05f * st.parallaxGuc.coerceIn(1, 3) else 1f
 const val ON_KAYMA = .4f
@@ -1322,7 +1327,7 @@ class ParallaxDuvar : WallpaperService() {
             if (visible) {
                 sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
                 hareket = Store(this@ParallaxDuvar).parallaxAcik
-                val s = if (hareket) sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) else null
+                val s = if (hareket) egimSensoru(this@ParallaxDuvar, sm) else null
                 if (s != null) sm?.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
                 h.removeCallbacks(dakika); h.post(dakika)
             } else { sm?.unregisterListener(this); h.removeCallbacks(dakika); kareDurdur() }
@@ -1435,7 +1440,10 @@ class MainActivity : AppCompatActivity() {
             val iv = onizleme ?: return; val u = onizlemeUst ?: return
             egim.besle(e.values[0], e.values[1]); egim.adim()
             val mx = iv.width * (iv.scaleX - 1f) / 2f; val my = iv.height * (iv.scaleY - 1f) / 2f
-            iv.translationX = egim.x * mx; iv.translationY = -egim.y * my
+            val tx = egim.x * mx; val ty = -egim.y * my
+            // Yarım pikselden küçük değişimde yeniden çizilmez: ekran boşa yenilenmez (pil) ve arayüz boşta kalır.
+            if (abs(tx - iv.translationX) < .5f && abs(ty - iv.translationY) < .5f) return
+            iv.translationX = tx; iv.translationY = ty
             onizlemeOn?.let { o -> o.translationX = iv.translationX * ON_KAYMA; o.translationY = iv.translationY * ON_KAYMA }
             u.translationX = -iv.translationX * .25f; u.translationY = -iv.translationY * .25f
         }
@@ -1443,7 +1451,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         sm = getSystemService(SENSOR_SERVICE) as? SensorManager
-        if (st.parallaxAcik) (sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER))?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
+        if (st.parallaxAcik) egimSensoru(this, sm)?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
         // Duvar kâğıdını başka uygulama değiştirdiyse bu uygulama durmuştur: kullanıcıya nasıl devam edeceği söylenir.
         if (st.uygulandi && Degistirici.baskasiAldi(this)) Toast.makeText(this, "Duvar kâğıdını başka bir uygulama değiştirdi, Huzur Kilit beklemede. Devam etmek için Şimdi uygula'ya basın.", Toast.LENGTH_LONG).show()
         // Saat isteniyor ama canlı duvar kâğıdımız kurulu değilse kilit ekranında saat görünmez: her açılışta bir kez hatırlat.
@@ -1501,6 +1509,7 @@ class MainActivity : AppCompatActivity() {
         // Test: canlı duvar kâğıdını sabit renkle değiştirir; kilit resmini yalnızca saat servisi günceller.
         if (intent.getBooleanExtra("statikDuvar", false)) runCatching { val bb = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF203040.toInt()) }; WallpaperManager.getInstance(this).setBitmap(bb, null, true, WallpaperManager.FLAG_SYSTEM) }
         if (intent.hasExtra("kilitResmi")) getSharedPreferences("kilit", MODE_PRIVATE).edit().putBoolean("kilitResmi", intent.getBooleanExtra("kilitResmi", false)).commit()
+        if (intent.hasExtra("ivmeSensoru")) getSharedPreferences("kilit", MODE_PRIVATE).edit().putBoolean("ivmeSensoru", intent.getBooleanExtra("ivmeSensoru", false)).commit() // test: emülatörde eğim ivmeölçerden
         if (intent.hasExtra("telSaat")) st.telSaat = intent.getIntExtra("telSaat", 0)
         if (intent.getBooleanExtra("eskiDegisim", false)) st.sonDegisim = 1L // test: son değişim çok eski (servis yeniden başlamış gibi)
         if (intent.hasExtra("saatBoyut")) st.saatBoyut = intent.getIntExtra("saatBoyut", 2)
