@@ -19,15 +19,15 @@ jobs:
           MERKEZ=$(sed -n 3p .github/foto_istek.txt | tr -d '\r ')
           echo "adim=$ADIM"
           if [ "$ADIM" = "ara" ]; then
-            python3 .github/foto_aday.py
+            python3 -u .github/foto_aday.py
             gh release delete foto-aday -y --cleanup-tag || true
             gh release create foto-aday --prerelease --title "Fotograf adaylari" --notes "Inceleme panolari" aday.json aday_log.txt pano_*.jpg
           else
             gh release download foto-aday -p aday.json
-            python3 .github/foto_indir.py aday.json "$SECIM" "$MERKEZ"
+            python3 -u .github/foto_indir.py aday.json "$SECIM" "$MERKEZ"
             git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
             git add -A app/src/main/assets/foto
             git commit -m "Yeni fotograflar: gece cami, hilal, ic mekan"
-            git push
+            git pull --rebase origin main && git push
             gh workflow run apk.yml --ref main
           fi
