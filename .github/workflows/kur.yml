@@ -1,7 +1,7 @@
 name: kur
 on:
   push:
-    paths: ['.github/workflows/kur.b64']
+    paths: ['.github/workflows/kur.b64', '.github/workflows/kur.yml']
 permissions:
   contents: write
   actions: write
@@ -23,7 +23,7 @@ jobs:
           rm /tmp/b/U.patch
           cp -r /tmp/b/. .
           sha256sum -c .sha
-          rm .sha .github/workflows/kur.b64
+          rm .sha
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
       - name: Fotograflar
@@ -31,11 +31,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: gorsel-onizleme, path: gorsel_onizleme.jpg }
       - name: Kaydet ve derle
-        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           rm -f gorsel_onizleme.jpg
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git add -A
+          git reset -q -- .github/workflows
           git commit -m "Huzur Kilit kaynak agaci kuruldu"
           git push
-          gh workflow run apk.yml --ref main
