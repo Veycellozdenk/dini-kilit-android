@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_kok"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/w_zemin" android:padding="14dp" android:gravity="center_vertical">
+    <TextView android:id="@+id/w_tur" android:text="Ayet" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="#E9C46A" android:textSize="12sp" android:textStyle="bold" />
+    <TextView android:id="@+id/w_metin" android:text="Dikkat edin, kalbler ancak Allah'ı anmakla huzura kavuşur." android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+        android:textColor="#FFFFFF" android:textSize="15sp" android:lineSpacingMultiplier="1.12" android:maxLines="6" android:ellipsize="end" />
+    <TextView android:id="@+id/w_kaynak" android:text="Ra'd Sûresi, 28. ayet" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+        android:textColor="#B3FFFFFF" android:textSize="12sp" android:textStyle="italic" android:maxLines="1" />
+</LinearLayout>

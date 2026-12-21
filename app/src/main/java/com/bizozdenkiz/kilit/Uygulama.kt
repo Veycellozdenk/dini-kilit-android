@@ -937,6 +937,7 @@ object Degistirici {
         if (son != 0) wm.setBitmap(bmp, null, true, son)
         bmp.recycle()
         kimlikKaydet(ctx)
+        runCatching { Widgetlar.guncelle(ctx) }
     }
 
     /** HyperOS/MIUI kilit ekranı başka uygulamaların canlı duvar kâğıdını göstermez (varsayılan resme döner); orada kilide dakikada bir yenilenen resim basılır. */
@@ -1232,8 +1233,8 @@ class Egim {
         val dt = ((t - sonBesle) / 1e9f).coerceIn(0f, .25f); sonBesle = t
         // Ham sensör alçak geçiren süzgeçten geçer (titreme gider), referans duruş birkaç saniyede yavaşça yeni tutuşa uyar.
         val a = 1f - kotlin.math.exp(-dt / .07f); gx += (ex - gx) * a; gy += (ey - gy) * a
-        val b = 1f - kotlin.math.exp(-dt / 5f); bx += (gx - bx) * b; by += (gy - by) * b
-        hx = kotlin.math.tanh((gx - bx) / 3f); hy = kotlin.math.tanh((gy - by) / 3f)
+        val b = 1f - kotlin.math.exp(-dt / 8f); bx += (gx - bx) * b; by += (gy - by) * b
+        hx = kotlin.math.tanh((gx - bx) / 2.5f); hy = kotlin.math.tanh((gy - by) / 2.5f)
     }
     /** Bir görüntü karesi ilerletir; hareket sürüyorsa true. */
     fun adim(): Boolean {
@@ -1453,6 +1454,7 @@ class MainActivity : AppCompatActivity() {
         sm = getSystemService(SENSOR_SERVICE) as? SensorManager
         if (st.parallaxAcik) egimSensoru(this, sm)?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
         // Duvar kâğıdını başka uygulama değiştirdiyse bu uygulama durmuştur: kullanıcıya nasıl devam edeceği söylenir.
+        if (Konum.otomatik(this) && Konum.izinVar(this) && Konum.zamaniGeldi(this)) konumBul(false)
         if (st.uygulandi && Degistirici.baskasiAldi(this)) Toast.makeText(this, "Duvar kâğıdını başka bir uygulama değiştirdi, Huzur Kilit beklemede. Devam etmek için Şimdi uygula'ya basın.", Toast.LENGTH_LONG).show()
         // Saat isteniyor ama canlı duvar kâğıdımız kurulu değilse kilit ekranında saat görünmez: her açılışta bir kez hatırlat.
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
@@ -1464,7 +1466,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
     private var canliSoruldu = false
-    override fun onPause() { sm?.unregisterListener(dinleyici); super.onPause() }
+    override fun onPause() { sm?.unregisterListener(dinleyici); runCatching { Widgetlar.guncelle(applicationContext) }; super.onPause() }
+    private val konumIzni = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.any { it }) konumBul(true) else { Konum.otomatikAyarla(this, false); Toast.makeText(this, "Konum izni verilmedi; konumu elle seçebilirsiniz", Toast.LENGTH_LONG).show(); yenile() } }
+    /** Otomatik konumu bulur; elle istendiyse sonucu gösterir. */
+    private fun konumBul(goster: Boolean) {
+        if (goster) Toast.makeText(this, "Konum bulunuyor…", Toast.LENGTH_SHORT).show()
+        arka.execute { val m = runCatching { Konum.bul(applicationContext) }.getOrDefault("Konum alınamadı")
+            runOnUiThread { if (goster) Toast.makeText(this, m, Toast.LENGTH_LONG).show(); if (sayfa == 0 || sayfa == 4) { yenile(); if (sayfa == 0) yeniden() } } }
+    }
     private var temaKutu: LinearLayout? = null
     private var sozKategori = "Tümü"
     private val arka = Executors.newSingleThreadExecutor()
@@ -1515,6 +1525,9 @@ class MainActivity : AppCompatActivity() {
         if (intent.hasExtra("saatBoyut")) st.saatBoyut = intent.getIntExtra("saatBoyut", 2)
         if (intent.getBooleanExtra("uygula", false)) { st.hedef = Store.HEDEF_IKISI
             Thread { runCatching { Degistirici.uygula(this, false, true) }; runCatching { SaatServisi.guncelle(this) }; runOnUiThread { finish() } }.start(); return }
+        if (intent.getBooleanExtra("otoKonum", false)) { Konum.otomatikAyarla(this, true); getSharedPreferences("vakit", MODE_PRIVATE).edit().putLong("otoSon", 0L).commit() } // test
+        intent.getStringExtra("duzenKopyala")?.let { v -> st.gorseller().getOrNull(st.gIndex)?.let { gg -> duzeniKopyala(gg, v.toIntOrNull() ?: 0) } } // test
+        if (intent.getBooleanExtra("widgetTest", false)) { widgetOnizle(); return }
         if (intent.hasExtra("tamEkranTema")) { tamEkran(intent.getIntExtra("tamEkranTema", 0)); return }
         runCatching { Degistirici.zamanla(this) }; SaatServisi.guncelle(this)
         arka.execute { if (runCatching { Vakit.gerekirseCek(applicationContext) }.isSuccess) runOnUiThread { if (sayfa == 0 || sayfa == 4) yenile() } }
@@ -1911,6 +1924,11 @@ class MainActivity : AppCompatActivity() {
         yatay(hap("📍 Konum: ${Vakit.yerAdi(this)}", true) { konumSec() }, hap("↻ Güncelle", false) {
             Toast.makeText(this, "Vakitler alınıyor…", Toast.LENGTH_SHORT).show()
             arka.execute { val ok = Vakit.cek(applicationContext); runOnUiThread { Toast.makeText(this, if (ok) "Diyanet vakitleri güncellendi" else "İnternete bağlanılamadı", Toast.LENGTH_SHORT).show(); yenile(); yeniden() } } })
+        val ok = kart()
+        satir(ok, "🛰️", "Konumu otomatik bul", anahtar(Konum.otomatik(this)) { v -> Konum.otomatikAyarla(this, v)
+            if (v) { if (Konum.izinVar(this)) konumBul(true) else konumIzni.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION)) } }, true)
+        ekle(ok, 10)
+        ekle(yazi(if (Konum.otomatik(this)) "Açıkken uygulama her açıldığında (en çok yarım saatte bir) telefonun konumundan il ve ilçe bulunur; elle seçmeye gerek kalmaz." else "Kapalıyken yukarıdaki Konum düğmesinden il ve ilçeyi elle seçersiniz.", 12f, t.soluk).apply { setPadding(px(4), 0, px(4), 0) }, 6)
         bolum("Önümüzdeki günler")
         val k = Calendar.getInstance()
         val tablo = kart().apply { setPadding(px(10), px(10), px(10), px(10)) }
@@ -2170,6 +2188,8 @@ class MainActivity : AppCompatActivity() {
             if (merkez.containsKey("soz")) st.kaydetSerbestSoz(g.id, if (ayni("soz")) null else konum["soz"])
             if (benim && kaynak != null) st.kaydetKirp(g.id, if (kr[0] <= 1.001f && abs(kr[1] - .5f) < .003f && abs(kr[2] - .5f) < .003f) null else kr)
             d.dismiss(); yeniden(); Toast.makeText(this, "Kaydedildi", Toast.LENGTH_SHORT).show() }
+        val kaydetDug = dl.last()
+        dl += dug("Tümüne") { kaydetDug.performClick(); tumuneDialog(g) }
         dl.forEachIndexed { i, b -> alt.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = px(6) }) }
         d.setContentView(kok)
         d.window?.let { wn -> wn.setLayout(MATCH_PARENT, MATCH_PARENT); wn.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.BLACK))
@@ -2180,17 +2200,42 @@ class MainActivity : AppCompatActivity() {
     private fun yerlesimDialog(g: Gorsel) {
         val y = st.yerlesim(g.id)
         val ops = arrayOf("✋ Elle düzenle (sürükle, büyüt/küçült)", "Saat konumu: ${Cizici.KONUM_AD[y[0].coerceIn(0, 3)]}", "Söz konumu: ${Cizici.KONUM_AD[y[1].coerceIn(0, 3)]}",
-            "Saat stili: ${if (y[2] < 0) "Genel ayar" else SAAT_AD[y[2].coerceIn(0, 4)]}", "Otomatiğe döndür")
+            "Saat stili: ${if (y[2] < 0) "Genel ayar" else SAAT_AD[y[2].coerceIn(0, 4)]}", "Otomatiğe döndür", "📋 Bu düzeni başka görsellere de uygula…")
         AlertDialog.Builder(this).setTitle(g.ad).setItems(ops) { _, w ->
             when (w - 1) {
                 -1 -> duzenleyici(g)
                 0 -> secDialog("Saat konumu", Cizici.KONUM_AD, y[0]) { y[0] = it; st.kaydetYerlesim(g.id, y); yeniden(); yerlesimDialog(g) }
                 1 -> secDialog("Söz konumu", Cizici.KONUM_AD, y[1]) { y[1] = it; st.kaydetYerlesim(g.id, y); yeniden(); yerlesimDialog(g) }
                 2 -> secDialog("Saat stili", listOf("Genel ayar") + SAAT_AD, y[2] + 1) { y[2] = it - 1; st.kaydetYerlesim(g.id, y); yeniden(); yerlesimDialog(g) }
-                else -> { st.kaydetYerlesim(g.id, intArrayOf(0, 0, -1)); st.kaydetSerbest(g.id, null); st.kaydetSerbestSoz(g.id, null); st.kaydetKirp(g.id, null); yeniden(); yerlesimDialog(g) }
+                3 -> { st.kaydetYerlesim(g.id, intArrayOf(0, 0, -1)); st.kaydetSerbest(g.id, null); st.kaydetSerbestSoz(g.id, null); st.kaydetKirp(g.id, null); yeniden(); yerlesimDialog(g) }
+                else -> tumuneDialog(g)
             } }
             .setPositiveButton("Önizle") { _, _ -> st.gIndex = st.gorseller().indexOfFirst { it.id == g.id }; sayfa = 0; kur() }
             .setNegativeButton("Kapat", null).show()
+    }
+
+    private val KOPYA_AD = listOf("Tüm görseller", "Yalnızca hazır fotoğraflar", "Yalnızca benim eklediğim görseller")
+    /** Seçili görselin saat/takvim ve söz yerleşimini, konumlarını ve saat stilini başka görsellere kopyalar (fotoğraf kırpması görsele özel kalır). */
+    private fun tumuneDialog(g: Gorsel) {
+        secDialog("Bu düzen nereye uygulansın?", KOPYA_AD, -1) { w ->
+            val n = duzeniKopyala(g, w); yeniden(); Toast.makeText(this, "Düzen $n görsele uygulandı", Toast.LENGTH_SHORT).show() }
+    }
+    private fun duzeniKopyala(g: Gorsel, kapsam: Int): Int {
+        val y = st.yerlesim(g.id); val sb = st.serbest(g.id); val ss = st.serbestSoz(g.id)
+        var n = 0
+        st.gorseller().filter { it.id != g.id }.filter { x -> val hazir = x.uri?.startsWith("asset:") == true || x.uri == null
+            when (kapsam) { 1 -> hazir; 2 -> !hazir; else -> true } }.forEach { x ->
+            st.kaydetYerlesim(x.id, y.copyOf()); st.kaydetSerbest(x.id, sb?.copyOf()); st.kaydetSerbestSoz(x.id, ss?.copyOf()); n++ }
+        return n
+    }
+
+    /** Test: üç widget'ın görünümü uygulama içinde (ana ekrana eklenmiş gibi) gösterilir. */
+    private fun widgetOnizle() {
+        val kok = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(60), px(16), px(16)); setBackgroundColor(0xFF33475B.toInt()) }
+        listOf(Widgetlar.vakit(this) to 150, Widgetlar.kucuk(this) to 90, Widgetlar.soz(this) to 170).forEach { (rv, yk) ->
+            val v = rv.apply(this, kok)
+            kok.addView(v, LinearLayout.LayoutParams(if (yk == 90) px(190) else MATCH_PARENT, px(yk)).apply { topMargin = px(18) }) }
+        setContentView(kok)
     }
 
     private fun parallaxKur() {

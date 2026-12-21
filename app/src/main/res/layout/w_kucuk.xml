@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_kok"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/w_zemin" android:padding="10dp" android:gravity="center">
+    <TextView android:id="@+id/w_sonraki" android:text="Akşam · 17:53" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="#FFFFFF" android:textSize="13sp" android:maxLines="1" />
+    <Chronometer android:id="@+id/w_sayac" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="#E9C46A" android:textSize="24sp" android:textStyle="bold" />
+</LinearLayout>

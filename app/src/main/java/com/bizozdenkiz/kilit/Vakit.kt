@@ -123,6 +123,7 @@ object Vakit {
         if (yeni.length() == 0) error("boş")
         p(ctx).edit().putString("veri", yeni.toString()).putLong("sonCekim", System.currentTimeMillis()).apply()
         onbellek = null
+        runCatching { Widgetlar.guncelle(ctx) }
         true
     }.getOrDefault(false)
 

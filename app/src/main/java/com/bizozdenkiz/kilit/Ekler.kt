@@ -1,0 +1,172 @@
+package com.bizozdenkiz.kilit
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.location.Geocoder
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.View
+import android.widget.RemoteViews
+import java.util.Calendar
+import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Otomatik konum: telefonun konumundan il/ilçe bulunur, Diyanet listesindeki ilçe seçilir.
+ * Önce telefonun adres çözümleyicisi (Geocoder) denenir; yoksa ya da eşleşmezse en yakın il merkezi (assets/iller.tsv koordinatları) alınır.
+ */
+object Konum {
+    private fun p(ctx: Context) = ctx.getSharedPreferences("vakit", Context.MODE_PRIVATE)
+    fun otomatik(ctx: Context) = p(ctx).getBoolean("otoKonum", false)
+    fun otomatikAyarla(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("otoKonum", v).apply()
+    fun izinVar(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+        ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    /** Son otomatik denemeden bu yana yeterli süre geçtiyse true (uygulama her açıldığında konum sorulmasın). */
+    fun zamaniGeldi(ctx: Context) = System.currentTimeMillis() - p(ctx).getLong("otoSon", 0L) > 30 * 60_000L
+
+    @SuppressLint("MissingPermission")
+    private fun konumAl(ctx: Context): Location? {
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+        val saglayicilar = runCatching { lm.getProviders(true) }.getOrDefault(emptyList())
+        // Güncel konum (Android 11+), en çok 12 sn beklenir; olmazsa telefonun bildiği son konum.
+        if (Build.VERSION.SDK_INT >= 30) {
+            for (pr in listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).filter { it in saglayicilar }) {
+                var sonuc: Location? = null; val l = CountDownLatch(1)
+                runCatching { lm.getCurrentLocation(pr, null, ctx.mainExecutor) { sonuc = it; l.countDown() } }.onFailure { l.countDown() }
+                l.await(12, TimeUnit.SECONDS)
+                if (sonuc != null) return sonuc
+            }
+        }
+        return saglayicilar.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+    }
+
+    private fun normal(s: String?): String = (s ?: "").lowercase(Locale("tr")).replace('ı', 'i').replace('ş', 's').replace('ğ', 'g')
+        .replace('ü', 'u').replace('ö', 'o').replace('ç', 'c').replace('i̇', 'i').replace(Regex("[^a-z]"), "")
+
+    /** En yakın il (iller.tsv: plaka, ad, enlem, boylam). */
+    private fun enYakinIl(ctx: Context, lat: Double, lon: Double): String? = runCatching {
+        ctx.assets.open("iller.tsv").bufferedReader(Charsets.UTF_8).readLines().mapNotNull { s -> s.split('\t').takeIf { it.size >= 4 } }
+            .minByOrNull { a -> val d = FloatArray(1); Location.distanceBetween(lat, lon, a[2].toDouble(), a[3].toDouble(), d); d[0] }?.get(1)
+    }.getOrNull()
+
+    /** Konumu bulup ilçeyi kaydeder ve vakitleri indirir (arka planda çağrılmalı). Sonuç: kullanıcıya gösterilecek kısa yazı. */
+    @Suppress("DEPRECATION")
+    fun bul(ctx: Context): String {
+        p(ctx).edit().putLong("otoSon", System.currentTimeMillis()).apply()
+        if (!izinVar(ctx)) return "Konum izni verilmedi"
+        val loc = konumAl(ctx) ?: return "Konum alınamadı (konum kapalı olabilir)"
+        val adres = runCatching { if (Geocoder.isPresent()) Geocoder(ctx, Locale("tr", "TR")).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull() else null }.getOrNull()
+        android.util.Log.i("Konum", "konum ${loc.latitude},${loc.longitude} il=${adres?.adminArea} ilce=${adres?.subAdminArea} yer=${adres?.locality}")
+        val iller = runCatching { Vakit.sehirler() }.getOrNull() ?: return "İnternete bağlanılamadı"
+        val ilAday = listOfNotNull(adres?.adminArea, enYakinIl(ctx, loc.latitude, loc.longitude))
+        val il = ilAday.firstNotNullOfOrNull { a -> iller.firstOrNull { normal(it.first) == normal(a) } } ?: return "İl bulunamadı"
+        val ilceler = runCatching { Vakit.ilceler(il.second) }.getOrNull() ?: return "İnternete bağlanılamadı"
+        val ilceAd = listOf(adres?.subAdminArea, adres?.locality, adres?.subLocality).filterNotNull()
+        val ilce = ilceAd.firstNotNullOfOrNull { a -> ilceler.firstOrNull { normal(it.first) == normal(a) } }
+            ?: ilceler.firstOrNull { normal(it.first) == normal(il.first) } ?: ilceler.first()
+        val eski = Vakit.ilceId(ctx)
+        Vakit.yerKaydet(ctx, il.first, ilce.second, ilce.first)
+        if (eski != ilce.second || System.currentTimeMillis() - Vakit.sonCekim(ctx) > 3 * 24 * 3600_000L) Vakit.cek(ctx)
+        Widgetlar.guncelle(ctx)
+        return "Konum: ${Vakit.yerAdi(ctx)}"
+    }
+}
+
+/** Ana ekran widget'ları: namaz vakitleri (geniş), sıradaki vakit (küçük), ayet/hadis. Geri sayım sistem kronometresiyle saniye saniye işler. */
+object Widgetlar {
+    val siniflar = listOf(VakitWidget::class.java, KucukVakitWidget::class.java, SozWidget::class.java)
+    fun guncelle(ctx: Context) {
+        val m = AppWidgetManager.getInstance(ctx) ?: return
+        siniflar.forEach { c -> val ids = runCatching { m.getAppWidgetIds(ComponentName(ctx, c)) }.getOrNull()
+            if (ids != null && ids.isNotEmpty()) ctx.sendBroadcast(Intent(ctx, c).setAction(AppWidgetManager.ACTION_APPWIDGET_UPDATE).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)) }
+    }
+    /** Sıradaki vakit girince (ve gece yarısı) widget'lar yenilensin diye alarm. */
+    fun alarmKur(ctx: Context) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val pi = PendingIntent.getBroadcast(ctx, 11, Intent(ctx, VakitWidget::class.java).setAction(YENILE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val sn = Vakit.sonraki(ctx)
+        val hedef = System.currentTimeMillis() + sn.kalanDk * 60_000L - System.currentTimeMillis() % 60_000L + 2_000L
+        runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC, hedef, pi) }
+    }
+    const val YENILE = "com.bizozdenkiz.kilit.WIDGET_YENILE"
+    fun acPi(ctx: Context, sayfa: Int) = PendingIntent.getActivity(ctx, 20 + sayfa, Intent(ctx, MainActivity::class.java).putExtra("sayfa", sayfa).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    /** Sıradaki vakte kalan süre için kronometre tabanı (geri sayım). */
+    private fun geriSayim(rv: RemoteViews, id: Int, kalanMs: Long) {
+        rv.setChronometer(id, SystemClock.elapsedRealtime() + kalanMs, null, true)
+        if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(id, true)
+    }
+    private fun kalanMs(ctx: Context): Long { val sn = Vakit.sonraki(ctx); val k = Calendar.getInstance()
+        return sn.kalanDk * 60_000L - (k.get(Calendar.SECOND) * 1000L + k.get(Calendar.MILLISECOND)) }
+
+    fun vakit(ctx: Context): RemoteViews {
+        val rv = RemoteViews(ctx.packageName, R.layout.w_vakit)
+        val sn = Vakit.sonraki(ctx); val g = Vakit.gun(ctx)
+        rv.setTextViewText(R.id.w_yer, "📍 " + Vakit.yerAdi(ctx))
+        rv.setTextViewText(R.id.w_hicri, g.hicri)
+        rv.setTextViewText(R.id.w_sonraki, "${sn.ad} vaktine kalan")
+        geriSayim(rv, R.id.w_sayac, kalanMs(ctx))
+        val adlar = intArrayOf(R.id.w_a0, R.id.w_a1, R.id.w_a2, R.id.w_a3, R.id.w_a4, R.id.w_a5)
+        val saatler = intArrayOf(R.id.w_s0, R.id.w_s1, R.id.w_s2, R.id.w_s3, R.id.w_s4, R.id.w_s5)
+        // Yatsıdan sonra satır yarının vakitlerini gösterir (sıradaki vakit yarının imsakı).
+        for (i in 0 until 6) {
+            val vurgu = i == sn.i
+            rv.setTextViewText(adlar[i], Vakit.ADLAR[i]); rv.setTextViewText(saatler[i], sn.gun.v[i])
+            val renk = if (vurgu) ALTIN else Color.WHITE
+            rv.setTextColor(adlar[i], if (vurgu) ALTIN else SOLUK); rv.setTextColor(saatler[i], renk)
+        }
+        rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx, 4))
+        return rv
+    }
+    fun kucuk(ctx: Context): RemoteViews {
+        val rv = RemoteViews(ctx.packageName, R.layout.w_kucuk)
+        val sn = Vakit.sonraki(ctx)
+        rv.setTextViewText(R.id.w_sonraki, "${sn.ad} · ${sn.saat}")
+        geriSayim(rv, R.id.w_sayac, kalanMs(ctx))
+        rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx, 4))
+        return rv
+    }
+    fun soz(ctx: Context): RemoteViews {
+        val rv = RemoteViews(ctx.packageName, R.layout.w_soz)
+        val st = Store(ctx); val sl = st.sozler()
+        val s = sl.getOrNull(st.sIndex) ?: sl.firstOrNull { it.acik }
+        rv.setTextViewText(R.id.w_tur, (s?.kategori?.takeIf { it.isNotBlank() } ?: "Ayet").let { if (it == "Esmaül Hüsna") "Esmâü'l-Hüsnâ" else it })
+        rv.setTextViewText(R.id.w_metin, s?.metin ?: "")
+        rv.setTextViewText(R.id.w_kaynak, listOfNotNull(s?.kisi?.takeIf { it.isNotBlank() && s?.kategori != "Esmaül Hüsna" }, s?.kaynak?.takeIf { it.isNotBlank() }).joinToString(" · "))
+        rv.setViewVisibility(R.id.w_kaynak, if (s?.kaynak.isNullOrBlank() && s?.kisi.isNullOrBlank()) View.GONE else View.VISIBLE)
+        rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx, 0))
+        return rv
+    }
+    const val ALTIN = 0xFFE9C46A.toInt()
+    const val SOLUK = 0xB3FFFFFF.toInt()
+}
+
+abstract class TemelWidget : AppWidgetProvider() {
+    abstract fun gorunum(ctx: Context): RemoteViews
+    override fun onUpdate(ctx: Context, m: AppWidgetManager, ids: IntArray) {
+        runCatching { val rv = gorunum(ctx); ids.forEach { m.updateAppWidget(it, rv) } }
+        runCatching { Widgetlar.alarmKur(ctx) }
+    }
+    override fun onAppWidgetOptionsChanged(ctx: Context, m: AppWidgetManager, id: Int, o: Bundle?) { onUpdate(ctx, m, intArrayOf(id)) }
+    override fun onReceive(ctx: Context, i: Intent) {
+        if (i.action == Widgetlar.YENILE || i.action == Intent.ACTION_TIME_CHANGED || i.action == Intent.ACTION_TIMEZONE_CHANGED) { Widgetlar.guncelle(ctx); return }
+        super.onReceive(ctx, i)
+    }
+}
+class VakitWidget : TemelWidget() { override fun gorunum(ctx: Context) = Widgetlar.vakit(ctx) }
+class KucukVakitWidget : TemelWidget() { override fun gorunum(ctx: Context) = Widgetlar.kucuk(ctx) }
+class SozWidget : TemelWidget() { override fun gorunum(ctx: Context) = Widgetlar.soz(ctx) }
