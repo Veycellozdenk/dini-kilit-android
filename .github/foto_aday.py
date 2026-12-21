@@ -30,13 +30,44 @@ def api(**p):
     return {}
 def temiz(s):
     s = re.sub(r"<[^>]+>", "", html.unescape(s or "")); return re.sub(r"\s+", " ", s).strip()
+KAT_GECE = ["Mosques at night", "Mosques in Istanbul at night", "Sultan Ahmed Mosque at night", "Süleymaniye Mosque at night",
+    "Sheikh Zayed Grand Mosque at night", "Ortaköy Mosque at night", "Selimiye Mosque at night", "Hagia Sophia at night", "Çamlıca Mosque at night",
+    "Yeni Cami at night", "Mahya", "Crescent Moon and mosques", "Mosques at blue hour", "Featured pictures of mosques", "Quality images of mosques",
+    "Quality images of mosques in Turkey", "Quality images of mosques in Istanbul", "Valued images of mosques", "Fanous", "Ramadan lanterns",
+    "Featured night shots", "Quality images of Istanbul at night"]
+KAT_IC = ["Interiors of mosques", "Featured pictures of mosque interiors", "Quality images of mosque interiors", "Interior of Sultan Ahmed Mosque",
+    "Interior of the Süleymaniye Mosque", "Interior of Selimiye Mosque", "Interior of Sheikh Zayed Grand Mosque", "Interior of Şehzade Mosque",
+    "Interior of Rüstem Pasha Mosque", "Interior of Mihrimah Sultan Mosque (Edirnekapı)", "Interior of Nasir-ol-Molk Mosque", "Domes of mosques (interior)",
+    "Interior of Sheikh Lotfollah Mosque", "Interior of Hagia Sophia", "Mihrabs in Turkey", "Interior of Çamlıca Mosque", "Interior of Kocatepe Mosque"]
 aday = {}
+def ekle(tur, q, d):
+    n = 0
+    for p in (d.get("query", {}).get("pages", {}) or {}).values():
+        ii = (p.get("imageinfo") or [{}])[0]; m = ii.get("extmetadata", {})
+        lis = temiz(m.get("LicenseShortName", {}).get("value"))
+        if ii.get("mime") != "image/jpeg" or not UYGUN.match(lis or "") or p["title"] in aday: continue
+        w, h = ii.get("width", 0), ii.get("height", 0)
+        if h < 2600 or w < 1500: continue
+        aday[p["title"]] = dict(tur=tur, q=q, kucuk=ii.get("thumburl"), w=w, h=h, lisans=lis,
+                                baslik=(temiz(m.get("ObjectName", {}).get("value")) or re.sub(r"^File:|\.[a-z]+$", "", p["title"], flags=re.I))[:60],
+                                yazar=temiz(m.get("Artist", {}).get("value"))[:60])
+        n += 1
+    print(tur, q, len((d.get("query", {}).get("pages", {}) or {})), n, "toplam", len(aday), file=LOG, flush=True)
+for tur, liste in (("gece", KAT_GECE), ("ic", KAT_IC)):
+    for k in liste:
+        devam = {}
+        for sayfa in range(3):
+            d = api(generator="categorymembers", gcmtitle="Category:" + k, gcmtype="file", gcmlimit="100",
+                    prop="imageinfo", iiprop="url|size|extmetadata|mime", iiurlwidth="360", **devam)
+            ekle(tur, "kat:" + k, d); time.sleep(2)
+            if "continue" not in d: break
+            devam = {x: v for x, v in d["continue"].items() if x != "continue"}
 for tur, liste in (("gece", GECE), ("ic", IC)):
     for q in liste:
         try:
             d = api(generator="search", gsrsearch=q, gsrnamespace="6", gsrlimit="50",
                     prop="imageinfo", iiprop="url|size|extmetadata|mime", iiurlwidth="360")
-            time.sleep(1)
+            time.sleep(3)
         except Exception as e:
             print("HATA", q, e); continue
         n = 0
@@ -54,16 +85,18 @@ for tur, liste in (("gece", GECE), ("ic", IC)):
         print(tur, q, len((d.get("query", {}).get("pages", {}) or {})), n, "toplam", len(aday), file=LOG, flush=True)
 def kucuk(t):
     a = aday[t]
-    try:
-        b = urllib.request.urlopen(urllib.request.Request(a["kucuk"], headers=UA), timeout=60).read()
-        im = Image.open(io.BytesIO(b)).convert("RGB")
-        a["parlak"] = round(ImageStat.Stat(im.convert("L")).mean[0], 1); return t, im
-    except Exception as e:
-        print("küçük yok", t, e); return t, None
-with cf.ThreadPoolExecutor(4) as ex: sonuc = dict(ex.map(kucuk, list(aday)))
+    for den in range(4):
+        try:
+            b = urllib.request.urlopen(urllib.request.Request(a["kucuk"], headers=UA), timeout=60).read()
+            im = Image.open(io.BytesIO(b)).convert("RGB")
+            a["parlak"] = round(ImageStat.Stat(im.convert("L")).mean[0], 1); return t, im
+        except Exception as e:
+            time.sleep(3 + 6 * den)
+    print("küçük yok", t, file=LOG); return t, None
+with cf.ThreadPoolExecutor(2) as ex: sonuc = dict(ex.map(kucuk, list(aday)))
 liste = [t for t in aday if sonuc.get(t) is not None]
 # gece adayları: karanlık olanlar (ortalama parlaklık < 95); iç mekânlar olduğu gibi
-liste = [t for t in liste if aday[t]["tur"] == "ic" or aday[t]["parlak"] < 95]
+liste = [t for t in liste if aday[t]["tur"] == "ic" or 12 < aday[t]["parlak"] < 100]
 liste.sort(key=lambda t: (aday[t]["tur"] != "gece", aday[t]["parlak"]))
 json.dump([dict(no=i + 1, dosya=t, **aday[t]) for i, t in enumerate(liste)], open("aday.json", "w"), ensure_ascii=False, indent=0)
 SUT, SAT = 8, 5; KW, KH = 220, 300
