@@ -1,0 +1,13 @@
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt b/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
+index 89b8c0a..8bcc08a 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
+@@ -54,7 +54,7 @@ object Konum {
+     }
+ 
+     private fun normal(s: String?): String = (s ?: "").lowercase(Locale("tr")).replace('ı', 'i').replace('ş', 's').replace('ğ', 'g')
+-        .replace('ü', 'u').replace('ö', 'o').replace('ç', 'c').replace('i̇', 'i').replace(Regex("[^a-z]"), "")
++        .replace('ü', 'u').replace('ö', 'o').replace('ç', 'c').replace("i\u0307", "i").replace(Regex("[^a-z]"), "")
+ 
+     /** En yakın il (iller.tsv: plaka, ad, enlem, boylam). */
+     private fun enYakinIl(ctx: Context, lat: Double, lon: Double): String? = runCatching {
