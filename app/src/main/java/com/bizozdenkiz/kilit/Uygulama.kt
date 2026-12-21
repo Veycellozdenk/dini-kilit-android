@@ -1217,16 +1217,35 @@ object Derinlik {
 }
 
 /** Parallax hareketi: yerçekimi sensöründen eğim; taban yavaşça (≈6 sn) yeni duruşa uyar, böylece telefon nasıl tutulursa tutulsun hareket devam eder. */
+/** Telefon eğimi → kayma miktarı (-1..1). Sensör gürültüsü süzülür, sınırda sert durma yerine yumuşak doygunluk (tanh) kullanılır,
+ *  görüntü her karede zamana bağlı yumuşatmayla hedefe yaklaşır: sensör olay hızından ve kare atlamalarından bağımsız, sıçramasız hareket. */
 class Egim {
-    private var bx = Float.NaN; private var by = 0f
+    private var gx = Float.NaN; private var gy = 0f
+    private var bx = 0f; private var by = 0f
+    private var hx = 0f; private var hy = 0f
+    private var sonBesle = 0L; private var sonAdim = 0L
     var x = 0f; private set
     var y = 0f; private set
     fun besle(ex: Float, ey: Float) {
-        if (bx.isNaN()) { bx = ex; by = ey }
-        bx += (ex - bx) * .004f; by += (ey - by) * .004f
-        x += (((ex - bx) / 2.5f).coerceIn(-1f, 1f) - x) * .2f; y += (((ey - by) / 2.5f).coerceIn(-1f, 1f) - y) * .2f
+        val t = System.nanoTime()
+        if (gx.isNaN()) { gx = ex; gy = ey; bx = ex; by = ey; sonBesle = t; return }
+        val dt = ((t - sonBesle) / 1e9f).coerceIn(0f, .25f); sonBesle = t
+        // Ham sensör alçak geçiren süzgeçten geçer (titreme gider), referans duruş birkaç saniyede yavaşça yeni tutuşa uyar.
+        val a = 1f - kotlin.math.exp(-dt / .07f); gx += (ex - gx) * a; gy += (ey - gy) * a
+        val b = 1f - kotlin.math.exp(-dt / 5f); bx += (gx - bx) * b; by += (gy - by) * b
+        hx = kotlin.math.tanh((gx - bx) / 3f); hy = kotlin.math.tanh((gy - by) / 3f)
     }
-    fun sifirla() { x = 0f; y = 0f; bx = Float.NaN }
+    /** Bir görüntü karesi ilerletir; hareket sürüyorsa true. */
+    fun adim(): Boolean {
+        val t = System.nanoTime()
+        val dt = if (sonAdim == 0L) .016f else ((t - sonAdim) / 1e9f).coerceIn(0f, .1f); sonAdim = t
+        val k = 1f - kotlin.math.exp(-dt / .15f)
+        x += (hx - x) * k; y += (hy - y) * k
+        return abs(hx - x) > .0008f || abs(hy - y) > .0008f
+    }
+    /** Görünmezken bekleyen zaman farkı atlanır (geri dönüşte sıçrama olmaz). */
+    fun durakla() { sonAdim = 0L }
+    fun sifirla() { x = 0f; y = 0f; hx = 0f; hy = 0f; gx = Float.NaN; sonAdim = 0L }
 }
 /** Arka plan büyütmesi (kayma payı): Az / Orta / Çok. Ön katman (kişi) arka planın bu oranı kadar kayar. */
 fun parallaxPay(st: Store) = if (st.parallaxAcik) 1f + .05f * st.parallaxGuc.coerceIn(1, 3) else 1f
@@ -1242,7 +1261,14 @@ class ParallaxDuvar : WallpaperService() {
         private var arkaB: Bitmap? = null; private var ustB: Bitmap? = null; private var onK: Derinlik.On? = null
         private val egim = Egim()
         @Volatile private var hareket = true
-        private var w = 0; private var hg = 0; private var sonCizim = 0L
+        private var w = 0; private var hg = 0
+        /** Kareye bağlı çizim (Choreographer): ekran tazeleme hızında, yalnızca hareket sürerken çalışır. */
+        private var gorunur = false; private var kareBekliyor = false
+        private val kare = object : android.view.Choreographer.FrameCallback {
+            override fun doFrame(n: Long) { kareBekliyor = false; val devam = egim.adim(); ciz(); if (devam && gorunur) kareIste() }
+        }
+        private fun kareIste() { if (!kareBekliyor) { kareBekliyor = true; android.view.Choreographer.getInstance().postFrameCallback(kare) } }
+        private fun kareDurdur() { android.view.Choreographer.getInstance().removeFrameCallback(kare); kareBekliyor = false; egim.durakla() }
         private val gecikmeli = Runnable { hazirla() }
         private fun yakinda() { h.removeCallbacks(gecikmeli); h.postDelayed(gecikmeli, 300) }
         /** Ayar değişince (saat stili, görsel, yerleşim) hemen yeniden çizilir. */
@@ -1292,16 +1318,17 @@ class ParallaxDuvar : WallpaperService() {
         }
         override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) { super.onSurfaceRedrawNeeded(holder); if (arkaB == null) hazirla() else ciz() }
         override fun onVisibilityChanged(visible: Boolean) {
+            gorunur = visible
             if (visible) {
                 sm = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
                 hareket = Store(this@ParallaxDuvar).parallaxAcik
                 val s = if (hareket) sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) else null
                 if (s != null) sm?.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
                 h.removeCallbacks(dakika); h.post(dakika)
-            } else { sm?.unregisterListener(this); h.removeCallbacks(dakika) }
+            } else { sm?.unregisterListener(this); h.removeCallbacks(dakika); kareDurdur() }
         }
         override fun onDestroy() {
-            sm?.unregisterListener(this); h.removeCallbacks(dakika); h.removeCallbacks(gecikmeli); h.removeCallbacks(kilitDakika); h.removeCallbacks(kilitYenile); is_.shutdown()
+            kareDurdur(); sm?.unregisterListener(this); h.removeCallbacks(dakika); h.removeCallbacks(gecikmeli); h.removeCallbacks(kilitDakika); h.removeCallbacks(kilitYenile); is_.shutdown()
             getSharedPreferences("kilit", Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(ayarDinle)
             runCatching { unregisterReceiver(alici) }
             super.onDestroy()
@@ -1310,8 +1337,7 @@ class ParallaxDuvar : WallpaperService() {
         override fun onSensorChanged(e: SensorEvent) {
             if (!hareket) { sm?.unregisterListener(this); return }
             egim.besle(e.values[0], e.values[1])
-            val simdi = System.currentTimeMillis()
-            if (simdi - sonCizim > 33) { sonCizim = simdi; ciz() }
+            if (gorunur) kareIste()
         }
         private fun hazirla() {
             if (w == 0 || hg == 0) return
@@ -1407,7 +1433,7 @@ class MainActivity : AppCompatActivity() {
         override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         override fun onSensorChanged(e: SensorEvent) {
             val iv = onizleme ?: return; val u = onizlemeUst ?: return
-            egim.besle(e.values[0], e.values[1])
+            egim.besle(e.values[0], e.values[1]); egim.adim()
             val mx = iv.width * (iv.scaleX - 1f) / 2f; val my = iv.height * (iv.scaleY - 1f) / 2f
             iv.translationX = egim.x * mx; iv.translationY = -egim.y * my
             onizlemeOn?.let { o -> o.translationX = iv.translationX * ON_KAYMA; o.translationY = iv.translationY * ON_KAYMA }
