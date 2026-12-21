@@ -887,7 +887,33 @@ fun ekranBoyu(ctx: Context): Pair<Int, Int> {
 }
 
 object Degistirici {
-    fun uygula(ctx: Context, ilerlet: Boolean = true) {
+    /** Duvar kâğıdını en son bu uygulamanın koyduğunu kaydeder (sistem/kilit resmi kimlikleri, canlı duvar kâğıdı). Başka uygulama değiştirirse kimlikler değişir. */
+    fun kimlikKaydet(ctx: Context) {
+        val wm = WallpaperManager.getInstance(ctx)
+        val s = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM) }.getOrDefault(-1)
+        val l = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_LOCK) }.getOrDefault(-1)
+        val canli = runCatching { wm.wallpaperInfo?.packageName == ctx.packageName }.getOrDefault(false)
+        ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).edit().putInt("bizimAna", s).putInt("bizimKilit", l).putBoolean("bizimCanli", canli).putBoolean("baskasiAldi", false).commit()
+    }
+    /** Ana veya kilit ekranı resmini en son başka bir uygulama (ör. Atatürk Kilit, galeri, tema) koyduysa true: otomatik değişim ve kilit güncellemesi durur,
+     *  kullanıcı "Şimdi uygula" deyince (ya da canlı duvar kâğıdımızı yeniden seçince) devam eder. En son eklenen kalır. */
+    fun baskasiAldi(ctx: Context): Boolean {
+        val pr = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE)
+        if (pr.getBoolean("baskasiAldi", false)) return true
+        if (!pr.contains("bizimAna")) return false
+        val wm = WallpaperManager.getInstance(ctx)
+        val s = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_SYSTEM) }.getOrDefault(-1)
+        val l = runCatching { wm.getWallpaperId(WallpaperManager.FLAG_LOCK) }.getOrDefault(-1)
+        val canli = runCatching { wm.wallpaperInfo?.packageName == ctx.packageName }.getOrDefault(false)
+        val anaBizde = s == pr.getInt("bizimAna", -1)
+        // Kullanıcı canlı duvar kâğıdımızı yeniden seçtiyse (yeni sistem kimliği, paket bizim) en son eklenen yine bu uygulamadır.
+        if (canli && !anaBizde) { kimlikKaydet(ctx); return false }
+        val degisti = !anaBizde || l != pr.getInt("bizimKilit", -1) || (pr.getBoolean("bizimCanli", false) && !canli)
+        if (degisti) pr.edit().putBoolean("baskasiAldi", true).commit()
+        return degisti
+    }
+    fun uygula(ctx: Context, ilerlet: Boolean = true, elle: Boolean = false) {
+        if (!elle && baskasiAldi(ctx)) return
         val st = Store(ctx)
         val gl = st.gorseller(); val sl = st.sozler()
         if (ilerlet) { st.gIndex = st.sec(gl, { it.acik }, st.gorselRastgele, st.gIndex); st.sonDegisim = System.currentTimeMillis() }
@@ -906,10 +932,11 @@ object Degistirici {
         var son = bayrak
         // Canlı duvar kâğıdımız açıksa hem ana hem kilit ekranını o çizer (ibreler döner). Kilide sabit resim basılmaz; daha önce basılmış/telefonun koyduğu ayrı kilit resmi kaldırılır,
         // yoksa kilit ekranında ibresiz sabit resim kalır (HyperOS'ta görülen hata).
-        if (bizimCanli) { son = 0; if (kilitResimli(ctx)) { st.uygulandi = true; bmp.recycle(); kilideBas(ctx, true); return } else if (kilitAyri) runCatching { wm.clear(WallpaperManager.FLAG_LOCK) } }
+        if (bizimCanli) { son = 0; if (kilitResimli(ctx)) { st.uygulandi = true; bmp.recycle(); kilideBas(ctx, true, true); return } else if (kilitAyri) runCatching { wm.clear(WallpaperManager.FLAG_LOCK) } }
         st.uygulandi = true
         if (son != 0) wm.setBitmap(bmp, null, true, son)
         bmp.recycle()
+        kimlikKaydet(ctx)
     }
 
     /** HyperOS/MIUI kilit ekranı başka uygulamaların canlı duvar kâğıdını göstermez (varsayılan resme döner); orada kilide dakikada bir yenilenen resim basılır. */
@@ -917,7 +944,8 @@ object Degistirici {
     fun kilitResimli(ctx: Context): Boolean = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getBoolean("kilitResmi", xiaomi)
     @Volatile private var sonKilitDk = -1L
     /** Kilit ekranına o anki saatle (kartlar, sahne ibreleri) resim basar; aynı dakika içinde tekrar basmaz. */
-    @Synchronized fun kilideBas(ctx: Context, zorla: Boolean = false) {
+    @Synchronized fun kilideBas(ctx: Context, zorla: Boolean = false, elle: Boolean = false) {
+        if (!elle && baskasiAldi(ctx)) return
         val dk = System.currentTimeMillis() / 60_000L
         if (!zorla && dk == sonKilitDk) return
         sonKilitDk = dk
@@ -928,6 +956,7 @@ object Degistirici {
         val bmp = if (st.xiaomiDuzen) Cizici.xiaomiKilit(ctx, w, h, g, s, st, false) else Cizici.ciz(ctx, w, h, g, s, st, saatCiz = st.kilitSaati, ibre = true, kilit = true)
         runCatching { WallpaperManager.getInstance(ctx).setBitmap(bmp, null, true, WallpaperManager.FLAG_LOCK) }
         bmp.recycle()
+        kimlikKaydet(ctx)
     }
 
     fun zamanla(ctx: Context) {
@@ -985,6 +1014,8 @@ class SaatServisi : Service() {
         val kilitli = km?.isKeyguardLocked == true; val acik = pm?.isInteractive == true
         is_.execute { runCatching {
             val st = Store(ctx)
+            // Duvar kâğıdını başka uygulama değiştirdiyse dokunma, servisi durdur (en son eklenen kalır).
+            if (Degistirici.baskasiAldi(ctx)) { SaatServisi.guncelle(ctx); return@runCatching }
             val kilitResim = Degistirici.kilitResimli(ctx) && st.hedef != Store.HEDEF_ANA
             if (st.aktif) {
                 // Son değişim zamanı kalıcı (ayarlarda): telefon servisi kapatıp yeniden başlatsa da saat başı değişim kaçmaz.
@@ -1016,7 +1047,7 @@ class SaatServisi : Service() {
     override fun onDestroy() { runCatching { unregisterReceiver(alici) }; is_.shutdown(); super.onDestroy() }
     companion object {
         private const val KANAL = "saat"
-        fun gerekli(ctx: Context): Boolean { val st = Store(ctx); return st.saatServisi && (st.aktif || Degistirici.kilitResimli(ctx)) }
+        fun gerekli(ctx: Context): Boolean { val st = Store(ctx); return st.saatServisi && (st.aktif || Degistirici.kilitResimli(ctx)) && !ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getBoolean("baskasiAldi", false) }
         /** Ayarlara göre servisi başlatır ya da durdurur. Arka plandan başlatma yasaksa sessizce geçer. */
         fun guncelle(ctx: Context) {
             val i = Intent(ctx, SaatServisi::class.java)
@@ -1244,8 +1275,9 @@ class ParallaxDuvar : WallpaperService() {
             val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) }
             runCatching { if (Build.VERSION.SDK_INT >= 33) registerReceiver(alici, f, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(alici, f) }
             // Kilit ekranında ayrı bir sabit resim varsa kaldırılır: kilit ekranını da bu canlı duvar kâğıdı (dönen ibreler) çizer.
+            if (!isPreview && Degistirici.baskasiAldi(this@ParallaxDuvar)) return
             if (kilitModuAcik()) kilitBas(true)
-            else if (!isPreview) runCatching { val wm = WallpaperManager.getInstance(this@ParallaxDuvar); if (wm.getWallpaperId(WallpaperManager.FLAG_LOCK) >= 0) wm.clear(WallpaperManager.FLAG_LOCK) }
+            else if (!isPreview) runCatching { val wm = WallpaperManager.getInstance(this@ParallaxDuvar); if (wm.getWallpaperId(WallpaperManager.FLAG_LOCK) >= 0) wm.clear(WallpaperManager.FLAG_LOCK); Degistirici.kimlikKaydet(this@ParallaxDuvar) }
         }
         private val dakika = object : Runnable { override fun run() { hazirla(); h.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L) } }
         /** Kilit ekranı açıkken (Xiaomi kilit resmi) saat her dakika başında yenilenir. */
@@ -1386,6 +1418,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         sm = getSystemService(SENSOR_SERVICE) as? SensorManager
         if (st.parallaxAcik) (sm?.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER))?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
+        // Duvar kâğıdını başka uygulama değiştirdiyse bu uygulama durmuştur: kullanıcıya nasıl devam edeceği söylenir.
+        if (st.uygulandi && Degistirici.baskasiAldi(this)) Toast.makeText(this, "Duvar kâğıdını başka bir uygulama değiştirdi, Huzur Kilit beklemede. Devam etmek için Şimdi uygula'ya basın.", Toast.LENGTH_LONG).show()
         // Saat isteniyor ama canlı duvar kâğıdımız kurulu değilse kilit ekranında saat görünmez: her açılışta bir kez hatırlat.
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
         if (!canliSoruldu && !canli && !Degistirici.kilitResimli(this) && st.saatStili != Store.SAAT_YOK && !intent.hasExtra("tamEkranTema") && !intent.hasExtra("secGorsel") && !intent.hasExtra("sayfa") && !intent.hasExtra("uiTema") && !intent.hasExtra("kilitSaati")) {
@@ -1430,7 +1464,7 @@ class MainActivity : AppCompatActivity() {
         if (intent.hasExtra("secGorsel")) st.gIndex = intent.getIntExtra("secGorsel", 0)
         // Test: Görseller sayfası çoklu seçim modunda, verilen sıradaki görseller işaretli
         intent.getStringExtra("isaretle")?.let { v -> val l = st.gorseller(); secimModu = true; v.split(',').mapNotNull { it.toIntOrNull() }.forEach { i -> l.getOrNull(i)?.let { isaretli.add(it.id) } } }
-        if (intent.getBooleanExtra("degistir", false)) Thread { runCatching { Degistirici.uygula(applicationContext, false) } }.start() // test: saatlik değişim
+        if (intent.getBooleanExtra("degistir", false)) Thread { runCatching { Degistirici.uygula(applicationContext, false, true) } }.start() // test: saatlik değişim
         if (intent.hasExtra("saatStili")) st.saatStili = intent.getIntExtra("saatStili", Store.SAAT_DIJITAL)
         if (intent.hasExtra("kilitSaati")) st.kilitSaati = intent.getBooleanExtra("kilitSaati", false)
         if (intent.hasExtra("xiaomiDuzen")) st.xiaomiDuzen = intent.getBooleanExtra("xiaomiDuzen", false)
@@ -1445,7 +1479,7 @@ class MainActivity : AppCompatActivity() {
         if (intent.getBooleanExtra("eskiDegisim", false)) st.sonDegisim = 1L // test: son değişim çok eski (servis yeniden başlamış gibi)
         if (intent.hasExtra("saatBoyut")) st.saatBoyut = intent.getIntExtra("saatBoyut", 2)
         if (intent.getBooleanExtra("uygula", false)) { st.hedef = Store.HEDEF_IKISI
-            Thread { runCatching { Degistirici.uygula(this, false) }; runOnUiThread { finish() } }.start(); return }
+            Thread { runCatching { Degistirici.uygula(this, false, true) }; runCatching { SaatServisi.guncelle(this) }; runOnUiThread { finish() } }.start(); return }
         if (intent.hasExtra("tamEkranTema")) { tamEkran(intent.getIntExtra("tamEkranTema", 0)); return }
         runCatching { Degistirici.zamanla(this) }; SaatServisi.guncelle(this)
         arka.execute { if (runCatching { Vakit.gerekirseCek(applicationContext) }.isSuccess) runOnUiThread { if (sayfa == 0 || sayfa == 4) yenile() } }
@@ -1596,7 +1630,8 @@ class MainActivity : AppCompatActivity() {
             .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
     }
     private fun uygula() = arka.execute {
-        val ok = runCatching { Degistirici.uygula(this, false) }.isSuccess
+        val ok = runCatching { Degistirici.uygula(this, false, true) }.isSuccess
+        runCatching { Degistirici.zamanla(this) }; runCatching { SaatServisi.guncelle(this) }
         val g = st.gorseller().getOrNull(st.gIndex)
         val sahneMi = st.sahneSaati && Sahneler.bul(this, g?.uri) != null
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
