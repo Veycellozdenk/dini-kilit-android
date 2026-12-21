@@ -1,0 +1,41 @@
+name: kur
+on:
+  push:
+    paths: ['.github/workflows/kur.b64']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  kur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kaynak agaci kur
+        run: |
+          set -e
+          mkdir -p /tmp/ata /tmp/b
+          curl -sL https://codeload.github.com/Veycellozdenk/Ataturk-kilit-android/tar.gz/bf56c1eb5c25511b1dc500a766aca6111d294a32 | tar xz -C /tmp/ata --strip-components=1
+          base64 -d .github/workflows/kur.b64 | xz -d | tar x -C /tmp/b
+          for f in .github/dokun.sh .github/egik.sh .gitignore app/sabit.keystore.b64 build.gradle.kts gradle.properties app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml app/src/main/res/xml/parallax.xml; do mkdir -p $(dirname $f); cp /tmp/ata/$f $f; done
+          U=app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+          mkdir -p $(dirname $U)
+          patch -o $U /tmp/ata/$U /tmp/b/U.patch
+          rm /tmp/b/U.patch
+          cp -r /tmp/b/. .
+          sha256sum -c .sha
+          rm .sha .github/workflows/kur.b64
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Fotograflar
+        run: pip install pillow && python .github/gorsel_indir.py
+      - uses: actions/upload-artifact@v4
+        with: { name: gorsel-onizleme, path: gorsel_onizleme.jpg }
+      - name: Kaydet ve derle
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          rm -f gorsel_onizleme.jpg
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Huzur Kilit kaynak agaci kuruldu"
+          git push
+          gh workflow run apk.yml --ref main
