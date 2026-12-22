@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Huzur Kilit</string>
-    <string name="dream_name">Huzur Kilit Ekran Koruyucu</string>
-    <string name="parallax_ad">Huzur Kilit Parallax</string>
+    <string name="app_name">Huzur Vakti</string>
+    <string name="dream_name">Huzur Vakti Ekran Koruyucu</string>
+    <string name="parallax_ad">Huzur Vakti Parallax</string>
     <string name="parallax_aciklama">Telefonu eğdikçe hafifçe kayan; ayet, hadis ve namaz vakitli duvar kâğıdı</string>
     <string name="w_vakit_ad">Namaz vakitleri</string>
     <string name="w_vakit_aciklama">Bugünün vakitleri ve sıradaki vakte geri sayım</string>
