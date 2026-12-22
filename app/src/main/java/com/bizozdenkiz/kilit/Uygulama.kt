@@ -1495,7 +1495,7 @@ class MainActivity : AppCompatActivity() {
         if (st.uygulandi && Degistirici.baskasiAldi(this)) Toast.makeText(this, "Duvar kâğıdını başka bir uygulama değiştirdi, Huzur Vakti beklemede. Devam etmek için Şimdi uygula'ya basın.", Toast.LENGTH_LONG).show()
         // Saat isteniyor ama canlı duvar kâğıdımız kurulu değilse kilit ekranında saat görünmez: her açılışta bir kez hatırlat.
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
-        if (!canliSoruldu && !canli && !Degistirici.kilitResimli(this) && st.saatStili != Store.SAAT_YOK && !intent.hasExtra("tamEkranTema") && !intent.hasExtra("secGorsel") && !intent.hasExtra("sayfa") && !intent.hasExtra("uiTema") && !intent.hasExtra("kilitSaati")) {
+        if (!canliSoruldu && !canli && !Degistirici.kilitResimli(this) && st.saatStili != Store.SAAT_YOK && !intent.hasExtra("tamEkranTema") && !intent.hasExtra("widgetTest") && !intent.hasExtra("secGorsel") && !intent.hasExtra("sayfa") && !intent.hasExtra("uiTema") && !intent.hasExtra("kilitSaati")) {
             canliSoruldu = true
             AlertDialog.Builder(this).setTitle("Kilit ekranında saat görünmüyor")
                 .setMessage("Saat ve takvim kartları ile dönen ibreler yalnızca canlı duvar kâğıdında çizilir. Şu an telefonda sabit resim var.\n\nKurulum ekranında \"Ana ekran ve kilit ekranı\" seçin.")
@@ -1914,7 +1914,11 @@ class MainActivity : AppCompatActivity() {
     }
     private fun widgetEkle(sinif: Class<*>) {
         val am = android.appwidget.AppWidgetManager.getInstance(this)
-        val ok = am.isRequestPinAppWidgetSupported && runCatching { am.requestPinAppWidget(ComponentName(this, sinif), null, null) }.getOrDefault(false)
+        val ok = am.isRequestPinAppWidgetSupported && runCatching {
+            // Ekleme penceresinde seçilen renkle gerçek görünüm
+            val rv = when (sinif) { VakitWidget::class.java -> WidgetCizim.gorunum(this, 340, 180); KucukVakitWidget::class.java -> WidgetCizim.gorunum(this, 165, 170)
+                MiniVakitWidget::class.java -> WidgetCizim.gorunum(this, 75, 80); else -> Widgetlar.soz(this, 340, 180) }
+            am.requestPinAppWidget(ComponentName(this, sinif), Bundle().apply { putParcelable(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, rv) }, null) }.getOrDefault(false)
         if (!ok) Toast.makeText(this, "Ana ekranda boş yere basılı tutun > Widget'lar > Huzur Vakti", Toast.LENGTH_LONG).show()
     }
 
