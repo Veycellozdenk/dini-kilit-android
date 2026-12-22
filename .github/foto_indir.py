@@ -24,7 +24,7 @@ for dosya, r in list(eski.items()):
 dosyadan = {a["dosya"]: a for a in aday.values()}
 for dosya, r in list(eski.items()):
     a0 = dosyadan.get(dosya); beklenen = min(3840, a0["h"]) if a0 else 0
-    if Image.open(f"{D}/{r[0]}").height < 0.98 * beklenen:
+    if Image.open(f"{D}/{r[0]}").height < 0.95 * beklenen:
         print("küçük, yeniden", r[0]); os.remove(f"{D}/{r[0]}"); del eski[dosya]
 kullanilan = {r[0] for r in eski.values()}
 def yeni_ad():
@@ -45,8 +45,8 @@ for n in secim:
     b = None
     for dene in range(3):
         try: b = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180).read(); break
-        except Exception as e: print("tekrar", n, dene, str(e)[:60]); time.sleep(20 * (dene + 1))
-    if b is None: print("atlandı", n); time.sleep(10); continue
+        except Exception as e: print("tekrar", n, dene, str(e)[:60]); time.sleep(60 * (dene + 1))
+    if b is None: print("atlandı", n); time.sleep(30); continue
     try: im = Image.open(io.BytesIO(b)).convert("RGB")
     except Exception as e: print("açılamadı", n, e); continue
     if im.height > 3840: im = im.resize((round(im.width * 3840 / im.height), 3840), Image.LANCZOS)
@@ -57,5 +57,5 @@ for n in secim:
     ad = yeni_ad(); im.save(f"{D}/{ad}", quality=84, optimize=True, progressive=True)
     eski[a["dosya"]] = [ad, a["baslik"].replace("\t", " "), a["yazar"].replace("\t", " ") or "Wikimedia Commons", a["lisans"], a["dosya"]]
     kaydet(); print(ad, n, im.size, os.path.getsize(f"{D}/{ad}") // 1024, "KB")
-    time.sleep(8)
+    time.sleep(25)
 kaydet(); print("toplam", len(eski), "/", len(secim))
