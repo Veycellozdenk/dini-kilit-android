@@ -1,0 +1,33 @@
+name: Gorsel sikistir
+# .github/sikistir.txt degisince: APK'daki hazir fotograflari 2048x3072 JPEG q84 (progressive degil) yapar, derlemeyi baslatir
+on:
+  push:
+    paths: ['.github/sikistir.txt']
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+jobs:
+  sikistir:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sikistir
+        run: |
+          pip install -q pillow
+          du -sh app/src/main/assets/foto
+          python3 - <<'P'
+          import glob, os
+          from PIL import Image
+          for f in sorted(glob.glob('app/src/main/assets/foto/*.jpg')):
+              im = Image.open(f).convert('RGB')
+              if im.width > 2048: im = im.resize((2048, round(im.height * 2048 / im.width)), Image.LANCZOS)
+              im.save(f, quality=84, optimize=True, subsampling=2)
+              print(f, im.size, os.path.getsize(f) // 1024, 'KB')
+          P
+          du -sh app/src/main/assets/foto
+      - name: Kaydet ve derle
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -A app/src/main/assets/foto && git commit -m "Gorseller sikistirildi (2048x3072, q84)"
+          git pull --rebase origin main && git push
+          gh workflow run apk.yml --ref main
