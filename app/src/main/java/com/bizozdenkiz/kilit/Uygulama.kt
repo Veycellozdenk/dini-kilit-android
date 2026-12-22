@@ -1618,7 +1618,7 @@ class MainActivity : AppCompatActivity() {
         val m = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(6), px(6), px(6), px(6))
             background = sekil(t.menu, 40, t.cerceve); elevation = px(12).toFloat() }
         listOf(Triple("🏠", "Ana", 0), Triple("🖼️", "Görseller", 1), Triple("📖", "Ayet/Hadis", 2), Triple("🕌", "Vakitler", 4), Triple("⚙️", "Ayarlar", 3)).forEach { (ik, ad, i) ->
-            val sec = i == sayfa || (i == 2 && sayfa >= 5)
+            val sec = i == sayfa || (i == 2 && sayfa in 5..6) || (i == 0 && sayfa >= 7)
             val o = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 if (sec) { background = if (t.parilti) gradyan(t.vurgu, t.vurgu2, 40) else sekil(t.menuSec, 40); if (t.parilti) parilt(this) }
                 setOnClickListener { if (sayfa != i) { sayfa = i; secimModu = false; isaretli.clear(); kur() } } }
@@ -1699,7 +1699,7 @@ class MainActivity : AppCompatActivity() {
         sol.addView(yazi(sn.saat, 18f, Color.WHITE, true).apply { setPadding(px(14), px(3), px(14), px(3)); background = sekil(0x40FFFFFF, 20, 0x66FFFFFF) },
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = px(4) })
         sol.addView(yazi(if (g.hicri.isNotBlank()) g.hicri else "", 12.5f, 0xCCFFFFFF.toInt()).apply { setPadding(0, px(8), 0, 0) })
-        kahraman.addView(sol, FrameLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT, Gravity.START))
+        kahraman.addView(sol, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT, Gravity.START).apply { marginEnd = px(152) })
         val halka = HalkaView(this, 0x40FFFFFF, Color.WHITE, Color.WHITE, t.serif)
         kahraman.addView(halka, FrameLayout.LayoutParams(px(132), px(132), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = px(16) })
         ekle(kahraman, 14, px(196))
