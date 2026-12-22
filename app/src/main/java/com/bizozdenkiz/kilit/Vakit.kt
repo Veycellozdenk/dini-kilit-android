@@ -82,7 +82,7 @@ object Vakit {
     }.getOrDefault("")
     private val HICRI_AYLAR = arrayOf("Muharrem", "Safer", "Rebiülevvel", "Rebiülahir", "Cemaziyelevvel", "Cemaziyelahir", "Recep", "Şaban", "Ramazan", "Şevval", "Zilkade", "Zilhicce")
 
-    private fun koordinat(ctx: Context): Pair<Double, Double> {
+    fun koordinat(ctx: Context): Pair<Double, Double> {
         val hedef = normal(sehirAdi(ctx))
         runCatching {
             ctx.assets.open("iller.tsv").bufferedReader(Charsets.UTF_8).readLines().forEach { s ->
