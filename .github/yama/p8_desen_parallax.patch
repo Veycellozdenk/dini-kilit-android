@@ -1,0 +1,45 @@
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index a6c23dd..2dfb5a3 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -116,15 +116,14 @@ class Store(private val ctx: Context) {
+         }
+         // APK dan kaldırılan hazır görseller kayıtlı listeden de silinir.
+         // Kural: "asset:" ile başlayan ama artık APK'da olmayan her hazır görsel listeden çıkar; kullanıcının eklediği görseller dokunulmaz.
+-        if (p.getInt("varlikSurum", 0) < VARLIK_SURUM) {
+-            p.getString("gorseller", null)?.let { s ->
+-                val mevcut = yeniGorseller(ctx).map { it.uri }.toHashSet()
+-                val a = JSONArray(s); val kalan = JSONArray()
+-                for (i in 0 until a.length()) { val o = a.getJSONObject(i); val u = o.optString("uri"); if (!u.startsWith("asset:") || u in mevcut) kalan.put(o) }
+-                p.edit().putString("gorseller", kalan.toString()).putInt("gi", -1).apply()
+-            }
+-            p.edit().putInt("varlikSurum", VARLIK_SURUM).apply()
++        // Her açılışta denetlenir (eski sürümde yalnız bir kez yapılıyordu; sonradan kaldırılan fotoğraflar listede desen olarak kalıyordu).
++        p.getString("gorseller", null)?.let { s ->
++            val mevcut = yeniGorseller(ctx).map { it.uri }.toHashSet()
++            val a = JSONArray(s); val kalan = JSONArray()
++            for (i in 0 until a.length()) { val o = a.getJSONObject(i); val u = o.optString("uri"); if (!u.startsWith("asset:") || u in mevcut) kalan.put(o) }
++            if (kalan.length() != a.length()) p.edit().putString("gorseller", kalan.toString()).putInt("gi", -1).apply()
+         }
++        p.edit().putInt("varlikSurum", VARLIK_SURUM).apply()
+         val eski = p.getString("gorseller", null) ?: return
+         val gorulen = p.getStringSet("gorulen", emptySet()) ?: emptySet()
+         val hazir = yeniGorseller(ctx).filter { it.id !in gorulen }
+@@ -1245,7 +1244,7 @@ class Egim {
+         // Ham sensör alçak geçiren süzgeçten geçer (titreme gider), referans duruş birkaç saniyede yavaşça yeni tutuşa uyar.
+         val a = 1f - kotlin.math.exp(-dt / .07f); gx += (ex - gx) * a; gy += (ey - gy) * a
+         val b = 1f - kotlin.math.exp(-dt / 8f); bx += (gx - bx) * b; by += (gy - by) * b
+-        hx = kotlin.math.tanh((gx - bx) / 2.5f); hy = kotlin.math.tanh((gy - by) / 2.5f)
++        hx = kotlin.math.tanh((gx - bx) / 1.4f); hy = kotlin.math.tanh((gy - by) / 1.4f)
+     }
+     /** Bir görüntü karesi ilerletir; hareket sürüyorsa true. */
+     fun adim(): Boolean {
+@@ -1265,7 +1264,7 @@ fun egimSensoru(ctx: Context, sm: SensorManager?): Sensor? {
+     return (if (ivme) null else sm?.getDefaultSensor(Sensor.TYPE_GRAVITY)) ?: sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+ }
+ /** Arka plan büyütmesi (kayma payı): Az / Orta / Çok. Ön katman (kişi) arka planın bu oranı kadar kayar. */
+-fun parallaxPay(st: Store) = if (st.parallaxAcik) 1f + .05f * st.parallaxGuc.coerceIn(1, 3) else 1f
++fun parallaxPay(st: Store) = if (st.parallaxAcik) floatArrayOf(1.08f, 1.12f, 1.16f)[st.parallaxGuc.coerceIn(1, 3) - 1] else 1f
+ const val ON_KAYMA = .4f
+ 
+ class ParallaxDuvar : WallpaperService() {
