@@ -23,8 +23,8 @@ for dosya, r in list(eski.items()):
 # Önceki hatalı indirmede küçük resim (500px) olarak inenler yeniden indirilir
 dosyadan = {a["dosya"]: a for a in aday.values()}
 for dosya, r in list(eski.items()):
-    a0 = dosyadan.get(dosya); beklenen = min(3840, a0["h"], a0["h"] * 3840 / a0["w"]) if a0 else 0
-    if Image.open(f"{D}/{r[0]}").height < 0.8 * beklenen:
+    a0 = dosyadan.get(dosya); beklenen = min(3840, a0["h"]) if a0 else 0
+    if Image.open(f"{D}/{r[0]}").height < 0.98 * beklenen:
         print("küçük, yeniden", r[0]); os.remove(f"{D}/{r[0]}"); del eski[dosya]
 kullanilan = {r[0] for r in eski.values()}
 def yeni_ad():
@@ -40,8 +40,8 @@ for n in secim:
     if a["dosya"] in eski: continue
     u = a["kucuk"].split("?")[0]
     # 3840'tan genişse standart 3840 küçük resim, değilse özgün dosya
-    url = u.replace("/500px-", "/3840px-") if a["w"] > 3840 and "/500px-" in u else \
-        "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(a["dosya"][5:])
+    # Özgün dosya: 3840px küçük resim genişliktir, yatay fotoğrafta yükseklik 3840'ın altında kalıyordu
+    url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(a["dosya"][5:])
     b = None
     for dene in range(3):
         try: b = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180).read(); break
