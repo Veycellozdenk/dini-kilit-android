@@ -49,7 +49,9 @@ jobs:
           disable-animations: true
           script: |
             adb root || true; sleep 3; adb shell cmd alarm set-timezone Europe/Istanbul || adb shell setprop persist.sys.timezone Europe/Istanbul || true
-            adb install -r HuzurKilit.apk
+            # Güncelleme testi: önce f01-f61 fotoğraflı eski sürüm (v1.0.25) kurulup açılır, sonra yeni sürüm üstüne kurulur (kaldırılan fotoğraflar desen olarak kalmamalı)
+            curl -sfL -o eski.apk https://github.com/Veycellozdenk/dini-kilit-android/releases/download/v1.0.25/HuzurKilit.apk && adb install eski.apk && adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity && sleep 20 || true
+            adb install -r HuzurKilit.apk || { echo "IMZA UYUSMADI"; adb uninstall com.bizozdenkiz.dinikilit; adb install HuzurKilit.apk; }
             adb shell settings put global hide_error_dialogs 1; adb shell settings put secure lockscreen_use_double_line_clock 0; sleep 40; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb shell locksettings set-disabled false; adb shell settings put system screen_off_timeout 600000
@@ -59,6 +61,7 @@ jobs:
             bash .github/dokun.sh "↻ Güncelle"; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 02b_vakitler_guncel.png
             for g in $(seq 0 11); do adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei tamEkranTema 0 --ez onizleme true --ei gorsel $g --ei soz $((g*7)); sleep 5; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > f_$(printf %02d $g).png; done
             adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei sayfa 0; sleep 6; bash .github/dokun.sh "Şimdi uygula"; sleep 8; adb exec-out screencap -p > 09_simdi_uygula_parallax_secici.png; adb shell input keyevent 4; sleep 3
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ei sayfa 1; sleep 10; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 03_gorseller.png; adb shell input swipe 540 1900 540 300 400; sleep 6; adb exec-out screencap -p > 03b_gorseller_kaydir.png; adb shell input swipe 540 1900 540 300 400; sleep 6; adb exec-out screencap -p > 03c_gorseller_kaydir.png; adb shell input swipe 540 1900 540 300 400; adb shell input swipe 540 1900 540 300 400; sleep 6; adb exec-out screencap -p > 03d_gorseller_son.png
             adb shell input keyevent 26; sleep 3; adb shell input keyevent 224; sleep 8; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 10_kilit_ekrani.png
             sleep 61; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 11_kilit_ekrani_1dk_sonra.png; adb shell wm dismiss-keyguard; sleep 2
             adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez widgetTest true; sleep 6; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; adb exec-out screencap -p > 40_widgetlar.png
