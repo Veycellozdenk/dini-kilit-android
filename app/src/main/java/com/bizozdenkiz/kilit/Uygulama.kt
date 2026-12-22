@@ -307,7 +307,7 @@ object Cizici {
         val orta = st.telSaat == 0
         if (Sahneler.bul(ctx, g?.uri) == null) {
             // Namaz vakti kartı: telefon saati ortadaysa onun altında geniş kart; sol üstteyse sağ üstte dar kart.
-            if (orta) { val kw = minOf(w * .86f, h * .44f); val kh = minOf(h * .145f, kw * .4f); val kx = (w - kw) / 2f; val ky = h * .245f
+            if (orta) { val kw = minOf(w * .86f, h * .44f); val kh = minOf(h * .145f, kw * .4f); val kx = (w - kw) / 2f; val ky = h * .3f // HyperOS saatin altında 2 satırlık içerik yazısı (~.245-.285h) gösteriyor: kart onun altında
                 saatGrubu(c, w, h, w / 2f, ky + kh / 2f) { vakitKarti(ctx, it, kx, ky, kw, kh, st.tema, k) } }
             else { val yh = h * .2f; val yw = minOf(w * .4f, yh * .92f); val yx = w * .94f - yw; val yy = h * .115f
                 saatGrubu(c, w, h, yx + yw / 2f, yy + yh / 2f) { vakitKucuk(ctx, it, yx, yy, yw, yh, st.tema, k) } }
@@ -424,6 +424,8 @@ object Cizici {
     /** Fotoğraftaki yüzleri bulur (Android FaceDetector). Dönüş: bütün yüzleri (saç ve çene dahil) içine alan kutu, görsele oranla (0-1); bulunamazsa null. */
     private fun yuz(b: Bitmap, anahtar: String): RectF? {
         synchronized(yuzler) { if (yuzler.containsKey(anahtar)) return yuzler[anahtar] }
+        // Hazır cami görsellerinde insan yok: yüz arama yanlış sonuç verip fotoğrafı küçültüyordu (kenarlar boş kalıyordu).
+        if (anahtar.startsWith("asset:foto/")) return null
         val sonuc = runCatching {
             val s = minOf(1f, 640f / maxOf(b.width, b.height))
             var ww = (b.width * s).toInt(); if (ww % 2 == 1) ww--
