@@ -1,0 +1,112 @@
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index 59d3518..4c1ee0b 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -293,7 +293,13 @@ object Cizici {
+     fun birim(w: Int, h: Int) = minOf(w.toFloat(), h * .5f)
+ 
+     fun arkaPlanKucuk(ctx: Context, g: Gorsel, w: Int = 108, h: Int = 192): Bitmap {
+-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); arkaPlan(ctx, Canvas(b), w, h, g); return b
++        // Hazır görsellerin küçük resmi bir kez çizilip diske yazılır: Görseller sayfası sonraki açılışlarda bekletmez.
++        val u = g.uri
++        val dosya = if (u != null && u.startsWith("asset:")) java.io.File(java.io.File(ctx.cacheDir, "kucuk").apply { mkdirs() }, "${u.hashCode().toUInt()}_${w}x${h}_${runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime }.getOrDefault(0L)}.jpg") else null
++        if (dosya != null && dosya.length() > 0) BitmapFactory.decodeFile(dosya.path)?.let { return it }
++        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); arkaPlan(ctx, Canvas(b), w, h, g, onbellekle = false)
++        if (dosya != null) runCatching { dosya.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) } }
++        return b
+     }
+ 
+     /** katman: 0 = hepsi, 1 = yalnızca arka plan (parallax arka katmanı), 2 = yalnızca saat, tarih ve söz (saydam ön katman). */
+@@ -540,7 +546,7 @@ object Cizici {
+     }
+ 
+     /** Görseli ekran boyutuna yakın örnekleme ile açar; hazır görseller APK içindeki assets klasöründen gelir. */
+-    fun yukle(ctx: Context, u: String, w: Int, h: Int): Bitmap? {
++    fun yukle(ctx: Context, u: String, w: Int, h: Int, onbellekle: Boolean = true): Bitmap? {
+         val anahtar = "$u@$w"
+         onbellek.get(anahtar)?.let { return it }
+         fun ac() = if (u.startsWith("asset:")) ctx.assets.open(u.removePrefix("asset:")) else ctx.contentResolver.openInputStream(Uri.parse(u))
+@@ -550,12 +556,12 @@ object Cizici {
+             var ornek = 1
+             while (o.outWidth / (ornek * 2) >= w && o.outHeight / (ornek * 2) >= h) ornek *= 2
+             ac()?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = ornek }) }
+-        }.getOrNull()?.also { onbellek.put(anahtar, it) }
++        }.getOrNull()?.also { if (onbellekle) onbellek.put(anahtar, it) }
+     }
+ 
+     /** Görseli ekranı dolduracak şekilde çizer; sahnede saat ve takvim varsa ikisi de görünsün diye yatayda kaydırır. Dönüş: [genişlik, yükseklik, x, y]. */
+-    private fun arkaPlan(ctx: Context, c: Canvas, w: Int, h: Int, g: Gorsel?, sahne: Sahneler.Yer? = null, kr: FloatArray? = null): FloatArray? {
+-        val kaynak: Bitmap? = g?.uri?.let { u -> yukle(ctx, u, w, h) }
++    private fun arkaPlan(ctx: Context, c: Canvas, w: Int, h: Int, g: Gorsel?, sahne: Sahneler.Yer? = null, kr: FloatArray? = null, onbellekle: Boolean = true): FloatArray? {
++        val kaynak: Bitmap? = g?.uri?.let { u -> yukle(ctx, u, w, h, onbellekle) }
+         if (kaynak != null) {
+             var olcek = max(w / kaynak.width.toFloat(), h / kaynak.height.toFloat())
+             if (kr != null && sahne == null) olcek *= kr[0].coerceIn(1f, 5f)
+@@ -1045,7 +1051,7 @@ class SaatServisi : Service() {
+         val nm = getSystemService(NotificationManager::class.java)
+         if (Build.VERSION.SDK_INT >= 26) nm?.createNotificationChannel(NotificationChannel(KANAL, "Kilit ekranı saati", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
+         val ac = android.app.PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
+-        val n = Notification.Builder(this, KANAL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Huzur Kilit")
++        val n = Notification.Builder(this, KANAL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Huzur Vakti")
+             .setContentText("Kilit ekranındaki namaz vakti, kalan süre ve ayet/hadis güncel tutuluyor").setContentIntent(ac).setOngoing(true).build()
+         runCatching {
+             if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, n)
+@@ -1485,7 +1491,7 @@ class MainActivity : AppCompatActivity() {
+         if (duraklatildi && (sayfa == 0 || sayfa == 7)) { duraklatildi = false; yenile() }
+         // Duvar kâğıdını başka uygulama değiştirdiyse bu uygulama durmuştur: kullanıcıya nasıl devam edeceği söylenir.
+         if (Konum.otomatik(this) && Konum.izinVar(this) && Konum.zamaniGeldi(this)) konumBul(false)
+-        if (st.uygulandi && Degistirici.baskasiAldi(this)) Toast.makeText(this, "Duvar kâğıdını başka bir uygulama değiştirdi, Huzur Kilit beklemede. Devam etmek için Şimdi uygula'ya basın.", Toast.LENGTH_LONG).show()
++        if (st.uygulandi && Degistirici.baskasiAldi(this)) Toast.makeText(this, "Duvar kâğıdını başka bir uygulama değiştirdi, Huzur Vakti beklemede. Devam etmek için Şimdi uygula'ya basın.", Toast.LENGTH_LONG).show()
+         // Saat isteniyor ama canlı duvar kâğıdımız kurulu değilse kilit ekranında saat görünmez: her açılışta bir kez hatırlat.
+         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
+         if (!canliSoruldu && !canli && !Degistirici.kilitResimli(this) && st.saatStili != Store.SAAT_YOK && !intent.hasExtra("tamEkranTema") && !intent.hasExtra("secGorsel") && !intent.hasExtra("sayfa") && !intent.hasExtra("uiTema") && !intent.hasExtra("kilitSaati")) {
+@@ -1509,6 +1515,7 @@ class MainActivity : AppCompatActivity() {
+     private var temaKutu: LinearLayout? = null
+     private var sozKategori = "Tümü"
+     private val arka = Executors.newSingleThreadExecutor()
++    private val kucukHavuz = Executors.newFixedThreadPool(3) // Görseller sayfasındaki küçük resimler paralel açılır
+     private val dp get() = resources.displayMetrics.density
+ 
+     private val SIKLIK = listOf(15, 30, 60, 180, 1440)
+@@ -1672,7 +1679,7 @@ class MainActivity : AppCompatActivity() {
+         // Başlık: uygulama adı, konum, ayarlar
+         val bas = FrameLayout(this)
+         val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+-        orta.addView(yazi("Huzur Kilit", 28f, t.yazi, true).apply { gravity = Gravity.CENTER })
++        orta.addView(yazi("Huzur Vakti", 28f, t.yazi, true).apply { gravity = Gravity.CENTER })
+         orta.addView(yazi("📍 ${Vakit.yerAdi(this)}", 13f, t.soluk).apply { gravity = Gravity.CENTER; setOnClickListener { sayfa = 4; kur() } })
+         bas.addView(orta, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+         bas.addView(yazi("⚙️", 20f).apply { gravity = Gravity.CENTER; background = sekil(t.kart, 22, t.cerceve); setOnClickListener { sayfa = 3; kur() } },
+@@ -1873,7 +1880,7 @@ class MainActivity : AppCompatActivity() {
+         AlertDialog.Builder(this).setTitle("Ana ekrana widget ekle")
+             .setItems(l.map { it.first }.toTypedArray()) { _, i ->
+                 val ok = Build.VERSION.SDK_INT >= 26 && am.isRequestPinAppWidgetSupported && runCatching { am.requestPinAppWidget(ComponentName(this, l[i].second), null, null) }.getOrDefault(false)
+-                if (!ok) Toast.makeText(this, "Ana ekranda boş yere basılı tutun > Widget'lar > Huzur Kilit", Toast.LENGTH_LONG).show()
++                if (!ok) Toast.makeText(this, "Ana ekranda boş yere basılı tutun > Widget'lar > Huzur Vakti", Toast.LENGTH_LONG).show()
+             }.setNegativeButton("Kapat", null).show()
+     }
+ 
+@@ -2061,7 +2068,7 @@ class MainActivity : AppCompatActivity() {
+         }
+         kareGuncelle[g.id] = { isaretCiz() }
+         durum(g.acik); isaretCiz()
+-        arka.execute { val b = Cizici.arkaPlanKucuk(this, g, en / 2, en * 8 / 9); runOnUiThread { iv.setImageBitmap(b) } }
++        kucukHavuz.execute { val b = Cizici.arkaPlanKucuk(this, g, en / 2, en * 8 / 9); runOnUiThread { iv.setImageBitmap(b) } }
+         f.setOnClickListener {
+             if (secimModu) { if (!isaretli.remove(g.id)) isaretli.add(g.id); isaretCiz(); sayacYaz(); return@setOnClickListener }
+             val x = st.gorseller(); val j = x.indexOfFirst { it.id == g.id }; if (j < 0) return@setOnClickListener
+diff --git a/app/src/main/res/values/values.xml b/app/src/main/res/values/values.xml
+index 2bc3242..e9ca792 100644
+--- a/app/src/main/res/values/values.xml
++++ b/app/src/main/res/values/values.xml
+@@ -1,7 +1,7 @@
+ <resources>
+-    <string name="app_name">Huzur Kilit</string>
+-    <string name="dream_name">Huzur Kilit Ekran Koruyucu</string>
+-    <string name="parallax_ad">Huzur Kilit Parallax</string>
++    <string name="app_name">Huzur Vakti</string>
++    <string name="dream_name">Huzur Vakti Ekran Koruyucu</string>
++    <string name="parallax_ad">Huzur Vakti Parallax</string>
+     <string name="parallax_aciklama">Telefonu eğdikçe hafifçe kayan; ayet, hadis ve namaz vakitli duvar kâğıdı</string>
+     <string name="w_vakit_ad">Namaz vakitleri</string>
+     <string name="w_vakit_aciklama">Bugünün vakitleri ve sıradaki vakte geri sayım</string>
