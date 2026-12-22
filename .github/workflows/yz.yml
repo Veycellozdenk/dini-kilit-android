@@ -1,0 +1,33 @@
+name: YZ gorselleri
+# .github/yz_giris/liste.tsv degisince: ChatGPT gorsellerini Real-ESRGAN x2 ile buyutur, APK'ya koyar, derlemeyi baslatir
+on:
+  push:
+    paths: ['.github/yz_giris/liste.tsv']
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+jobs:
+  yz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.10' }
+      - name: Kurulum
+        run: |
+          pip install torch==2.2.0 torchvision==0.17.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install "numpy<2" opencv-python-headless pillow basicsr realesrgan
+          B=$(python -c "import os,importlib.util as u;print(os.path.dirname(u.find_spec('basicsr').origin))")
+          sed -i 's/torchvision.transforms.functional_tensor/torchvision.transforms.functional/' $B/data/degradations.py
+          mkdir -p /tmp/w && wget -q -O /tmp/w/RealESRGAN_x2plus.pth https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth
+      - name: Buyut ve APK'ya koy
+        run: python -u .github/yz4k.py
+      - uses: actions/upload-artifact@v4
+        with: { name: yz-kolaj, path: out/yz_kolaj.jpg }
+      - name: Kaydet ve derle
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -A app/src/main/assets/foto && git commit -m "YZ cami gorselleri (ChatGPT + Real-ESRGAN)"
+          git pull --rebase origin main && git push
+          gh workflow run apk.yml --ref main
