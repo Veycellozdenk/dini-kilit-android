@@ -1041,6 +1041,7 @@ class SaatServisi : Service() {
                 if (Degistirici.degisimZamani(st)) { Degistirici.uygula(ctx, true); if (kilitResim) Degistirici.kilideBas(ctx, true); return@runCatching }
             }
             if (a == Intent.ACTION_DATE_CHANGED || a == null || a == Intent.ACTION_SCREEN_ON) runCatching { Vakit.gerekirseCek(ctx) }
+            if (a == Intent.ACTION_TIME_TICK || a == Intent.ACTION_SCREEN_ON) runCatching { Widgetlar.dakika(ctx) }
             if (!kilitResim) return@runCatching
             val olay = a == Intent.ACTION_SCREEN_OFF || a == Intent.ACTION_SCREEN_ON || a == Intent.ACTION_DATE_CHANGED || a == Intent.ACTION_TIME_CHANGED || a == Intent.ACTION_TIMEZONE_CHANGED || a == null
             if (olay || (a == Intent.ACTION_TIME_TICK && (kilitli && acik))) Degistirici.kilideBas(ctx, olay)
@@ -1601,7 +1602,7 @@ class MainActivity : AppCompatActivity() {
         sayfaCiz()
     }
     private val geriKuran = object : androidx.activity.OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() { when (sayfa) { 6 -> { sayfa = 5; kur() }; 5 -> { sayfa = 2; kur() }; 7, 8 -> { sayfa = 0; kur() }
+        override fun handleOnBackPressed() { when (sayfa) { 6 -> { sayfa = 5; kur() }; 5 -> { sayfa = 2; kur() }; 7, 8, 9 -> { sayfa = 0; kur() }
             else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true } } }
     }
 
@@ -1610,7 +1611,7 @@ class MainActivity : AppCompatActivity() {
     private fun sayfaCiz() {
         onizleme = null; onizlemeUst = null; onizlemeOn = null; temaKutu = null
         sayac.removeCallbacksAndMessages(null); kibleDurdur()
-        when (sayfa) { 1 -> gorselSayfa(); 2 -> sozSayfa(); 3 -> ayarSayfa(); 4 -> vakitSayfa(); 5 -> kuranSayfa(); 6 -> sureSayfa(); 7 -> kibleSayfa(); 8 -> zikirSayfa(); else -> anaSayfa() }
+        when (sayfa) { 1 -> gorselSayfa(); 2 -> sozSayfa(); 3 -> ayarSayfa(); 4 -> vakitSayfa(); 5 -> kuranSayfa(); 6 -> sureSayfa(); 7 -> kibleSayfa(); 8 -> zikirSayfa(); 9 -> widgetSayfa(); else -> anaSayfa() }
     }
 
     // ---------- Alt menü ----------
@@ -1738,9 +1739,9 @@ class MainActivity : AppCompatActivity() {
 
         // Kıble · Zikirmatik · Widget
         val kutular = LinearLayout(this)
-        listOf(Triple("🕋", "Kıble", 7), Triple("📿", "Zikirmatik", 8), Triple("🧩", "Widget", -1)).forEachIndexed { i, (ik, ad, hedef) ->
+        listOf(Triple("🕋", "Kıble", 7), Triple("📿", "Zikirmatik", 8), Triple("🧩", "Widget", 9)).forEachIndexed { i, (ik, ad, hedef) ->
             val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(6), px(14), px(6), px(12))
-                background = sekil(t.kart, t.yaricap, t.cerceve); setOnClickListener { if (hedef >= 0) { sayfa = hedef; kur() } else widgetEkleDialog() } }
+                background = sekil(t.kart, t.yaricap, t.cerceve); setOnClickListener { sayfa = hedef; kur() } }
             k.addView(yazi(ik, 34f).apply { gravity = Gravity.CENTER; background = sekil(t.ikonRenk[i], 18); setPadding(px(12), px(4), px(12), px(4)) })
             k.addView(yazi(ad, 15f, t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, px(8), 0, 0) })
             kutular.addView(k, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = px(10) })
@@ -1873,15 +1874,48 @@ class MainActivity : AppCompatActivity() {
         v.vibrate(android.os.VibrationEffect.createOneShot(if (uzun) 400L else 25L, if (uzun) 255 else 120))
     }
 
-    // ---------- Widget ekleme ----------
-    private fun widgetEkleDialog() {
+    // ---------- Widget ----------
+    private fun widgetSayfa() {
+        baslik("Widget"); altBaslik("Rengi seçin, sonra ana ekrana ekleyin · eklediğiniz widget'a basılı tutup 1x1'den 5x5'e kadar boyutlandırabilirsiniz")
+        var no = WidgetCizim.paletNo(this); var op = WidgetCizim.opaklik(this)
+        val sahne = FrameLayout(this).apply { background = gradyan(0xFF7C93A8.toInt(), 0xFF4A5D70.toInt(), t.yaricap) }
+        ekle(sahne, 12, px(212))
+        val opSatir = LinearLayout(this)
+        val renkler = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun goster() {
+            WidgetCizim.ayarla(this, no, op); runCatching { Widgetlar.guncelle(applicationContext) }
+            sahne.removeAllViews()
+            val gen = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 32 - 24
+            sahne.addView(WidgetCizim.gorunum(this, gen, 180).apply(this, sahne), FrameLayout.LayoutParams(px(gen), px(180), Gravity.CENTER))
+            renkler.removeAllViews()
+            WidgetCizim.PALETLER.chunked(4).forEachIndexed { s, dort ->
+                val r = LinearLayout(this)
+                dort.forEachIndexed { j, pl -> val i = s * 4 + j
+                    val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(4), px(10), px(4), px(8))
+                        background = sekil(t.kart, 16, if (i == no) t.vurgu else t.cerceve); setOnClickListener { no = i; goster() } }
+                    k.addView(FrameLayout(this).apply { background = gradyan(pl.z1, pl.z2, 18).apply { setStroke(px(1), 0x33000000) }
+                        addView(View(this@MainActivity).apply { background = sekil(pl.vurgu, 8) }, FrameLayout.LayoutParams(px(14), px(14), Gravity.CENTER)) }, LinearLayout.LayoutParams(px(36), px(36)))
+                    k.addView(yazi(pl.ad, 11f, if (i == no) t.yazi else t.soluk, i == no).apply { gravity = Gravity.CENTER; setPadding(0, px(6), 0, 0); minLines = 2 })
+                    r.addView(k, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (j > 0) marginStart = px(8) }) }
+                renkler.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (s > 0) topMargin = px(8) }) }
+            opSatir.removeAllViews()
+            WidgetCizim.OPAKLIK.forEachIndexed { i, o -> val s = o == op
+                opSatir.addView(yazi("%$o", 14f, if (s) t.vurguYazi else t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, px(10), 0, px(10))
+                    background = if (s) gradyan(t.vurgu, t.vurgu2, 16) else sekil(t.kart, 16, t.cerceve); setOnClickListener { op = o; goster() } },
+                    LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = px(8) }) }
+        }
+        bolum("Renk teması"); ekle(renkler)
+        bolum("Zemin görünürlüğü"); ekle(opSatir)
+        bolum("Ana ekrana ekle")
+        yatay(hap("Vakitler 4x2", true) { widgetEkle(VakitWidget::class.java) }, hap("Halka 2x2", false) { widgetEkle(KucukVakitWidget::class.java) })
+        yatay(hap("Halka 1x1", false) { widgetEkle(MiniVakitWidget::class.java) }, hap("Ayet / hadis", false) { widgetEkle(SozWidget::class.java) })
+        ekle(yazi("Renk ve görünürlük, ekli bütün widget'lara uygulanır.", 12f, t.soluk), 10)
+        goster()
+    }
+    private fun widgetEkle(sinif: Class<*>) {
         val am = android.appwidget.AppWidgetManager.getInstance(this)
-        val l = listOf("Namaz vakitleri (büyük)" to VakitWidget::class.java, "Sıradaki vakit (küçük)" to KucukVakitWidget::class.java, "Günün ayeti / hadisi" to SozWidget::class.java)
-        AlertDialog.Builder(this).setTitle("Ana ekrana widget ekle")
-            .setItems(l.map { it.first }.toTypedArray()) { _, i ->
-                val ok = Build.VERSION.SDK_INT >= 26 && am.isRequestPinAppWidgetSupported && runCatching { am.requestPinAppWidget(ComponentName(this, l[i].second), null, null) }.getOrDefault(false)
-                if (!ok) Toast.makeText(this, "Ana ekranda boş yere basılı tutun > Widget'lar > Huzur Vakti", Toast.LENGTH_LONG).show()
-            }.setNegativeButton("Kapat", null).show()
+        val ok = am.isRequestPinAppWidgetSupported && runCatching { am.requestPinAppWidget(ComponentName(this, sinif), null, null) }.getOrDefault(false)
+        if (!ok) Toast.makeText(this, "Ana ekranda boş yere basılı tutun > Widget'lar > Huzur Vakti", Toast.LENGTH_LONG).show()
     }
 
     private fun onizle() {
@@ -2551,12 +2585,24 @@ class MainActivity : AppCompatActivity() {
         return n
     }
 
-    /** Test: üç widget'ın görünümü uygulama içinde (ana ekrana eklenmiş gibi) gösterilir. */
+    /** Test: widget'lar değişik boyutlarda uygulama içinde (ana ekrana eklenmiş gibi) gösterilir. */
     private fun widgetOnizle() {
-        val kok = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(60), px(16), px(16)); setBackgroundColor(0xFF33475B.toInt()) }
-        listOf(Widgetlar.vakit(this) to 150, Widgetlar.kucuk(this) to 90, Widgetlar.soz(this) to 170).forEach { (rv, yk) ->
-            val v = rv.apply(this, kok)
-            kok.addView(v, LinearLayout.LayoutParams(if (yk == 90) px(190) else MATCH_PARENT, px(yk)).apply { topMargin = px(18) }) }
+        val sf = intent.getIntExtra("widgetSayfa", 0)
+        val satirlar = when (sf) {
+            1 -> listOf(listOf(70 to 80, 165 to 80), listOf(260 to 80), listOf(350 to 80), listOf(70 to 180, 165 to 180))
+            2 -> listOf(listOf(70 to 280, 165 to 280), listOf(260 to 180), listOf(350 to 180))
+            3 -> listOf(listOf(260 to 280), listOf(350 to 380))
+            4 -> listOf(listOf(70 to 480, 260 to 480), listOf(75 to 120, 200 to 120))
+            5 -> listOf(listOf(350 to 480), listOf(350 to 130))
+            else -> listOf(listOf(350 to 180), listOf(165 to 170, 75 to 80), listOf(-350 to 180))
+        }
+        val kok = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(40), px(16), px(16)); setBackgroundColor(0xFF6B7F93.toInt()) }
+        var n = if (sf == 0) WidgetCizim.paletNo(this) else sf * 3
+        satirlar.forEach { sr -> val r = LinearLayout(this)
+            sr.forEach { (w0, h) -> val w = abs(w0); val pl = n % WidgetCizim.PALETLER.size; if (sf > 0) n++
+                val rv = if (w0 < 0) Widgetlar.soz(this, w, h, pl) else WidgetCizim.gorunum(this, w, h, pl)
+                r.addView(rv.apply(this, r), LinearLayout.LayoutParams(px(w), px(h)).apply { marginEnd = px(10) }) }
+            kok.addView(r, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = px(12) }) }
         setContentView(kok)
     }
 

@@ -7,6 +7,8 @@
     <string name="w_vakit_aciklama">Bugünün vakitleri ve sıradaki vakte geri sayım</string>
     <string name="w_kucuk_ad">Sıradaki vakit</string>
     <string name="w_kucuk_aciklama">Sıradaki namaz vakti ve kalan süre</string>
+    <string name="w_mini_ad">Vakit halkası</string>
+    <string name="w_mini_aciklama">Tek hücrelik geri sayım halkası; büyütülebilir</string>
     <string name="w_soz_ad">Ayet ve hadis</string>
     <string name="w_soz_aciklama">Kilit ekranındaki ayet, hadis veya dua</string>
     <style name="Theme.Kilit" parent="Theme.Material3.DayNight.NoActionBar"><item name="colorPrimary">#0F7B5F</item></style>

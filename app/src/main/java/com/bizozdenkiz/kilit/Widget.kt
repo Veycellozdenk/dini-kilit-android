@@ -1,0 +1,215 @@
+package com.bizozdenkiz.kilit
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.graphics.*
+import android.os.Bundle
+import android.os.SystemClock
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.util.TypedValue
+import android.widget.RemoteViews
+import java.util.Calendar
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/** Widget renk teması: zemin geçişi, yazı, soluk yazı, vurgu ve vurgu üstündeki yazı. */
+class WPalet(val ad: String, val z1: Int, val z2: Int, val yazi: Int, val vurgu: Int, val vurguYazi: Int) {
+    val soluk get() = (yazi and 0x00FFFFFF) or (0xB8 shl 24)
+    val iz get() = (yazi and 0x00FFFFFF) or (0x2E shl 24)
+}
+
+/**
+ * Boyutlanabilir vakit widget'ı (1x1'den 5x5'e). Görünüm, widget'ın o anki dp boyutuna göre tek bir resme çizilir;
+ * kalan süre resmin üstündeki sistem kronometresidir, böylece uygulama uyanmadan saniye saniye işler.
+ */
+object WidgetCizim {
+    val PALETLER = listOf(
+        WPalet("Zümrüt Gece", 0xFF0F5A45.toInt(), 0xFF062A20.toInt(), Color.WHITE, 0xFFE9C46A.toInt(), 0xFF123528.toInt()),
+        WPalet("Sedef Bahçesi", 0xFFF9F8F0.toInt(), 0xFFE3EAD6.toInt(), 0xFF22352A.toInt(), 0xFF3F5E45.toInt(), Color.WHITE),
+        WPalet("Gül Şafağı", 0xFFFEF3F5.toInt(), 0xFFF2D0D9.toInt(), 0xFF4A1C2D.toInt(), 0xFF7E2E4A.toInt(), Color.WHITE),
+        WPalet("Çini İncisi", 0xFFF1FAFB.toInt(), 0xFFCBE6EB.toInt(), 0xFF123C43.toInt(), 0xFF1C6774.toInt(), Color.WHITE),
+        WPalet("Kum ve Zeytin", 0xFFFCF5E6.toInt(), 0xFFEAD7B5.toInt(), 0xFF3B3218.toInt(), 0xFF5F6E34.toInt(), Color.WHITE),
+        WPalet("Leylak Huzuru", 0xFFF6F2FE.toInt(), 0xFFDAD0F0.toInt(), 0xFF2C2858.toInt(), 0xFF545299.toInt(), Color.WHITE),
+        WPalet("Gece Laciverti", 0xFF1D3260.toInt(), 0xFF0A1226.toInt(), Color.WHITE, 0xFF9CC4FF.toInt(), 0xFF0E1B38.toInt()),
+        WPalet("Siyah Altın", 0xFF242424.toInt(), 0xFF050505.toInt(), Color.WHITE, 0xFFD4AF37.toInt(), 0xFF1A1A1A.toInt()))
+    val OPAKLIK = intArrayOf(100, 85, 65, 40)
+    private val IKON = arrayOf("🌙", "🌅", "☀️", "🌤️", "🌇", "🌌")
+
+    private fun p(ctx: Context) = ctx.getSharedPreferences("widget", Context.MODE_PRIVATE)
+    fun paletNo(ctx: Context) = p(ctx).getInt("palet", 0).coerceIn(0, PALETLER.size - 1)
+    fun opaklik(ctx: Context) = p(ctx).getInt("opaklik", 100)
+    fun ayarla(ctx: Context, palet: Int, opaklik: Int) = p(ctx).edit().putInt("palet", palet).putInt("opaklik", opaklik).apply()
+
+    /** Kronometrenin yeri (dp) ve yazı boyutu (dp). */
+    internal class Sayac(val kutu: RectF, val boy: Float)
+
+    /** Widget'ın dikey ekrandaki boyutu (dp); ana ekran bildirmezse varsayılan. */
+    fun boyut(o: Bundle?, w0: Int, h0: Int): Pair<Int, Int> {
+        val w = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) ?: 0
+        val h = o?.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) ?: 0
+        return (if (w > 20) w else w0) to (if (h > 20) h else h0)
+    }
+
+    /** Önceki vakitten sıradaki vakte geçen sürenin oranı ve kalan süre (ms). */
+    private fun sure(ctx: Context, sn: Vakit.Sonraki, simdi: Calendar): Pair<Float, Long> {
+        fun dk(s: String) = s.split(':').let { it[0].toInt() * 60 + it[1].toInt() }
+        val toplam = if (sn.i > 0) dk(sn.gun.v[sn.i]) - dk(sn.gun.v[sn.i - 1])
+            else 24 * 60 - dk(Vakit.gun(ctx, (simdi.clone() as Calendar).apply { if (sn.gun.tarih == Vakit.gun(ctx, simdi).tarih) add(Calendar.DAY_OF_MONTH, -1) }).v[5]) + dk(sn.gun.v[0])
+        val kalan = sn.kalanDk * 60_000L - (simdi.get(Calendar.SECOND) * 1000L + simdi.get(Calendar.MILLISECOND))
+        return (1f - kalan / (max(1, toplam) * 60_000f)).coerceIn(0f, 1f) to max(0L, kalan)
+    }
+
+    /** Yalnız zemin (ayet/hadis widget'ı için). */
+    fun zemin(ctx: Context, w: Int, h: Int, palet: Int = paletNo(ctx)): Bitmap {
+        val k = olcek(ctx, w, h); val b = Bitmap.createBitmap(max(1, (w * k).toInt()), max(1, (h * k).toInt()), Bitmap.Config.ARGB_8888)
+        val c = Canvas(b); c.scale(k, k); zeminCiz(c, w.toFloat(), h.toFloat(), PALETLER[palet], opaklik(ctx)); return b
+    }
+    /** RemoteViews resim sınırı için en çok ~1,3 milyon piksel. */
+    private fun olcek(ctx: Context, w: Int, h: Int) = min(ctx.resources.displayMetrics.density, sqrt(1_300_000f / (w * h)))
+    private fun zeminCiz(c: Canvas, w: Float, h: Float, r: WPalet, opaklik: Int) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG); p.shader = LinearGradient(0f, 0f, w * .4f, h, r.z1, r.z2, Shader.TileMode.CLAMP); p.alpha = opaklik * 255 / 100
+        val y = min(24f, min(w, h) * .3f); c.drawRoundRect(RectF(0f, 0f, w, h), y, y, p)
+    }
+
+    /** Widget resmi ve kronometrenin yeri. */
+    internal fun resim(ctx: Context, w: Int, h: Int, r: WPalet, sn: Vakit.Sonraki, oran: Float): Pair<Bitmap, Sayac> {
+        val k = olcek(ctx, w, h); val b = Bitmap.createBitmap(max(1, (w * k).toInt()), max(1, (h * k).toInt()), Bitmap.Config.ARGB_8888)
+        val c = Canvas(b); c.scale(k, k); zeminCiz(c, w.toFloat(), h.toFloat(), r, opaklik(ctx))
+        return b to Cizer(ctx, c, w.toFloat(), h.toFloat(), r, sn, oran).ciz()
+    }
+    fun gorunum(ctx: Context, w: Int, h: Int, palet: Int = paletNo(ctx)): RemoteViews {
+        val simdi = Calendar.getInstance(); val sn = Vakit.sonraki(ctx, simdi); val (oran, kalan) = sure(ctx, sn, simdi)
+        val r = PALETLER[palet]; val d = ctx.resources.displayMetrics.density; val (b, s) = resim(ctx, w, h, r, sn, oran)
+        val rv = RemoteViews(ctx.packageName, R.layout.w_uyar)
+        rv.setImageViewBitmap(R.id.w_resim, b)
+        rv.setContentDescription(R.id.w_resim, "Sıradaki vakit ${sn.ad}, ${sn.saat}")
+        rv.setViewPadding(R.id.w_sk, (s.kutu.left * d).toInt(), (s.kutu.top * d).toInt(), ((w - s.kutu.right) * d).toInt(), ((h - s.kutu.bottom) * d).toInt())
+        rv.setTextViewTextSize(R.id.w_sayac, TypedValue.COMPLEX_UNIT_PX, s.boy * d)
+        rv.setTextColor(R.id.w_sayac, r.yazi)
+        rv.setChronometer(R.id.w_sayac, SystemClock.elapsedRealtime() + kalan, null, true)
+        rv.setChronometerCountDown(R.id.w_sayac, true)
+        rv.setOnClickPendingIntent(R.id.w_kok, Widgetlar.acPi(ctx, 4))
+        return rv
+    }
+
+    private class Cizer(val ctx: Context, val c: Canvas, val w: Float, val h: Float, val r: WPalet, val sn: Vakit.Sonraki, val oran: Float) {
+        val p = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+        val kalin: Typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        val v get() = sn.gun.v
+
+        /** Yazıyı en çok enCok genişliğe sığdırıp y'yi dikey orta alarak yazar. */
+        fun yaz(s: String, x: Float, y: Float, boy: Float, renk: Int, hiza: Paint.Align = Paint.Align.CENTER, enCok: Float = w, kal: Boolean = true) {
+            p.shader = null; p.style = Paint.Style.FILL; p.typeface = if (kal) kalin else Typeface.SERIF; p.color = renk; p.textAlign = hiza; p.textSize = boy
+            val g = p.measureText(s); if (g > enCok) p.textSize = boy * enCok / g
+            val f = p.fontMetrics; c.drawText(s, x, y - (f.ascent + f.descent) / 2f, p)
+        }
+        fun halka(cx: Float, cy: Float, cap: Float) {
+            val k = max(3.5f, cap * .07f); val y = cap / 2f - k / 2f; val o = RectF(cx - y, cy - y, cx + y, cy + y)
+            p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = k; p.strokeCap = Paint.Cap.ROUND
+            p.color = r.iz; c.drawArc(o, 0f, 360f, false, p); p.color = r.vurgu; c.drawArc(o, -90f, max(1f, 360f * oran), false, p); p.style = Paint.Style.FILL
+        }
+        /** İçinde vakit adı, geri sayım ve saat olan halka. */
+        fun doluHalka(cx: Float, cy: Float, cap: Float): Sayac {
+            halka(cx, cy, cap)
+            yaz(sn.ad, cx, cy - cap * .2f, cap * .15f, r.vurgu, enCok = cap * .6f)
+            yaz(sn.saat, cx, cy + cap * .22f, cap * .13f, r.soluk, enCok = cap * .5f)
+            return Sayac(RectF(cx - cap * .42f, cy - cap * .13f, cx + cap * .42f, cy + cap * .13f), cap * .18f)
+        }
+        fun vurguKutu(o: RectF, y: Float) { p.shader = null; p.style = Paint.Style.FILL; p.color = r.vurgu; c.drawRoundRect(o, y, y, p) }
+        /** Vakit satırları: ad solda, saat sağda. */
+        fun liste(l: Float, t: Float, sg: Float, alt: Float) {
+            val sh = min(34f, (alt - t) / 6f); val bas = t + ((alt - t) - sh * 6) / 2f; val dar = sg - l < 90f
+            for (i in 0 until 6) { val y = bas + sh * (i + .5f); val sec = i == sn.i; val ic = if (dar) 5f else 10f
+                if (sec) vurguKutu(RectF(l, y - sh / 2 + 1, sg, y + sh / 2 - 1), sh * .35f)
+                val boy = min(if (dar) 11f else 15f, sh * .58f); val gen = sg - l - 2 * ic
+                yaz(Vakit.ADLAR[i], l + ic, y, boy, if (sec) r.vurguYazi else r.soluk, Paint.Align.LEFT, gen * .52f, kal = sec)
+                yaz(v[i], sg - ic, y, boy, if (sec) r.vurguYazi else r.yazi, Paint.Align.RIGHT, gen * .46f) }
+        }
+        /** Vakit kutuları: ad üstte, saat altta. */
+        fun izgara(l: Float, t: Float, sg: Float, alt: Float, sutun: Int) {
+            val satir = 6 / sutun; val ar = 5f; val cw = (sg - l - ar * (sutun - 1)) / sutun; val ch = (alt - t - ar * (satir - 1)) / satir
+            for (i in 0 until 6) { val x = l + (i % sutun) * (cw + ar); val y = t + (i / sutun) * (ch + ar); val sec = i == sn.i; val o = RectF(x, y, x + cw, y + ch)
+                val yr = min(12f, ch * .25f)
+                if (sec) vurguKutu(o, yr) else { p.shader = null; p.style = Paint.Style.FILL; p.color = (r.yazi and 0x00FFFFFF) or (0x12 shl 24); c.drawRoundRect(o, yr, yr, p) }
+                yaz(Vakit.ADLAR[i], o.centerX(), y + ch * .31f, min(13f, ch * .28f), if (sec) r.vurguYazi else r.soluk, enCok = cw - 6, kal = false)
+                yaz(v[i], o.centerX(), y + ch * .68f, min(18f, ch * .38f), if (sec) r.vurguYazi else r.yazi, enCok = cw - 6) }
+        }
+        fun baslik(l: Float, sg: Float, y: Float, boy: Float) {
+            yaz(Vakit.yerAdi(ctx), l, y, boy, r.yazi, Paint.Align.LEFT, (sg - l) * .5f)
+            yaz(sn.gun.hicri, sg, y, boy, r.vurgu, Paint.Align.RIGHT, (sg - l) * .47f, kal = false)
+        }
+        /** Alta sığan bir ayet/hadis (kaynağıyla, kesilmeden). Seçili söz uzunsa günün kısa olanı. */
+        fun soz(l: Float, t: Float, sg: Float, alt: Float): Boolean {
+            val st = Store(ctx); val hepsi = st.sozler(); val uygun = hepsi.filter { it.acik && (it.kategori == "Ayet" || it.kategori == "Hadis") && it.kaynak.isNotBlank() }
+            if (uygun.isEmpty()) return false
+            val secili = hepsi.getOrNull(st.sIndex)?.takeIf { it.kategori == "Ayet" || it.kategori == "Hadis" }
+            val gun = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+            val adaylar = listOfNotNull(secili) + List(uygun.size) { uygun[(gun + it) % uygun.size] }
+            val gen = (sg - l).toInt()
+            for (s in adaylar) for (boy in floatArrayOf(15f, 13.5f, 12f)) {
+                p.shader = null; p.style = Paint.Style.FILL; p.typeface = Typeface.SERIF; p.textAlign = Paint.Align.LEFT; p.color = r.yazi; p.textSize = boy
+                val sl = StaticLayout.Builder.obtain(s.metin, 0, s.metin.length, p, gen).setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 1.08f).build()
+                val top = sl.height + 18f
+                if (top > alt - t) continue
+                val y0 = t + (alt - t - top) / 2f
+                c.save(); c.translate(l, y0); sl.draw(c); c.restore()
+                yaz(listOf(s.kisi, s.kaynak).filter { it.isNotBlank() }.joinToString(" · "), (l + sg) / 2f, y0 + sl.height + 10f, 11f, r.vurgu, enCok = sg - l, kal = false)
+                return true
+            }
+            return false
+        }
+
+        fun ciz(): Sayac {
+            val dar = w < 110f; val orta = w < 220f; val alcak = h < 110f
+            return when {
+                dar && alcak -> doluHalka(w / 2, h / 2, min(w, h) - 8f)
+                alcak -> serit()
+                dar -> { val cap = w - 10f; val s = doluHalka(w / 2, 5f + cap / 2, cap); val t = cap + 10f; val kalan = h - 6f - t
+                    if (kalan >= 84f) liste(4f, t, w - 4f, h - 6f)
+                    else { yaz(sn.ad, w / 2, t + kalan * .28f, min(15f, kalan * .3f), r.vurgu, enCok = w - 10); yaz(sn.saat, w / 2, t + kalan * .68f, min(22f, kalan * .42f), r.yazi, enCok = w - 10) }
+                    s }
+                orta && h < 220f -> doluHalka(w / 2, h / 2, min(w, h) - 18f)
+                orta -> { val cap = min(w - 24f, h * .46f); val s = doluHalka(w / 2, 10f + cap / 2, cap); liste(12f, cap + 18f, w - 12f, h - 10f); s }
+                h < 220f -> { val ust = if (h >= 135f) 30f else 0f; if (ust > 0) baslik(14f, w - 14f, 20f, 13f)
+                    val cap = min(h - ust - 20f, w * .4f); val y = ust + (h - ust) / 2f - if (ust > 0) 2f else 0f
+                    val s = doluHalka(12f + cap / 2, y, cap); val sol = cap + 24f
+                    izgara(sol, max(ust + 4f, y - cap / 2), w - 12f, min(h - 12f, y + cap / 2), if (w - sol >= 175f) 3 else 2); s }
+                else -> buyuk()
+            }
+        }
+        /** Tek satır yüksekliğinde geniş widget: halka + ad/saat + geri sayım. */
+        private fun serit(): Sayac {
+            val cap = min(h - 14f, w * .3f); halka(10f + cap / 2, h / 2, cap)
+            yaz(IKON[sn.i], 10f + cap / 2, h / 2, cap * .4f, r.yazi)
+            val x = cap + 20f; val gen = w - x - 10f
+            if (w < 220f) {
+                yaz("${sn.ad} · ${sn.saat}", x, h * .33f, 14f, r.vurgu, Paint.Align.LEFT, gen)
+                val boy = min(24f, min(h * .3f, gen / 4.6f)); val en = min(gen, boy * 4.4f)
+                return Sayac(RectF(x, h * .66f - boy * .75f, x + en, h * .66f + boy * .75f), boy)
+            }
+            yaz(sn.ad, x, h * .34f, min(20f, h * .27f), r.yazi, Paint.Align.LEFT, gen * .42f)
+            yaz(sn.saat, x, h * .68f, min(18f, h * .24f), r.vurgu, Paint.Align.LEFT, gen * .42f)
+            val sol = x + gen * .42f; val boy = min(34f, min(h * .4f, (w - 12f - sol) / 4.4f))
+            return Sayac(RectF(sol, h / 2 - boy * .75f, w - 10f, h / 2 + boy * .75f), boy)
+        }
+        /** 3x3 ve üstü: başlık, halka + sıradaki vakit, altı vakit, yer kalırsa ayet/hadis. */
+        private fun buyuk(): Sayac {
+            baslik(16f, w - 16f, 24f, 15f)
+            val sozlu = h >= 330f; val izH = if (sozlu) min(124f, h * .3f) else min(118f, h * .4f)
+            val cap = min(w * .44f, if (sozlu) min(150f, h * .36f) else h - 40f - izH - 24f)
+            val y = 42f + cap / 2; val s = doluHalka(16f + cap / 2, y, cap)
+            val x = 16f + cap + 16f; val gen = w - x - 12f
+            yaz("Sıradaki vakit", x, y - cap * .3f, 13f, r.soluk, Paint.Align.LEFT, gen, kal = false)
+            yaz(sn.ad, x, y - cap * .06f, min(36f, cap * .26f), r.yazi, Paint.Align.LEFT, gen)
+            yaz(sn.saat, x, y + cap * .24f, min(26f, cap * .19f), r.vurgu, Paint.Align.LEFT, gen)
+            val iz = 42f + cap + 12f
+            if (!sozlu) { izgara(14f, iz, w - 14f, h - 12f, 3); return s }
+            if (soz(20f, iz + izH + 6f, w - 20f, h - 8f)) izgara(14f, iz, w - 14f, iz + izH, 3)
+            else izgara(14f, iz, w - 14f, h - 12f, 3)
+            return s
+        }
+    }
+}

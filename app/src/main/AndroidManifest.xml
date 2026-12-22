@@ -41,6 +41,10 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_kucuk_bilgi" />
         </receiver>
+        <receiver android:name=".MiniVakitWidget" android:exported="false" android:label="@string/w_mini_ad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_mini_bilgi" />
+        </receiver>
         <receiver android:name=".SozWidget" android:exported="false" android:label="@string/w_soz_ad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_soz_bilgi" />

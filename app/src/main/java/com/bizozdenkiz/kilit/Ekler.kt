@@ -10,13 +10,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Calendar
@@ -85,9 +83,9 @@ object Konum {
     }
 }
 
-/** Ana ekran widget'ları: namaz vakitleri (geniş), sıradaki vakit (küçük), ayet/hadis. Geri sayım sistem kronometresiyle saniye saniye işler. */
+/** Ana ekran widget'ları: vakit widget'ı (üç başlangıç boyutu, hepsi boyutlanabilir; çizim WidgetCizim) ve ayet/hadis. */
 object Widgetlar {
-    val siniflar = listOf(VakitWidget::class.java, KucukVakitWidget::class.java, SozWidget::class.java)
+    val siniflar = listOf(VakitWidget::class.java, KucukVakitWidget::class.java, MiniVakitWidget::class.java, SozWidget::class.java)
     fun guncelle(ctx: Context) {
         val m = AppWidgetManager.getInstance(ctx) ?: return
         siniflar.forEach { c -> val ids = runCatching { m.getAppWidgetIds(ComponentName(ctx, c)) }.getOrNull()
@@ -105,42 +103,7 @@ object Widgetlar {
     fun acPi(ctx: Context, sayfa: Int) = PendingIntent.getActivity(ctx, 20 + sayfa, Intent(ctx, MainActivity::class.java).putExtra("sayfa", sayfa).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    /** Sıradaki vakte kalan süre için kronometre tabanı (geri sayım). */
-    private fun geriSayim(rv: RemoteViews, id: Int, kalanMs: Long) {
-        rv.setChronometer(id, SystemClock.elapsedRealtime() + kalanMs, null, true)
-        if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(id, true)
-    }
-    private fun kalanMs(ctx: Context): Long { val sn = Vakit.sonraki(ctx); val k = Calendar.getInstance()
-        return sn.kalanDk * 60_000L - (k.get(Calendar.SECOND) * 1000L + k.get(Calendar.MILLISECOND)) }
-
-    fun vakit(ctx: Context): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, R.layout.w_vakit)
-        val sn = Vakit.sonraki(ctx); val g = Vakit.gun(ctx)
-        rv.setTextViewText(R.id.w_yer, "📍 " + Vakit.yerAdi(ctx))
-        rv.setTextViewText(R.id.w_hicri, g.hicri)
-        rv.setTextViewText(R.id.w_sonraki, "${sn.ad} vaktine kalan")
-        geriSayim(rv, R.id.w_sayac, kalanMs(ctx))
-        val adlar = intArrayOf(R.id.w_a0, R.id.w_a1, R.id.w_a2, R.id.w_a3, R.id.w_a4, R.id.w_a5)
-        val saatler = intArrayOf(R.id.w_s0, R.id.w_s1, R.id.w_s2, R.id.w_s3, R.id.w_s4, R.id.w_s5)
-        // Yatsıdan sonra satır yarının vakitlerini gösterir (sıradaki vakit yarının imsakı).
-        for (i in 0 until 6) {
-            val vurgu = i == sn.i
-            rv.setTextViewText(adlar[i], Vakit.ADLAR[i]); rv.setTextViewText(saatler[i], sn.gun.v[i])
-            val renk = if (vurgu) ALTIN else Color.WHITE
-            rv.setTextColor(adlar[i], if (vurgu) ALTIN else SOLUK); rv.setTextColor(saatler[i], renk)
-        }
-        rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx, 4))
-        return rv
-    }
-    fun kucuk(ctx: Context): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, R.layout.w_kucuk)
-        val sn = Vakit.sonraki(ctx)
-        rv.setTextViewText(R.id.w_sonraki, "${sn.ad} · ${sn.saat}")
-        geriSayim(rv, R.id.w_sayac, kalanMs(ctx))
-        rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx, 4))
-        return rv
-    }
-    fun soz(ctx: Context): RemoteViews {
+    fun soz(ctx: Context, w: Int, h: Int, palet: Int = WidgetCizim.paletNo(ctx)): RemoteViews {
         val rv = RemoteViews(ctx.packageName, R.layout.w_soz)
         val st = Store(ctx); val sl = st.sozler()
         val s = sl.getOrNull(st.sIndex) ?: sl.firstOrNull { it.acik }
@@ -151,17 +114,26 @@ object Widgetlar {
         rv.setTextViewText(R.id.w_metin, if (m.length <= 480) m else "Bu ayet widget'a sığmayacak kadar uzun. Dokunun, tam metni uygulamada okuyun.")
         rv.setTextViewText(R.id.w_kaynak, listOfNotNull(s?.kisi?.takeIf { it.isNotBlank() && s?.kategori != "Esmaül Hüsna" }, s?.kaynak?.takeIf { it.isNotBlank() }).joinToString(" · "))
         rv.setViewVisibility(R.id.w_kaynak, if (s?.kaynak.isNullOrBlank() && s?.kisi.isNullOrBlank()) View.GONE else View.VISIBLE)
+        val r = WidgetCizim.PALETLER[palet]
+        rv.setImageViewBitmap(R.id.w_resim, WidgetCizim.zemin(ctx, w, h, palet))
+        rv.setTextColor(R.id.w_tur, r.vurgu); rv.setTextColor(R.id.w_metin, r.yazi); rv.setTextColor(R.id.w_kaynak, r.soluk)
         rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx, 0))
         return rv
     }
-    const val ALTIN = 0xFFE9C46A.toInt()
-    const val SOLUK = 0xB3FFFFFF.toInt()
+    /** Halka ilerlesin ve vakit değişince hemen yenilensin diye saat servisinden dakikada bir çağrılır. */
+    private var sonVakit = -1
+    fun dakika(ctx: Context) {
+        val i = Vakit.sonraki(ctx).i
+        if (i != sonVakit || Calendar.getInstance().get(Calendar.MINUTE) % 5 == 0) { sonVakit = i; guncelle(ctx) }
+    }
 }
 
 abstract class TemelWidget : AppWidgetProvider() {
-    abstract fun gorunum(ctx: Context): RemoteViews
+    /** Ana ekran boyut bildirmezse kullanılacak dp boyutu. */
+    abstract val varsayilan: Pair<Int, Int>
+    open fun gorunum(ctx: Context, w: Int, h: Int): RemoteViews = WidgetCizim.gorunum(ctx, w, h)
     override fun onUpdate(ctx: Context, m: AppWidgetManager, ids: IntArray) {
-        runCatching { val rv = gorunum(ctx); ids.forEach { m.updateAppWidget(it, rv) } }
+        ids.forEach { id -> runCatching { val (w, h) = WidgetCizim.boyut(m.getAppWidgetOptions(id), varsayilan.first, varsayilan.second); m.updateAppWidget(id, gorunum(ctx, w, h)) } }
         runCatching { Widgetlar.alarmKur(ctx) }
     }
     override fun onAppWidgetOptionsChanged(ctx: Context, m: AppWidgetManager, id: Int, o: Bundle?) { onUpdate(ctx, m, intArrayOf(id)) }
@@ -170,6 +142,7 @@ abstract class TemelWidget : AppWidgetProvider() {
         super.onReceive(ctx, i)
     }
 }
-class VakitWidget : TemelWidget() { override fun gorunum(ctx: Context) = Widgetlar.vakit(ctx) }
-class KucukVakitWidget : TemelWidget() { override fun gorunum(ctx: Context) = Widgetlar.kucuk(ctx) }
-class SozWidget : TemelWidget() { override fun gorunum(ctx: Context) = Widgetlar.soz(ctx) }
+class VakitWidget : TemelWidget() { override val varsayilan = 340 to 180 }
+class KucukVakitWidget : TemelWidget() { override val varsayilan = 165 to 170 }
+class MiniVakitWidget : TemelWidget() { override val varsayilan = 75 to 80 }
+class SozWidget : TemelWidget() { override val varsayilan = 340 to 180; override fun gorunum(ctx: Context, w: Int, h: Int) = Widgetlar.soz(ctx, w, h) }
