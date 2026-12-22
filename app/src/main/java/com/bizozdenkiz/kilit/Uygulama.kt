@@ -1705,9 +1705,8 @@ class MainActivity : AppCompatActivity() {
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
         val saatIstendi = sahneMi || st.saatStili != Store.SAAT_YOK
         runOnUiThread {
-            if (ok && saatIstendi && !canli && !Degistirici.kilitResimli(this)) AlertDialog.Builder(this).setTitle("Saat için canlı duvar kâğıdı gerekli")
-                .setMessage("Resim uygulandı, ancak sabit resim dakikada bir yenilenemediği için üzerine saat ve ibre çizilmez.\n\nKilit ekranında ve ana ekranda çalışan saat (dijital, analog, sahne ibreleri) için canlı duvar kâğıdını kurun.")
-                .setPositiveButton("Canlı saati kur") { _, _ -> parallaxKur() }.setNegativeButton("Sonra", null).show()
+            // Uyarı penceresi yok: parallax (ya da canlı saat) isteniyor ama canlı duvar kâğıdı kurulu değilse doğrudan kurulum ekranı açılır
+            if (ok && !canli && (st.parallaxAcik || (saatIstendi && !Degistirici.kilitResimli(this)))) { Toast.makeText(this, "Parallax için canlı duvar kâğıdını onaylayın", Toast.LENGTH_SHORT).show(); parallaxKur() }
             else Toast.makeText(this, if (ok) "Duvar kâğıdı uygulandı" else "Uygulanamadı", Toast.LENGTH_SHORT).show()
         }
     }
