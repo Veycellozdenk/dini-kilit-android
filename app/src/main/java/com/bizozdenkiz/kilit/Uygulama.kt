@@ -1886,7 +1886,7 @@ class MainActivity : AppCompatActivity() {
             WidgetCizim.ayarla(this, no, op); runCatching { Widgetlar.guncelle(applicationContext) }
             sahne.removeAllViews()
             val gen = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt() - 32 - 24
-            sahne.addView(WidgetCizim.gorunum(this, gen, 180).apply(this, sahne), FrameLayout.LayoutParams(px(gen), px(180), Gravity.CENTER))
+            sahne.addView(WidgetCizim.gorunum(this, gen, 180).apply(applicationContext, sahne), FrameLayout.LayoutParams(px(gen), px(180), Gravity.CENTER))
             renkler.removeAllViews()
             WidgetCizim.PALETLER.chunked(4).forEachIndexed { s, dort ->
                 val r = LinearLayout(this)
@@ -2601,7 +2601,7 @@ class MainActivity : AppCompatActivity() {
         satirlar.forEach { sr -> val r = LinearLayout(this)
             sr.forEach { (w0, h) -> val w = abs(w0); val pl = n % WidgetCizim.PALETLER.size; if (sf > 0) n++
                 val rv = if (w0 < 0) Widgetlar.soz(this, w, h, pl) else WidgetCizim.gorunum(this, w, h, pl)
-                r.addView(rv.apply(this, r), LinearLayout.LayoutParams(px(w), px(h)).apply { marginEnd = px(10) }) }
+                r.addView(rv.apply(applicationContext, r), LinearLayout.LayoutParams(px(w), px(h)).apply { marginEnd = px(10) }) }
             kok.addView(r, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = px(12) }) }
         setContentView(kok)
     }
