@@ -248,7 +248,7 @@ class Store(private val ctx: Context) {
 object Fotolar {
     class Foto(val dosya: String, val baslik: String, val yil: String, val lisans: String) {
         /** Görselin altındaki künye: başlık · yazar · lisans (CC BY-SA gereği). */
-        fun kunye() = listOf(baslik, yil, lisans).filter { it.isNotBlank() }.joinToString(" · ").let { if (it.length > 70) it.take(68) + "…" else it }
+        fun kunye() = if (lisans.isBlank()) "" else listOf(baslik, yil, lisans).filter { it.isNotBlank() }.joinToString(" · ").let { if (it.length > 70) it.take(68) + "…" else it }
     }
     @Volatile private var l: List<Foto>? = null
     fun liste(ctx: Context): List<Foto> = l ?: runCatching {
