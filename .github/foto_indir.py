@@ -2,7 +2,7 @@
 Eklemeli çalışır: önceki çalıştırmada inenler korunur, yalnız eksikler denenir (Wikimedia 429 sınırı yüzünden
 birkaç çalıştırmada tamamlanır). Seçimde olmayan eski fotoğraflar silinir."""
 import json, sys, os, io, glob, time, urllib.request, urllib.parse
-from PIL import Image
+from PIL import Image, ImageOps
 Image.MAX_IMAGE_PIXELS = None
 UA = {"User-Agent": "HuzurKilitBuild/1.2 (GitHub Actions; contact via repository)"}
 aday = {a["no"]: a for a in json.load(open(sys.argv[1]))}
@@ -24,7 +24,7 @@ for dosya, r in list(eski.items()):
 dosyadan = {a["dosya"]: a for a in aday.values()}
 for dosya, r in list(eski.items()):
     a0 = dosyadan.get(dosya); beklenen = min(3840, a0["h"]) if a0 else 0
-    if Image.open(f"{D}/{r[0]}").height < 0.95 * beklenen:
+    if Image.open(f"{D}/{r[0]}").height < 0.98 * beklenen:
         print("küçük, yeniden", r[0]); os.remove(f"{D}/{r[0]}"); del eski[dosya]
 kullanilan = {r[0] for r in eski.values()}
 def yeni_ad():
@@ -47,7 +47,8 @@ for n in secim:
         try: b = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=180).read(); break
         except Exception as e: print("tekrar", n, dene, str(e)[:60]); time.sleep(60 * (dene + 1))
     if b is None: print("atlandı", n); time.sleep(30); continue
-    try: im = Image.open(io.BytesIO(b)).convert("RGB")
+    # EXIF yönü uygulanır (yoksa bazı telefon fotoğrafları yan duruyordu)
+    try: im = ImageOps.exif_transpose(Image.open(io.BytesIO(b))).convert("RGB")
     except Exception as e: print("açılamadı", n, e); continue
     if im.height > 3840: im = im.resize((round(im.width * 3840 / im.height), 3840), Image.LANCZOS)
     oran = 0.6
