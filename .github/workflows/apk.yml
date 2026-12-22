@@ -49,8 +49,8 @@ jobs:
           disable-animations: true
           script: |
             adb root || true; sleep 3; adb shell cmd alarm set-timezone Europe/Istanbul || adb shell setprop persist.sys.timezone Europe/Istanbul || true
-            # Güncelleme testi: önce f01-f61 fotoğraflı eski sürüm (v1.0.25) kurulup açılır, sonra yeni sürüm üstüne kurulur (kaldırılan fotoğraflar desen olarak kalmamalı)
-            curl -sfL -o eski.apk https://github.com/Veycellozdenk/dini-kilit-android/releases/download/v1.0.25/HuzurKilit.apk && adb install eski.apk && adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity && sleep 20 || true
+            # Güncelleme testi: önce f01-f61 fotoğraflı eski sürüm (v1.0.20) kurulup açılır, sonra yeni sürüm üstüne kurulur (kaldırılan fotoğraflar desen olarak kalmamalı)
+            curl -sfL -o eski.apk https://github.com/Veycellozdenk/dini-kilit-android/releases/download/v1.0.20/HuzurKilit.apk && adb install eski.apk && adb shell am start -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity && sleep 20 || true
             adb install -r HuzurKilit.apk || { echo "IMZA UYUSMADI"; adb uninstall com.bizozdenkiz.dinikilit; adb install HuzurKilit.apk; }
             adb shell settings put global hide_error_dialogs 1; adb shell settings put secure lockscreen_use_double_line_clock 0; sleep 40; adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
             adb shell settings put secure immersive_mode_confirmations confirmed
