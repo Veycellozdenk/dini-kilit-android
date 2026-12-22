@@ -20,6 +20,12 @@ if os.path.exists(f"{D}/kaynaklar.tsv"):
 istenen = {aday[n]["dosya"] for n in secim}
 for dosya, r in list(eski.items()):
     if dosya not in istenen: os.remove(f"{D}/{r[0]}"); del eski[dosya]
+# Önceki hatalı indirmede küçük resim (500px) olarak inenler yeniden indirilir
+dosyadan = {a["dosya"]: a for a in aday.values()}
+for dosya, r in list(eski.items()):
+    a0 = dosyadan.get(dosya); beklenen = min(3840, a0["h"], a0["h"] * 3840 / a0["w"]) if a0 else 0
+    if Image.open(f"{D}/{r[0]}").height < 0.8 * beklenen:
+        print("küçük, yeniden", r[0]); os.remove(f"{D}/{r[0]}"); del eski[dosya]
 kullanilan = {r[0] for r in eski.values()}
 def yeni_ad():
     i = 1
