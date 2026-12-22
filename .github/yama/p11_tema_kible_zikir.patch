@@ -1,0 +1,465 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index 97b5754..c155b59 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -2,6 +2,7 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+     <uses-permission android:name="android.permission.INTERNET" />
++    <uses-permission android:name="android.permission.VIBRATE" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index f8e5b3a..59d3518 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -145,7 +145,7 @@ class Store(private val ctx: Context) {
+     var saatStili: Int get() = p.getInt("saat", SAAT_DIJITAL); set(v) = p.edit().putInt("saat", v).apply()
+     var hedef: Int get() = p.getInt("hedef", HEDEF_KILIT); set(v) = p.edit().putInt("hedef", v).apply()
+     var tema: Int get() = p.getInt("tema", 0); set(v) = p.edit().putInt("tema", v).apply()
+-    var uiTema: Int get() = p.getInt("ui", 0); set(v) = p.edit().putInt("ui", v).apply()
++    var uiTema: Int get() = p.getInt("ui", 5); set(v) = p.edit().putInt("ui", v).apply()
+     var aktif: Boolean get() = p.getBoolean("aktif", true); set(v) = p.edit().putBoolean("aktif", v).apply()
+     var gIndex: Int get() = p.getInt("gi", -1); set(v) = p.edit().putInt("gi", v).apply()
+     var sIndex: Int get() = p.getInt("si", -1); set(v) = p.edit().putInt("si", v).apply()
+@@ -1430,7 +1430,23 @@ object UiTemalar {
+             intArrayOf(c(0xFF6366F1), c(0xFF8B5CF6), c(0xFFEC4899), c(0xFFF59E0B))),
+         UiTema("Cumhuriyet", intArrayOf(c(0xFF1D2B52), c(0xFF0B1426), c(0xFF070D1A)), c(0x17FFFFFF), c(0x4DD4AF37), c(0xFFF8F4EA), c(0xFFA9B1C6),
+             c(0xFFE30A17), c(0xFFA50E22), c(0xFFFFFFFF), c(0xEE0D1830), c(0xFFE30A17), c(0xFFFFFFFF), 18, false, true,
+-            intArrayOf(c(0xFFE30A17), c(0xFF1D2B52), c(0xFF1D2B52), c(0xFFD4AF37)), serif = true)
++            intArrayOf(c(0xFFE30A17), c(0xFF1D2B52), c(0xFF1D2B52), c(0xFFD4AF37)), serif = true),
++        // Kullanıcının ChatGPT'de hazırladığı 5 soft tema (Sedef Bahçesi, Gül Şafağı, Çini İncisi, Kum ve Zeytin, Leylak Huzuru)
++        UiTema("Sedef Bahçesi", intArrayOf(c(0xFFF7F4EA), c(0xFFF1F0E4), c(0xFFE8ECDD)), c(0xF2FFFFFF), c(0xFFDCD9C6), c(0xFF26392B), c(0xFF6F7A68),
++            c(0xFF3F5E45), c(0xFF6F8F62), c(0xFFFFFFFF), c(0xF5FBFAF4), c(0xFF2F4A35), c(0xFFFFFFFF), 22, true, false,
++            intArrayOf(c(0xFFE3EAD9), c(0xFFE3EAD9), c(0xFFE3EAD9), c(0xFFE3EAD9)), serif = true),
++        UiTema("Gül Şafağı", intArrayOf(c(0xFFFBEDEF), c(0xFFF6DDE2), c(0xFFF0CFD6)), c(0xF2FFF8F8), c(0xFFEBC9D0), c(0xFF4A1F2E), c(0xFF8A6470),
++            c(0xFF7E2E4A), c(0xFFB0587A), c(0xFFFFFFFF), c(0xF5FFF6F7), c(0xFF7E2E4A), c(0xFFFFFFFF), 22, true, false,
++            intArrayOf(c(0xFFF6DCE2), c(0xFFF6DCE2), c(0xFFF6DCE2), c(0xFFF6DCE2)), serif = true),
++        UiTema("Çini İncisi", intArrayOf(c(0xFFF1F8F9), c(0xFFE3F1F3), c(0xFFD7EBEE)), c(0xF5FFFFFF), c(0xFFC9DFE3), c(0xFF183B44), c(0xFF5D7C83),
++            c(0xFF1C6774), c(0xFF3D93A0), c(0xFFFFFFFF), c(0xF5F7FCFC), c(0xFF1C6774), c(0xFFFFFFFF), 22, true, false,
++            intArrayOf(c(0xFFDCEEF1), c(0xFFDCEEF1), c(0xFFDCEEF1), c(0xFFDCEEF1)), serif = true),
++        UiTema("Kum ve Zeytin", intArrayOf(c(0xFFF8F1E4), c(0xFFF1E5CF), c(0xFFE9D9BC)), c(0xF2FFFBF3), c(0xFFE2D2B4), c(0xFF3A3020), c(0xFF7D6E55),
++            c(0xFF5F6E34), c(0xFF8C9A55), c(0xFFFFFFFF), c(0xF5FFF9EE), c(0xFF5F6E34), c(0xFFFFFFFF), 22, true, false,
++            intArrayOf(c(0xFFEFE3CB), c(0xFFEFE3CB), c(0xFFEFE3CB), c(0xFFEFE3CB)), serif = true),
++        UiTema("Leylak Huzuru", intArrayOf(c(0xFFF4F1FB), c(0xFFE9E3F6), c(0xFFDDD5F0)), c(0xF2FFFFFF), c(0xFFD6CEEC), c(0xFF2B2856), c(0xFF6E6A93),
++            c(0xFF545299), c(0xFF8B85C9), c(0xFFFFFFFF), c(0xF5F9F7FE), c(0xFF545299), c(0xFFFFFFFF), 22, true, false,
++            intArrayOf(c(0xFFE7E1F6), c(0xFFE7E1F6), c(0xFFE7E1F6), c(0xFFE7E1F6)), serif = true)
+     )
+ }
+ 
+@@ -1465,6 +1481,8 @@ class MainActivity : AppCompatActivity() {
+         super.onResume()
+         sm = getSystemService(SENSOR_SERVICE) as? SensorManager
+         if (st.parallaxAcik) egimSensoru(this, sm)?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
++        // Geri dönüldüğünde geri sayım ve kıble pusulası yeniden başlar
++        if (duraklatildi && (sayfa == 0 || sayfa == 7)) { duraklatildi = false; yenile() }
+         // Duvar kâğıdını başka uygulama değiştirdiyse bu uygulama durmuştur: kullanıcıya nasıl devam edeceği söylenir.
+         if (Konum.otomatik(this) && Konum.izinVar(this) && Konum.zamaniGeldi(this)) konumBul(false)
+         if (st.uygulandi && Degistirici.baskasiAldi(this)) Toast.makeText(this, "Duvar kâğıdını başka bir uygulama değiştirdi, Huzur Kilit beklemede. Devam etmek için Şimdi uygula'ya basın.", Toast.LENGTH_LONG).show()
+@@ -1478,7 +1496,8 @@ class MainActivity : AppCompatActivity() {
+         }
+     }
+     private var canliSoruldu = false
+-    override fun onPause() { sm?.unregisterListener(dinleyici); runCatching { Widgetlar.guncelle(applicationContext) }; super.onPause() }
++    private var duraklatildi = false
++    override fun onPause() { duraklatildi = true; sm?.unregisterListener(dinleyici); kibleDurdur(); sayac.removeCallbacksAndMessages(null); runCatching { Widgetlar.guncelle(applicationContext) }; super.onPause() }
+     private val konumIzni = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+         if (r.values.any { it }) konumBul(true) else { Konum.otomatikAyarla(this, false); Toast.makeText(this, "Konum izni verilmedi; konumu elle seçebilirsiniz", Toast.LENGTH_LONG).show(); yenile() } }
+     /** Otomatik konumu bulur; elle istendiyse sonucu gösterir. */
+@@ -1575,7 +1594,7 @@ class MainActivity : AppCompatActivity() {
+         sayfaCiz()
+     }
+     private val geriKuran = object : androidx.activity.OnBackPressedCallback(true) {
+-        override fun handleOnBackPressed() { when (sayfa) { 6 -> { sayfa = 5; kur() }; 5 -> { sayfa = 2; kur() }
++        override fun handleOnBackPressed() { when (sayfa) { 6 -> { sayfa = 5; kur() }; 5 -> { sayfa = 2; kur() }; 7, 8 -> { sayfa = 0; kur() }
+             else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true } } }
+     }
+ 
+@@ -1583,7 +1602,8 @@ class MainActivity : AppCompatActivity() {
+ 
+     private fun sayfaCiz() {
+         onizleme = null; onizlemeUst = null; onizlemeOn = null; temaKutu = null
+-        when (sayfa) { 1 -> gorselSayfa(); 2 -> sozSayfa(); 3 -> ayarSayfa(); 4 -> vakitSayfa(); 5 -> kuranSayfa(); 6 -> sureSayfa(); else -> anaSayfa() }
++        sayac.removeCallbacksAndMessages(null); kibleDurdur()
++        when (sayfa) { 1 -> gorselSayfa(); 2 -> sozSayfa(); 3 -> ayarSayfa(); 4 -> vakitSayfa(); 5 -> kuranSayfa(); 6 -> sureSayfa(); 7 -> kibleSayfa(); 8 -> zikirSayfa(); else -> anaSayfa() }
+     }
+ 
+     // ---------- Alt menü ----------
+@@ -1604,7 +1624,9 @@ class MainActivity : AppCompatActivity() {
+ 
+     // ---------- Ana ----------
+     private fun anaSayfa() {
+-        baslik("Huzur Kilit"); altBaslik("Kilit ekranınız şu an böyle görünüyor · dokunun: tam ekran · basılı tutun: vakit kartını ve ayeti elle taşıyın")
++        anaUst()
++        bolum("Kilit ekranım")
++        altBaslik("Dokunun: tam ekran · basılı tutun: vakit kartını ve ayeti elle taşıyın")
+         // Telefon oranında çerçeve: görsel kırpılmadan, kilit ekranında göründüğü gibi
+         val dm = resources.displayMetrics
+         val (ew, eh) = ekranBoyu(this)
+@@ -1633,20 +1655,228 @@ class MainActivity : AppCompatActivity() {
+             h.addView(k, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+         }
+         ekle(h, 2)
+-        vakitOzet(14)
+         val bilgi = kart().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(15), px(16), px(15))
+             setOnClickListener { sayfa = 3; kur() } }
+         bilgi.addView(yazi("Otomatik değişim", 14.5f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+         bilgi.addView(yazi(if (st.aktif) sonrakiZaman() else "Kapalı  ›", 14.5f, t.vurgu, true))
+         ekle(bilgi, 18)
+-        val g = st.gorseller(); val s = st.sozler()
+-        val ozet = kart().apply { setPadding(px(16), px(14), px(16), px(14)) }
+-        ozet.addView(yazi("Dönüşte", 12.5f, t.soluk))
+-        ozet.addView(yazi("${g.count { it.acik }} görsel  ·  ${s.count { it.acik && it.kategori == "Ayet" }} ayet  ·  ${s.count { it.acik && it.kategori == "Hadis" }} hadis  ·  ${s.count { it.acik && it.kategori == "Dua" }} dua", 15f, t.yazi, true).apply { setPadding(0, px(4), 0, 0) })
+-        ekle(ozet, 10)
+         onizle()
+     }
+ 
++    // ---------- Yeni ana ekran üst bölümü (tema şablonlarındaki düzen) ----------
++    private val sayac = Handler(Looper.getMainLooper())
++    private val VAKIT_IKON = arrayOf("🌙", "🌅", "☀️", "🌤️", "🌇", "🌌")
++    private fun vdk(s: String) = s.split(':').let { it[0].toInt() * 60 + it[1].toInt() }
++
++    private fun anaUst() {
++        // Başlık: uygulama adı, konum, ayarlar
++        val bas = FrameLayout(this)
++        val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
++        orta.addView(yazi("Huzur Kilit", 28f, t.yazi, true).apply { gravity = Gravity.CENTER })
++        orta.addView(yazi("📍 ${Vakit.yerAdi(this)}", 13f, t.soluk).apply { gravity = Gravity.CENTER; setOnClickListener { sayfa = 4; kur() } })
++        bas.addView(orta, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
++        bas.addView(yazi("⚙️", 20f).apply { gravity = Gravity.CENTER; background = sekil(t.kart, 22, t.cerceve); setOnClickListener { sayfa = 3; kur() } },
++            FrameLayout.LayoutParams(px(42), px(42), Gravity.END or Gravity.CENTER_VERTICAL))
++        ekle(bas, 4)
++
++        // Sıradaki vakit kartı: arkada seçili görsel, solda vakit, sağda kalan süre halkası
++        val sn = Vakit.sonraki(this); val g = sn.gun
++        val kahraman = FrameLayout(this).apply { setOnClickListener { sayfa = 4; kur() } }; yuvarlat(kahraman, t.yaricap + 4)
++        val foto = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(t.vurgu) }
++        kahraman.addView(foto, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
++        kahraman.addView(View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xD9101810.toInt(), 0x80101810.toInt(), 0x33101810)) },
++            FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
++        val sol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(20), px(16), px(8), px(16)) }
++        sol.addView(yazi("Sıradaki vakit", 13.5f, 0xE6FFFFFF.toInt()))
++        sol.addView(yazi(sn.ad, 34f, Color.WHITE, true))
++        sol.addView(yazi(sn.saat, 18f, Color.WHITE, true).apply { setPadding(px(14), px(3), px(14), px(3)); background = sekil(0x40FFFFFF, 20, 0x66FFFFFF) },
++            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = px(4) })
++        sol.addView(yazi(if (g.hicri.isNotBlank()) g.hicri else "", 12.5f, 0xCCFFFFFF.toInt()).apply { setPadding(0, px(8), 0, 0) })
++        kahraman.addView(sol, FrameLayout.LayoutParams(WRAP_CONTENT, MATCH_PARENT, Gravity.START))
++        val halka = HalkaView(this, 0x40FFFFFF, Color.WHITE, Color.WHITE, t.serif)
++        kahraman.addView(halka, FrameLayout.LayoutParams(px(132), px(132), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = px(16) })
++        ekle(kahraman, 14, px(196))
++        st.gorseller().getOrNull(st.gIndex)?.uri?.let { u -> arka.execute { val b = runCatching { Cizici.yukle(this, u, 720, 720) }.getOrNull(); if (b != null) runOnUiThread { foto.setImageBitmap(b) } } }
++        // Halka saniye saniye: önceki vakitten sıradaki vakte geçen sürenin oranı
++        fun guncelle() {
++            val simdi = Calendar.getInstance(); val s2 = Vakit.sonraki(this, simdi)
++            val kalanSn = maxOf(0, s2.kalanDk * 60 - simdi.get(Calendar.SECOND))
++            val bugun = Vakit.gun(this, simdi)
++            val toplamDk = if (s2.i > 0 && s2.gun === bugun) vdk(bugun.v[s2.i]) - vdk(bugun.v[s2.i - 1])
++                else if (s2.i > 0) vdk(s2.gun.v[s2.i]) - vdk(s2.gun.v[s2.i - 1])
++                else 24 * 60 - vdk(bugun.v[5]) + vdk(s2.gun.v[0])
++            halka.orta = "%02d:%02d:%02d".format(kalanSn / 3600, kalanSn / 60 % 60, kalanSn % 60)
++            halka.oran = 1f - kalanSn / (maxOf(1, toplamDk) * 60f)
++        }
++        runCatching { guncelle() }
++        sayac.post(object : Runnable { override fun run() { if (sayfa != 0) return; runCatching { guncelle() }; sayac.postDelayed(this, 1000) } })
++
++        // Bugünün altı vakti (3x2), sıradaki vurgulu
++        val izgara = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
++        for (satirNo in 0 until 2) {
++            val r = LinearLayout(this)
++            for (j in 0 until 3) { val i = satirNo * 3 + j; val sec = i == sn.i
++                val h = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(px(6), px(10), px(6), px(10))
++                    background = if (sec) gradyan(t.vurgu, t.vurgu2, 16) else sekil(t.kart, 16, t.cerceve); setOnClickListener { sayfa = 4; kur() } }
++                h.addView(yazi(VAKIT_IKON[i], 18f).apply { gravity = Gravity.CENTER })
++                val yv = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(8), 0, 0, 0) }
++                yv.addView(yazi(Vakit.ADLAR[i], 13f, if (sec) t.vurguYazi else t.soluk))
++                yv.addView(yazi(g.v[i], 17f, if (sec) t.vurguYazi else t.yazi, true))
++                h.addView(yv)
++                r.addView(h, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (j > 0) marginStart = px(8) })
++            }
++            izgara.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (satirNo > 0) topMargin = px(8) })
++        }
++        ekle(izgara, 12)
++
++        // Kıble · Zikirmatik · Widget
++        val kutular = LinearLayout(this)
++        listOf(Triple("🕋", "Kıble", 7), Triple("📿", "Zikirmatik", 8), Triple("🧩", "Widget", -1)).forEachIndexed { i, (ik, ad, hedef) ->
++            val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(6), px(14), px(6), px(12))
++                background = sekil(t.kart, t.yaricap, t.cerceve); setOnClickListener { if (hedef >= 0) { sayfa = hedef; kur() } else widgetEkleDialog() } }
++            k.addView(yazi(ik, 34f).apply { gravity = Gravity.CENTER; background = sekil(t.ikonRenk[i], 18); setPadding(px(12), px(4), px(12), px(4)) })
++            k.addView(yazi(ad, 15f, t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, px(8), 0, 0) })
++            kutular.addView(k, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = px(10) })
++        }
++        ekle(kutular, 12)
++
++        // Kur'an okumaya devam et
++        val son = getSharedPreferences("kilit", MODE_PRIVATE).getInt("sonSure", 1).coerceIn(1, 114)
++        val kd = kart().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(14), px(16), px(14))
++            setOnClickListener { kuranSure = son; kuranBas = 0; sayfa = 6; kur() } }
++        kd.addView(yazi("📖", 30f), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = px(14) })
++        val kdy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
++        kdy.addView(yazi("Kur'an okumaya devam et", 15.5f, t.yazi, true))
++        kdy.addView(yazi("${Kuran.sureAdi(son)} Sûresi", 13.5f, t.vurgu, true).apply { setPadding(px(10), px(2), px(10), px(2)); background = sekil(t.ikonRenk[0], 10) },
++            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = px(5) })
++        kd.addView(kdy, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
++        kd.addView(yazi("›", 22f, t.soluk))
++        ekle(kd, 12)
++    }
++
++    // ---------- Kıble ----------
++    private var kibleSm: SensorManager? = null
++    private var kibleDin: SensorEventListener? = null
++    private fun kibleDurdur() { kibleDin?.let { kibleSm?.unregisterListener(it) }; kibleDin = null }
++
++    private fun kibleSayfa() {
++        baslik("Kıble"); altBaslik("Telefonu yere paralel, düz tutun. Ok kıble yönünü gösterir; yöne gelince yeşile döner ve telefon kısa titrer.")
++        val (enlem, boylam) = kibleKonum()
++        val aci = Kible.aci(enlem, boylam).toFloat(); val km = Kible.km(enlem, boylam)
++        val sapma = android.hardware.GeomagneticField(enlem.toFloat(), boylam.toFloat(), 0f, System.currentTimeMillis()).declination
++        val pus = PusulaView(this, t.kart, t.soluk, t.vurgu, 0xFF2E9E4F.toInt(), t.yazi).apply { kible = aci }
++        val kk = kart().apply { setPadding(px(10), px(10), px(10), px(10)) }
++        kk.addView(pus, LinearLayout.LayoutParams(MATCH_PARENT, px(320)))
++        val durum = yazi("Pusula hazırlanıyor…", 17f, t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, px(8), 0, px(4)) }
++        kk.addView(durum)
++        ekle(kk, 14)
++        val bilgi = kart().apply { setPadding(px(16), px(14), px(16), px(14)) }
++        bilgi.addView(yazi("Kıble açısı: %.0f° (gerçek kuzeye göre)".format(aci), 15.5f, t.yazi, true))
++        bilgi.addView(yazi("Kâbe'ye uzaklık: %,.0f km".format(Locale("tr"), km), 14.5f, t.soluk).apply { setPadding(0, px(4), 0, 0) })
++        bilgi.addView(yazi("Konum: ${Vakit.yerAdi(this)} (%.3f, %.3f)".format(Locale.US, enlem, boylam), 13f, t.soluk).apply { setPadding(0, px(4), 0, 0) })
++        ekle(bilgi, 12)
++        val uyari = yazi("", 13f, t.soluk).apply { setPadding(px(4), 0, px(4), 0) }
++        ekle(uyari, 10)
++        ekle(yazi("Mıknatıs, hoparlör ve metal eşyalar pusulayı şaşırtabilir. Doğruluk düşükse telefonu havada 8 çizerek birkaç kez sallayın.", 12f, t.soluk), 8)
++        val smm = getSystemService(SENSOR_SERVICE) as? SensorManager
++        val rv = smm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
++        val ivme = smm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER); val mag = smm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
++        if (smm == null || (rv == null && (ivme == null || mag == null))) { durum.text = "Bu telefonda pusula sensörü yok. Kıble açısı: %.0f°".format(aci); return }
++        var g1: FloatArray? = null; var m1: FloatArray? = null; var son = Float.NaN; var titredi = false
++        val d = object : SensorEventListener {
++            override fun onAccuracyChanged(s: Sensor?, a: Int) { if (s?.type == Sensor.TYPE_MAGNETIC_FIELD || s?.type == Sensor.TYPE_ROTATION_VECTOR)
++                uyari.text = if (a <= SensorManager.SENSOR_STATUS_ACCURACY_LOW) "⚠️ Pusula doğruluğu düşük: telefonu 8 çizerek sallayın." else "" }
++            override fun onSensorChanged(e: SensorEvent) {
++                val R = FloatArray(9)
++                when (e.sensor.type) {
++                    Sensor.TYPE_ROTATION_VECTOR -> SensorManager.getRotationMatrixFromVector(R, e.values)
++                    Sensor.TYPE_ACCELEROMETER -> { val g = e.values.clone(); g1 = g; if (rv != null) return; val m = m1 ?: return; if (!SensorManager.getRotationMatrix(R, null, g, m)) return }
++                    Sensor.TYPE_MAGNETIC_FIELD -> { val m = e.values.clone(); m1 = m; if (rv != null) return; val g = g1 ?: return; if (!SensorManager.getRotationMatrix(R, null, g, m)) return }
++                    else -> return
++                }
++                val o = FloatArray(3); SensorManager.getOrientation(R, o)
++                val yon = ((Math.toDegrees(o[0].toDouble()).toFloat() + sapma) + 360f) % 360f
++                son = if (son.isNaN()) yon else { var df = yon - son; if (df > 180) df -= 360f; if (df < -180) df += 360f; (son + df * .15f + 360f) % 360f }
++                pus.yon = son
++                val f = pus.fark
++                durum.text = when { abs(f) <= 4f -> "✅ Kıble yönündesiniz"; f > 0 -> "Sağa dönün: %.0f°".format(f); else -> "Sola dönün: %.0f°".format(-f) }
++                durum.setTextColor(if (abs(f) <= 4f) 0xFF2E9E4F.toInt() else t.yazi)
++                if (abs(f) <= 4f && !titredi) { titredi = true; pus.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM) } else if (abs(f) > 10f) titredi = false
++            }
++        }
++        kibleSm = smm; kibleDin = d
++        if (rv != null) smm.registerListener(d, rv, SensorManager.SENSOR_DELAY_UI)
++        else { smm.registerListener(d, ivme, SensorManager.SENSOR_DELAY_UI); smm.registerListener(d, mag, SensorManager.SENSOR_DELAY_UI) }
++        mag?.let { smm.registerListener(d, it, SensorManager.SENSOR_DELAY_NORMAL) } // doğruluk bildirimi için
++    }
++
++    /** Kıble için konum: izin varsa telefonun bildiği son konum, yoksa seçili ilin merkezi. */
++    @android.annotation.SuppressLint("MissingPermission")
++    private fun kibleKonum(): Pair<Double, Double> {
++        if (Konum.izinVar(this)) runCatching {
++            val lm = getSystemService(LOCATION_SERVICE) as android.location.LocationManager
++            lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }?.let { return it.latitude to it.longitude }
++        }
++        return Vakit.koordinat(this)
++    }
++
++    // ---------- Zikirmatik ----------
++    private val ZIKIRLER = listOf("Sübhânallah", "Elhamdülillah", "Allâhu ekber", "Lâ ilâhe illallah", "Estağfirullah", "Allâhümme salli alâ seyyidinâ Muhammed")
++    private fun zikirSayfa() {
++        val zp = getSharedPreferences("zikir", MODE_PRIVATE)
++        var secili = zp.getInt("secili", 0).coerceIn(0, ZIKIRLER.size - 1)
++        baslik("Zikirmatik"); altBaslik("Büyük daireye dokunun · hedefe ulaşınca telefon titrer · sayılar kaydedilir")
++        val secim = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
++        val sr = LinearLayout(this); secim.addView(sr)
++        ekle(secim, 12)
++        val hedefler = intArrayOf(33, 99, 100, 1000)
++        var hedef = zp.getInt("hedef", 33)
++        val zikirAd = yazi("", 20f, t.yazi, true).apply { gravity = Gravity.CENTER }
++        ekle(zikirAd, 16)
++        val halka = HalkaView(this, (t.soluk and 0x00FFFFFF) or 0x33000000, t.vurgu, t.yazi, t.serif).apply { ust = "" }
++        val dugme = FrameLayout(this).apply { isHapticFeedbackEnabled = true }
++        dugme.addView(halka, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
++        ekle(dugme, 10, px(280))
++        val alt = yazi("", 14f, t.soluk).apply { gravity = Gravity.CENTER }
++        ekle(alt, 6)
++        fun goster() {
++            val n = zp.getInt("say_$secili", 0); val tur = zp.getInt("tur_$secili", 0)
++            zikirAd.text = ZIKIRLER[secili]
++            halka.orta = "$n"; halka.ust = "Hedef $hedef"; halka.oran = n / hedef.toFloat()
++            alt.text = "Tamamlanan tur: $tur  ·  Toplam: ${tur * hedef + n}"
++            for (i in 0 until sr.childCount) (sr.getChildAt(i) as TextView).apply { val s = i == secili
++                setTextColor(if (s) t.vurguYazi else t.yazi); background = if (s) gradyan(t.vurgu, t.vurgu2, 20) else sekil(t.kart, 20, t.cerceve) }
++        }
++        ZIKIRLER.forEachIndexed { i, z -> sr.addView(yazi(z, 13.5f, t.yazi, true).apply { setPadding(px(14), px(9), px(14), px(9)); setOnClickListener { secili = i; zp.edit().putInt("secili", i).apply(); goster() } },
++            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = px(8) }) }
++        dugme.setOnClickListener {
++            var n = zp.getInt("say_$secili", 0) + 1; var tur = zp.getInt("tur_$secili", 0)
++            if (n >= hedef) { n = 0; tur++; titret(true) } else titret(false)
++            zp.edit().putInt("say_$secili", n).putInt("tur_$secili", tur).apply(); goster()
++        }
++        yatay(hap("Hedef: $hedef", false) {
++            val i = (hedefler.indexOf(hedef) + 1) % hedefler.size; hedef = hedefler[i]; zp.edit().putInt("hedef", hedef).apply(); kur() },
++            hap("Sıfırla", false) { AlertDialog.Builder(this).setTitle("${ZIKIRLER[secili]} sıfırlansın mı?")
++                .setPositiveButton("Sıfırla") { _, _ -> zp.edit().putInt("say_$secili", 0).putInt("tur_$secili", 0).apply(); goster() }.setNegativeButton("Vazgeç", null).show() })
++        goster()
++    }
++    @Suppress("DEPRECATION")
++    private fun titret(uzun: Boolean) = runCatching {
++        val v = if (Build.VERSION.SDK_INT >= 31) (getSystemService(VIBRATOR_MANAGER_SERVICE) as android.os.VibratorManager).defaultVibrator else getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator
++        v.vibrate(android.os.VibrationEffect.createOneShot(if (uzun) 400L else 25L, if (uzun) 255 else 120))
++    }
++
++    // ---------- Widget ekleme ----------
++    private fun widgetEkleDialog() {
++        val am = android.appwidget.AppWidgetManager.getInstance(this)
++        val l = listOf("Namaz vakitleri (büyük)" to VakitWidget::class.java, "Sıradaki vakit (küçük)" to KucukVakitWidget::class.java, "Günün ayeti / hadisi" to SozWidget::class.java)
++        AlertDialog.Builder(this).setTitle("Ana ekrana widget ekle")
++            .setItems(l.map { it.first }.toTypedArray()) { _, i ->
++                val ok = Build.VERSION.SDK_INT >= 26 && am.isRequestPinAppWidgetSupported && runCatching { am.requestPinAppWidget(ComponentName(this, l[i].second), null, null) }.getOrDefault(false)
++                if (!ok) Toast.makeText(this, "Ana ekranda boş yere basılı tutun > Widget'lar > Huzur Kilit", Toast.LENGTH_LONG).show()
++            }.setNegativeButton("Kapat", null).show()
++    }
++
+     private fun onizle() {
+         val iv = onizleme ?: return; val ust = onizlemeUst
+         val g = st.gorseller(); val s = st.sozler()
+@@ -1924,6 +2154,7 @@ class MainActivity : AppCompatActivity() {
+ 
+     private fun sureSayfa() {
+         val l = Kuran.sureler(this)[kuranSure] ?: emptyList(); val n = kuranSure
++        getSharedPreferences("kilit", MODE_PRIVATE).edit().putInt("sonSure", n).apply()
+         kuranBas = kuranBas.coerceIn(0, maxOf(0, l.size - 1))
+         baslik("$n. ${Kuran.sureAdi(n)} Sûresi"); altBaslik("${l.lastOrNull()?.son ?: 0} ayet · ayete dokunun: kilit ekranına koyun ya da listeye ekleyin")
+         yatay(hap("‹ Sureler", false) { sayfa = 5; kur() },
+@@ -2061,7 +2292,7 @@ class MainActivity : AppCompatActivity() {
+     private fun ayarSayfa() {
+         baslik("Ayarlar")
+         bolum("Uygulama teması")
+-        val tk = kart().apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(8), px(12), px(8), px(10)) }
++        val tk = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(8), px(12), px(8), px(10)) }
+         UiTemalar.liste.forEachIndexed { i, u ->
+             val sec = i == st.uiTema
+             val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setOnClickListener { st.uiTema = i; kur() } }
+@@ -2074,9 +2305,11 @@ class MainActivity : AppCompatActivity() {
+                 FrameLayout.LayoutParams(px(18), px(18), Gravity.TOP or Gravity.START).apply { setMargins(px(4), px(4), 0, 0) })
+             k.addView(on, LinearLayout.LayoutParams(MATCH_PARENT, px(84)))
+             k.addView(yazi(u.ad, 11f, if (sec) t.yazi else t.soluk, sec).apply { gravity = Gravity.CENTER; setPadding(0, px(6), 0, 0) })
+-            tk.addView(k, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = px(3); marginEnd = px(3) })
++            tk.addView(k, LinearLayout.LayoutParams(px(76), WRAP_CONTENT).apply { marginStart = px(3); marginEnd = px(3) })
+         }
+-        ekle(tk, 0)
++        val tkKap = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; background = sekil(t.kart, t.yaricap, t.cerceve); addView(tk) }
++        ekle(tkKap, 0)
++        if (st.uiTema >= 5) tkKap.post { tkKap.scrollTo(px(82) * (st.uiTema - 2), 0) }
+         bolum("Değişim")
+         val g1 = kart()
+         satir(g1, "🔄", "Otomatik değiştir", anahtar(st.aktif) { st.aktif = it; Degistirici.zamanla(this) })
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Vakit.kt b/app/src/main/java/com/bizozdenkiz/kilit/Vakit.kt
+index e1a27a1..37c9b20 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Vakit.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Vakit.kt
+@@ -82,7 +82,7 @@ object Vakit {
+     }.getOrDefault("")
+     private val HICRI_AYLAR = arrayOf("Muharrem", "Safer", "Rebiülevvel", "Rebiülahir", "Cemaziyelevvel", "Cemaziyelahir", "Recep", "Şaban", "Ramazan", "Şevval", "Zilkade", "Zilhicce")
+ 
+-    private fun koordinat(ctx: Context): Pair<Double, Double> {
++    fun koordinat(ctx: Context): Pair<Double, Double> {
+         val hedef = normal(sehirAdi(ctx))
+         runCatching {
+             ctx.assets.open("iller.tsv").bufferedReader(Charsets.UTF_8).readLines().forEach { s ->
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt b/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt
+new file mode 100644
+index 0000000..c36d41e
+--- /dev/null
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt
+@@ -0,0 +1,81 @@
++package com.bizozdenkiz.kilit
++
++import android.content.Context
++import android.graphics.*
++import android.view.View
++import kotlin.math.*
++
++/** Geri sayım halkası: önceki vakitten sıradaki vakte geçen sürenin oranı yay olarak, ortada kalan süre. */
++class HalkaView(ctx: Context, private val iz: Int, private val dolu: Int, private val yaziRenk: Int, private val serif: Boolean) : View(ctx) {
++    var oran = 0f; set(v) { field = v.coerceIn(0f, 1f); invalidate() }
++    var ust = "Kalan süre"
++    var orta = ""; set(v) { field = v; invalidate() }
++    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
++    override fun onDraw(c: Canvas) {
++        val s = min(width, height).toFloat(); val k = s * .075f; val r = s / 2f - k
++        val cx = width / 2f; val cy = height / 2f; val o = RectF(cx - r, cy - r, cx + r, cy + r)
++        p.style = Paint.Style.STROKE; p.strokeWidth = k; p.strokeCap = Paint.Cap.ROUND
++        p.color = iz; c.drawArc(o, 0f, 360f, false, p)
++        p.color = dolu; c.drawArc(o, -90f, 360f * oran, false, p)
++        p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER; p.color = yaziRenk
++        p.typeface = Typeface.create(if (serif) Typeface.SERIF else Typeface.SANS_SERIF, Typeface.BOLD)
++        p.textSize = s * .17f; c.drawText(orta, cx, cy + s * .06f, p)
++        p.typeface = Typeface.DEFAULT; p.textSize = s * .085f; p.alpha = 200; c.drawText(ust, cx, cy - s * .14f, p); p.alpha = 255
++    }
++}
++
++/** Kıble hesabı: Kâbe (21,4225 K; 39,8262 D) yönü ve uzaklığı, büyük daire formülüyle. */
++object Kible {
++    const val KABE_ENLEM = 21.4225; const val KABE_BOYLAM = 39.8262
++    /** Gerçek kuzeye göre derece (0-360). */
++    fun aci(enlem: Double, boylam: Double): Double {
++        val f1 = Math.toRadians(enlem); val f2 = Math.toRadians(KABE_ENLEM); val dl = Math.toRadians(KABE_BOYLAM - boylam)
++        val y = sin(dl) * cos(f2); val x = cos(f1) * sin(f2) - sin(f1) * cos(f2) * cos(dl)
++        return (Math.toDegrees(atan2(y, x)) + 360.0) % 360.0
++    }
++    fun km(enlem: Double, boylam: Double): Double {
++        val f1 = Math.toRadians(enlem); val f2 = Math.toRadians(KABE_ENLEM); val df = f2 - f1; val dl = Math.toRadians(KABE_BOYLAM - boylam)
++        val a = sin(df / 2).pow(2) + cos(f1) * cos(f2) * sin(dl / 2).pow(2)
++        return 6371.0 * 2 * atan2(sqrt(a), sqrt(1 - a))
++    }
++}
++
++/** Kıble pusulası: kadran telefonun baktığı yöne göre döner; Kâbe oku kıble yönünü gösterir, yöne gelince renk değişir. */
++class PusulaView(ctx: Context, private val kadran: Int, private val cizgi: Int, private val vurgu: Int, private val tamam: Int, private val yaziRenk: Int) : View(ctx) {
++    var yon = 0f; set(v) { field = v; invalidate() }       // telefonun baktığı yön (gerçek kuzeye göre)
++    var kible = 0f; set(v) { field = v; invalidate() }
++    val fark: Float get() { var d = (kible - yon) % 360f; if (d > 180f) d -= 360f; if (d < -180f) d += 360f; return d }
++    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
++    override fun onDraw(c: Canvas) {
++        val s = min(width, height).toFloat(); val cx = width / 2f; val cy = height / 2f; val r = s * .44f
++        val hizali = abs(fark) <= 4f
++        p.style = Paint.Style.FILL; p.color = kadran; c.drawCircle(cx, cy, r, p)
++        p.style = Paint.Style.STROKE; p.strokeWidth = s * .012f; p.color = if (hizali) tamam else cizgi; c.drawCircle(cx, cy, r, p)
++        c.save(); c.rotate(-yon, cx, cy)
++        // Derece çentikleri ve yön harfleri
++        for (d in 0 until 360 step 10) {
++            val uz = if (d % 90 == 0) s * .06f else if (d % 30 == 0) s * .04f else s * .022f
++            val a = Math.toRadians(d.toDouble()); p.strokeWidth = if (d % 30 == 0) s * .008f else s * .004f; p.color = cizgi
++            c.drawLine(cx + (r - uz) * sin(a).toFloat(), cy - (r - uz) * cos(a).toFloat(), cx + r * .97f * sin(a).toFloat(), cy - r * .97f * cos(a).toFloat(), p)
++        }
++        p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER; p.textSize = s * .065f; p.typeface = Typeface.DEFAULT_BOLD
++        listOf("K" to 0, "D" to 90, "G" to 180, "B" to 270).forEach { (h, d) ->
++            val a = Math.toRadians(d.toDouble()); p.color = if (h == "K") 0xFFC0392B.toInt() else yaziRenk
++            val x = cx + r * .74f * sin(a).toFloat(); val y = cy - r * .74f * cos(a).toFloat() + p.textSize * .35f
++            c.save(); c.rotate(d.toFloat(), x, y - p.textSize * .35f); c.drawText(h, x, y, p); c.restore()
++        }
++        // Kıble oku ve Kâbe simgesi
++        c.rotate(kible, cx, cy)
++        val ok = Path().apply { moveTo(cx, cy - r * .62f); lineTo(cx - s * .05f, cy - r * .40f); lineTo(cx + s * .05f, cy - r * .40f); close() }
++        p.color = if (hizali) tamam else vurgu; c.drawPath(ok, p)
++        p.strokeWidth = s * .018f; p.style = Paint.Style.STROKE; c.drawLine(cx, cy, cx, cy - r * .42f, p); p.style = Paint.Style.FILL
++        val kb = s * .075f; val ky = cy - r * .86f
++        p.color = 0xFF1A1A1A.toInt(); c.drawRect(cx - kb / 2, ky - kb / 2, cx + kb / 2, ky + kb / 2, p)
++        p.color = 0xFFD4AF37.toInt(); c.drawRect(cx - kb / 2, ky - kb * .22f, cx + kb / 2, ky - kb * .08f, p)
++        c.restore()
++        // Telefonun üst yönü (sabit işaret)
++        p.color = if (hizali) tamam else yaziRenk
++        c.drawPath(Path().apply { moveTo(cx, cy - r - s * .045f); lineTo(cx - s * .028f, cy - r - s * .002f); lineTo(cx + s * .028f, cy - r - s * .002f); close() }, p)
++        p.color = cizgi; c.drawCircle(cx, cy, s * .02f, p)
++    }
++}
