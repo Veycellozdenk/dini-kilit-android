@@ -8,7 +8,6 @@ import android.os.SystemClock
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
-import android.util.TypedValue
 import android.widget.RemoteViews
 import java.util.Calendar
 import kotlin.math.max
@@ -36,15 +35,14 @@ object WidgetCizim {
         WPalet("Gece Laciverti", 0xFF1D3260.toInt(), 0xFF0A1226.toInt(), Color.WHITE, 0xFF9CC4FF.toInt(), 0xFF0E1B38.toInt()),
         WPalet("Siyah Altın", 0xFF242424.toInt(), 0xFF050505.toInt(), Color.WHITE, 0xFFD4AF37.toInt(), 0xFF1A1A1A.toInt()))
     val OPAKLIK = intArrayOf(100, 85, 65, 40)
-    private val IKON = arrayOf("🌙", "🌅", "☀️", "🌤️", "🌇", "🌌")
 
     private fun p(ctx: Context) = ctx.getSharedPreferences("widget", Context.MODE_PRIVATE)
     fun paletNo(ctx: Context) = p(ctx).getInt("palet", 0).coerceIn(0, PALETLER.size - 1)
     fun opaklik(ctx: Context) = p(ctx).getInt("opaklik", 100)
     fun ayarla(ctx: Context, palet: Int, opaklik: Int) = p(ctx).edit().putInt("palet", palet).putInt("opaklik", opaklik).apply()
 
-    /** Kronometrenin yeri (dp) ve yazı boyutu (dp). */
-    internal class Sayac(val kutu: RectF, val boy: Float)
+    /** Kronometrenin yeri, widget boyutunun oranı olarak kullanılır; yazı kutuya kendiliğinden sığar. */
+    internal class Sayac(val kutu: RectF)
 
     /** Widget'ın dikey ekrandaki boyutu (dp); ana ekran bildirmezse varsayılan. */
     fun boyut(o: Bundle?, w0: Int, h0: Int): Pair<Int, Int> {
@@ -54,7 +52,7 @@ object WidgetCizim {
     }
 
     /** Önceki vakitten sıradaki vakte geçen sürenin oranı ve kalan süre (ms). */
-    private fun sure(ctx: Context, sn: Vakit.Sonraki, simdi: Calendar): Pair<Float, Long> {
+    internal fun sure(ctx: Context, sn: Vakit.Sonraki, simdi: Calendar): Pair<Float, Long> {
         fun dk(s: String) = s.split(':').let { it[0].toInt() * 60 + it[1].toInt() }
         val toplam = if (sn.i > 0) dk(sn.gun.v[sn.i]) - dk(sn.gun.v[sn.i - 1])
             else 24 * 60 - dk(Vakit.gun(ctx, (simdi.clone() as Calendar).apply { if (sn.gun.tarih == Vakit.gun(ctx, simdi).tarih) add(Calendar.DAY_OF_MONTH, -1) }).v[5]) + dk(sn.gun.v[0])
@@ -86,23 +84,34 @@ object WidgetCizim {
         val rv = RemoteViews(ctx.packageName, R.layout.w_uyar)
         rv.setImageViewBitmap(R.id.w_resim, b)
         rv.setContentDescription(R.id.w_resim, "Sıradaki vakit ${sn.ad}, ${sn.saat}")
-        rv.setViewPadding(R.id.w_sk, (s.kutu.left * d).toInt(), (s.kutu.top * d).toInt(), ((w - s.kutu.right) * d).toInt(), ((h - s.kutu.bottom) * d).toInt())
-        rv.setTextViewTextSize(R.id.w_sayac, TypedValue.COMPLEX_UNIT_PX, s.boy * d)
-        rv.setTextColor(R.id.w_sayac, r.yazi)
-        rv.setChronometer(R.id.w_sayac, SystemClock.elapsedRealtime() + kalan, null, true)
-        rv.setChronometerCountDown(R.id.w_sayac, true)
+        // Bazı ana ekranlar (HyperOS) widget'ı bildirdiği dp boyutundan farklı ölçekte çizer: sayaç piksel ile değil, ağırlıklı boşluklarla (oranla) yerleştirilir.
+        val o = s.kutu; val sy = RemoteViews(ctx.packageName, R.layout.w_sayac)
+        sy.setTextColor(R.id.w_sayac, r.yazi)
+        sy.setChronometer(R.id.w_sayac, SystemClock.elapsedRealtime() + kalan, null, true)
+        sy.setChronometerCountDown(R.id.w_sayac, true)
+        val sira = RemoteViews(ctx.packageName, R.layout.w_sira)
+        sira.removeAllViews(R.id.w_sira)
+        bosluk(ctx, sira, R.id.w_sira, YATAY, o.left / o.width()); sira.addView(R.id.w_sira, sy); bosluk(ctx, sira, R.id.w_sira, YATAY, (w - o.right) / o.width())
+        rv.removeAllViews(R.id.w_sk)
+        bosluk(ctx, rv, R.id.w_sk, DIKEY, o.top / o.height()); rv.addView(R.id.w_sk, sira); bosluk(ctx, rv, R.id.w_sk, DIKEY, (h - o.bottom) / o.height())
         rv.setOnClickPendingIntent(R.id.w_kok, Widgetlar.acPi(ctx, 4))
         return rv
     }
 
+    private val YATAY = intArrayOf(R.layout.w_x1, R.layout.w_x2, R.layout.w_x4, R.layout.w_x8, R.layout.w_x16, R.layout.w_x32, R.layout.w_x64, R.layout.w_x128, R.layout.w_x256)
+    private val DIKEY = intArrayOf(R.layout.w_y1, R.layout.w_y2, R.layout.w_y4, R.layout.w_y8, R.layout.w_y16, R.layout.w_y32, R.layout.w_y64, R.layout.w_y128, R.layout.w_y256)
+    /** Sayaç kutusunun [oran] katı boşluk: kutunun ağırlığı 16, boşluk ikinin kuvvetlerinden toplanır. */
+    private fun bosluk(ctx: Context, rv: RemoteViews, id: Int, d: IntArray, oran: Float) { val n = Math.round(oran * 16f).coerceIn(0, 511)
+        for (i in d.indices) if (n shr i and 1 == 1) rv.addView(id, RemoteViews(ctx.packageName, d[i])) }
+
     private class Cizer(val ctx: Context, val c: Canvas, val w: Float, val h: Float, val r: WPalet, val sn: Vakit.Sonraki, val oran: Float) {
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
-        val kalin: Typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+        val kalin: Typeface = Yazi.tf(ctx, 650); val ince: Typeface = Yazi.tf(ctx, 480)
         val v get() = sn.gun.v
 
         /** Yazıyı en çok enCok genişliğe sığdırıp y'yi dikey orta alarak yazar. */
         fun yaz(s: String, x: Float, y: Float, boy: Float, renk: Int, hiza: Paint.Align = Paint.Align.CENTER, enCok: Float = w, kal: Boolean = true) {
-            p.shader = null; p.style = Paint.Style.FILL; p.typeface = if (kal) kalin else Typeface.SERIF; p.color = renk; p.textAlign = hiza; p.textSize = boy
+            p.shader = null; p.style = Paint.Style.FILL; p.typeface = if (kal) kalin else ince; p.color = renk; p.textAlign = hiza; p.textSize = boy
             val g = p.measureText(s); if (g > enCok) p.textSize = boy * enCok / g
             val f = p.fontMetrics; c.drawText(s, x, y - (f.ascent + f.descent) / 2f, p)
         }
@@ -116,7 +125,7 @@ object WidgetCizim {
             halka(cx, cy, cap)
             yaz(sn.ad, cx, cy - cap * .2f, cap * .15f, r.vurgu, enCok = cap * .6f)
             yaz(sn.saat, cx, cy + cap * .22f, cap * .13f, r.soluk, enCok = cap * .5f)
-            return Sayac(RectF(cx - cap * .42f, cy - cap * .13f, cx + cap * .42f, cy + cap * .13f), cap * .18f)
+            return Sayac(RectF(cx - cap * .37f, cy - cap * .105f, cx + cap * .37f, cy + cap * .125f))
         }
         fun vurguKutu(o: RectF, y: Float) { p.shader = null; p.style = Paint.Style.FILL; p.color = r.vurgu; c.drawRoundRect(o, y, y, p) }
         /** Vakit satırları: ad solda, saat sağda. */
@@ -150,7 +159,7 @@ object WidgetCizim {
             val adaylar = listOfNotNull(secili) + List(uygun.size) { uygun[(gun + it) % uygun.size] }
             val gen = (sg - l).toInt()
             for (s in adaylar) for (boy in floatArrayOf(15f, 13.5f, 12f)) {
-                p.shader = null; p.style = Paint.Style.FILL; p.typeface = Typeface.SERIF; p.textAlign = Paint.Align.LEFT; p.color = r.yazi; p.textSize = boy
+                p.shader = null; p.style = Paint.Style.FILL; p.typeface = ince; p.textAlign = Paint.Align.LEFT; p.color = r.yazi; p.textSize = boy
                 val sl = StaticLayout.Builder.obtain(s.metin, 0, s.metin.length, p, gen).setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 1.08f).build()
                 val top = sl.height + 18f
                 if (top > alt - t) continue
@@ -183,17 +192,17 @@ object WidgetCizim {
         /** Tek satır yüksekliğinde geniş widget: halka + ad/saat + geri sayım. */
         private fun serit(): Sayac {
             val cap = min(h - 14f, w * .3f); halka(10f + cap / 2, h / 2, cap)
-            yaz(IKON[sn.i], 10f + cap / 2, h / 2, cap * .4f, r.yazi)
+            VakitIkon.ciz(c, sn.i, 10f + cap / 2, h / 2, cap * .24f, r.yazi)
             val x = cap + 20f; val gen = w - x - 10f
             if (w < 220f) {
                 yaz("${sn.ad} · ${sn.saat}", x, h * .33f, 14f, r.vurgu, Paint.Align.LEFT, gen)
                 val boy = min(24f, min(h * .3f, gen / 4.6f)); val en = min(gen, boy * 4.4f)
-                return Sayac(RectF(x, h * .66f - boy * .75f, x + en, h * .66f + boy * .75f), boy)
+                return Sayac(RectF(x, h * .67f - boy * .62f, x + en, h * .67f + boy * .62f))
             }
             yaz(sn.ad, x, h * .34f, min(20f, h * .27f), r.yazi, Paint.Align.LEFT, gen * .42f)
             yaz(sn.saat, x, h * .68f, min(18f, h * .24f), r.vurgu, Paint.Align.LEFT, gen * .42f)
             val sol = x + gen * .42f; val boy = min(34f, min(h * .4f, (w - 12f - sol) / 4.4f))
-            return Sayac(RectF(sol, h / 2 - boy * .75f, w - 10f, h / 2 + boy * .75f), boy)
+            return Sayac(RectF(sol, h / 2 - boy * .62f, w - 10f, h / 2 + boy * .62f))
         }
         /** 3x3 ve üstü: başlık, halka + sıradaki vakit, altı vakit, yer kalırsa ayet/hadis. */
         private fun buyuk(): Sayac {

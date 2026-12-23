@@ -2,8 +2,5 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_kok"
     android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/w_resim" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" />
-    <FrameLayout android:id="@+id/w_sk" android:layout_width="match_parent" android:layout_height="match_parent">
-        <Chronometer android:id="@+id/w_sayac" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center"
-            android:fontFamily="serif" android:textStyle="bold" android:includeFontPadding="false" android:maxLines="1" />
-    </FrameLayout>
+    <LinearLayout android:id="@+id/w_sk" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:baselineAligned="false" />
 </FrameLayout>
