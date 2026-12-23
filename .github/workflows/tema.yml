@@ -1,0 +1,39 @@
+name: Tema gorselleri
+# .github/tema/ degisince: kullanicinin sablon zip'inden bes ana ekran temasinin gorsellerini uretir
+on:
+  push:
+    paths: ['.github/tema/**']
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+jobs:
+  tema:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.10' }
+      - name: Kurulum
+        run: |
+          pip install torch==2.2.0 torchvision==0.17.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install "numpy<2" opencv-python-headless pillow basicsr realesrgan
+          B=$(python -c "import os,importlib.util as u;print(os.path.dirname(u.find_spec('basicsr').origin))")
+          sed -i 's/torchvision.transforms.functional_tensor/torchvision.transforms.functional/' $B/data/degradations.py
+          mkdir -p /tmp/w && wget -q -O /tmp/w/RealESRGAN_x2plus.pth https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth
+      - name: Uret
+        run: |
+          set -e
+          curl -sfL --retry 5 -o /tmp/s.zip "https://drive.usercontent.google.com/download?id=1pl8wlY1gjCvMs46RIquB7-w_BT-wfyWx&export=download&confirm=t"
+          unzip -q /tmp/s.zip -d /tmp/s; G=$(dirname "$(find /tmp/s -name '01_*.png' | head -1)"); ls "$G"
+          mkdir -p app/src/main/assets/yazi app/src/main/assets/tema
+          curl -sfL --retry 5 -o app/src/main/assets/yazi/serif.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/sourceserif4/SourceSerif4%5Bopsz%2Cwght%5D.ttf"
+          curl -sfL --retry 5 -o app/src/main/assets/yazi/serif-OFL.txt https://raw.githubusercontent.com/google/fonts/main/ofl/sourceserif4/OFL.txt
+          python .github/tema/sablon.py "$G" /tmp/p
+          python -u .github/tema/tema4k.py /tmp/p app/src/main/assets/tema
+          python .github/tema/duzen.py app/src/main/assets/yazi/serif.ttf .github/tema/sablon.py app/src/main/assets/tema/duzen.json
+          du -sh app/src/main/assets/tema; ls app/src/main/assets/tema | wc -l
+      - name: Kaydet
+        run: |
+          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          git add -A app/src/main/assets/tema app/src/main/assets/yazi && git commit -m "Tema gorselleri (kullanicinin sablonlari)" || exit 0
+          git pull --rebase origin main && git push
