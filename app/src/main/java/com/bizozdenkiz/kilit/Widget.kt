@@ -130,9 +130,11 @@ object WidgetCizim {
         fun vurguKutu(o: RectF, y: Float) { p.shader = null; p.style = Paint.Style.FILL; p.color = r.vurgu; c.drawRoundRect(o, y, y, p) }
         /** Vakit satırları: ad solda, saat sağda. */
         fun liste(l: Float, t: Float, sg: Float, alt: Float) {
-            val sh = min(34f, (alt - t) / 6f); val bas = t + ((alt - t) - sh * 6) / 2f; val dar = sg - l < 90f
+            val dik = sg - l < 90f && (alt - t) / 6f >= 28f; val sh = min(if (dik) 42f else 34f, (alt - t) / 6f); val bas = t + ((alt - t) - sh * 6) / 2f; val dar = sg - l < 90f
             for (i in 0 until 6) { val y = bas + sh * (i + .5f); val sec = i == sn.i; val ic = if (dar) 5f else 10f
                 if (sec) vurguKutu(RectF(l, y - sh / 2 + 1, sg, y + sh / 2 - 1), sh * .35f)
+                if (dik) { yaz(Vakit.ADLAR[i], (l + sg) / 2f, y - sh * .21f, sh * .3f, if (sec) r.vurguYazi else r.soluk, enCok = sg - l - 6, kal = sec) // dar ve uzun: ad üstte, saat altta
+                    yaz(v[i], (l + sg) / 2f, y + sh * .17f, sh * .38f, if (sec) r.vurguYazi else r.yazi, enCok = sg - l - 6); continue }
                 val boy = min(if (dar) 11f else 15f, sh * .58f); val gen = sg - l - 2 * ic
                 yaz(Vakit.ADLAR[i], l + ic, y, boy, if (sec) r.vurguYazi else r.soluk, Paint.Align.LEFT, gen * .52f, kal = sec)
                 yaz(v[i], sg - ic, y, boy, if (sec) r.vurguYazi else r.yazi, Paint.Align.RIGHT, gen * .46f) }

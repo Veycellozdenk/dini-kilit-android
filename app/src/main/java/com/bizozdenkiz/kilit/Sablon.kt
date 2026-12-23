@@ -43,7 +43,7 @@ private fun JSONArray.kutu() = RectF(f(0), f(1), f(2), f(3))
 /** Şablon ana ekranı: görselin üstüne canlı vakitler, geri sayım ve gezen vurgu çizilir. */
 @SuppressLint("ViewConstructor")
 class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, private val sure: String, private val dokun: (Int) -> Unit) : View(ctx) {
-    /** Durum çubuğu yüksekliği (px): şablon bu kadar aşağı kayar, üstü görselin yansımasıyla dolar. */
+    /** Durum çubuğu yüksekliği (px): şablon bu kadar aşağı kayar, üstü görselin ilk satırının yumuşatılmış devamıyla dolar. */
     var ust = 0; set(v) { if (field != v) { field = v; requestLayout(); invalidate() } }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val olcek get() = width / s.gen
@@ -63,7 +63,7 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
         val b = s.resim(".jpg") ?: return; val k = olcek; val kb = b.width / s.gen; val o = kay(k)
         c.save(); c.scale(k, k)
         p.shader = null; p.colorFilter = null; p.color = Color.WHITE
-        if (o > 0f) { c.save(); c.translate(0f, o + .5f); c.scale(1f, -1f); c.drawBitmap(b, Rect(0, 0, b.width, ((o + 1f) * kb).toInt()), RectF(0f, 0f, s.gen, o + 1f), p); c.restore() }
+        if (o > 0f) c.drawBitmap(tepe(b, (o * kb).toInt().coerceAtLeast(8)), null, RectF(0f, 0f, s.gen, o + 1f), p)
         c.translate(0f, o); c.drawBitmap(b, null, RectF(0f, 0f, s.gen, s.boy), p)
         val simdi = Calendar.getInstance(); val sn = Vakit.sonraki(context, simdi); val (oran, kalan) = WidgetCizim.sure(context, sn, simdi); val ks = kalan / 1000
         s.d.optJSONArray("halka")?.let { h -> // ilerleme yayı
@@ -95,8 +95,16 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
         contentDescription = "Sıradaki vakit ${sn.ad}, ${sn.saat}"
         postInvalidateDelayed(1000L - System.currentTimeMillis() % 1000L)
     }
-    private fun igne(c: Canvas, x: Float, y: Float, r: Int) { p.color = r
-        c.drawPath(Path().apply { moveTo(x, y + 12f); cubicTo(x - 9f, y + 1f, x - 8.5f, y - 11f, x, y - 11f); cubicTo(x + 8.5f, y - 11f, x + 9f, y + 1f, x, y + 12f); addCircle(x, y - 3f, 3.2f, Path.Direction.CW); fillType = Path.FillType.EVEN_ODD }, p) }
+    private var tepeB: Bitmap? = null; private var tepeH = 0
+    /** Durum çubuğunun arkası: görselin en üst satırı yukarı uzar ve düz renge doğru erir. */
+    private fun tepe(b: Bitmap, h: Int): Bitmap { tepeB?.let { if (tepeH == h) return it }
+        var sr = Bitmap.createBitmap(b, 0, 2, b.width, 6); sr = Bitmap.createScaledBitmap(sr, b.width / 4, 1, true); var yum = sr
+        while (yum.width > 14) yum = Bitmap.createScaledBitmap(yum, yum.width / 2, 1, true)
+        val w = b.width / 2; val bh = h / 2; val alan = RectF(0f, 0f, w.toFloat(), bh.toFloat()); val q = Paint(Paint.FILTER_BITMAP_FLAG); val r = Bitmap.createBitmap(w, bh, Bitmap.Config.ARGB_8888); val c = Canvas(r)
+        c.drawBitmap(sr, null, alan, q); val kat = c.saveLayer(alan, null); c.drawBitmap(yum, null, alan, q)
+        c.drawRect(alan, Paint().apply { shader = LinearGradient(0f, bh * .25f, 0f, bh.toFloat(), Color.BLACK, 0, Shader.TileMode.CLAMP); xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }); c.restoreToCount(kat)
+        tepeB = r; tepeH = h; return r }
+    private fun igne(c: Canvas, x: Float, y: Float, r: Int) { p.color = r; c.drawPath(IgneSimge.yol(x, y, 1f), p) }
 
     private var bx = 0f; private var by = 0f
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -138,16 +146,43 @@ class SablonMenu(ctx: Context, private val s: Sablon, adlar: List<String>, priva
     }
 }
 
+/** Konum iğnesi (şablondaki). */
+class IgneSimge(private val renk: Int, private val b: Float) : Drawable() {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    override fun draw(c: Canvas) { p.color = renk; c.drawPath(yol(bounds.exactCenterX(), bounds.exactCenterY(), b / 24f), p) }
+    override fun getIntrinsicWidth() = (b * .8f).toInt()
+    override fun getIntrinsicHeight() = b.toInt()
+    override fun setAlpha(a: Int) {}
+    override fun setColorFilter(f: ColorFilter?) {}
+    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
+    companion object { fun yol(x: Float, y: Float, k: Float) = Path().apply { moveTo(x, y + 12f * k); cubicTo(x - 9f * k, y + k, x - 8.5f * k, y - 11f * k, x, y - 11f * k); cubicTo(x + 8.5f * k, y - 11f * k, x + 9f * k, y + k, x, y + 12f * k)
+        addCircle(x, y - 3f * k, 3.2f * k, Path.Direction.CW); fillType = Path.FillType.EVEN_ODD } }
+}
+
+/** Alt sayfaların tepesi: şablonun cami manzarası, altı sayfa zeminine erir. */
+@SuppressLint("ViewConstructor")
+class SablonTepe(ctx: Context, private val s: Sablon) : View(ctx) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    /** Manzaranın yazısız bölümü (temizlenmiş görsel pikseli: sol, üst, sağ, alt). */
+    private val alan = arrayOf(Rect(600, 296, 1420, 1080), Rect(0, 190, 1440, 580), Rect(60, 290, 1380, 660), Rect(590, 330, 1440, 1000), Rect(690, 330, 1440, 880))[s.no]
+    override fun onDraw(c: Canvas) {
+        val b = s.resim(".jpg") ?: return; val w = width.toFloat(); val h = height.toFloat(); val k = max(w / alan.width(), h / alan.height())
+        val g = (w / k).toInt(); val y = (h / k).toInt(); val x0 = alan.left + (alan.width() - g) / 2; val y0 = alan.top + (alan.height() - y) / 3
+        val kat = c.saveLayer(0f, 0f, w, h, null); p.shader = null; p.xfermode = null; p.color = Color.WHITE; c.drawBitmap(b, Rect(x0, y0, x0 + g, y0 + y), RectF(0f, 0f, w, h), p)
+        p.shader = LinearGradient(0f, h * .42f, 0f, h * .98f, intArrayOf(Color.BLACK, 0x52000000, 0), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP); p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN); c.drawRect(0f, 0f, w, h, p); p.xfermode = null; p.shader = null; c.restoreToCount(kat)
+    }
+}
+
 /** Üstü kemer (ogee) biçimli kart: çift altın çizgi, istenirse köşelerde soluk geometrik kafes. */
 class KemerZemin(private val zemin: Int, private val cizgi: Int, private val kose: Float, private val uc: Float, private val kafes: Boolean = false) : Drawable() {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     override fun draw(c: Canvas) {
         val r = RectF(bounds).apply { inset(kose * .06f + 1f, kose * .06f + 1f) }
         val y = yol(r, kose, uc); p.style = Paint.Style.FILL; p.color = zemin; c.drawPath(y, p)
-        if (kafes) { c.save(); c.clipPath(y); p.style = Paint.Style.STROKE; p.strokeWidth = max(1f, kose * .025f); p.color = (cizgi and 0x00FFFFFF) or (0x50 shl 24); val b = kose * .85f
-            for (x in listOf(r.left, r.right)) { c.save(); c.clipPath(Path().apply { addCircle(x, r.top + uc, kose * 4.2f, Path.Direction.CW) })
+        if (kafes) { c.save(); c.clipPath(y); p.style = Paint.Style.STROKE; p.strokeWidth = max(1f, kose * .025f); val b = kose * .85f
+            for (x in listOf(r.left, r.right)) { p.shader = RadialGradient(x, r.top + uc, kose * 4.2f, (cizgi and 0x00FFFFFF) or (0x78 shl 24), cizgi and 0x00FFFFFF, Shader.TileMode.CLAMP); c.save(); c.clipPath(Path().apply { addCircle(x, r.top + uc, kose * 4.2f, Path.Direction.CW) })
                 for (i in -5..5) for (j in -1..5) yildiz(c, x + i * b, r.top + uc + j * b, b * .5f); c.restore() }
-            c.restore() }
+            p.shader = null; c.restore() }
         p.style = Paint.Style.STROKE; p.color = cizgi; p.strokeWidth = max(1.5f, kose * .07f); c.drawPath(y, p)
         p.strokeWidth = max(1f, kose * .025f); val ic = kose * .16f; c.drawPath(yol(RectF(r).apply { inset(ic, ic) }, kose * .86f, uc), p)
     }

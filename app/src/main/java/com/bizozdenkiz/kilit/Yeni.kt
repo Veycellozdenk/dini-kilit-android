@@ -55,10 +55,10 @@ class PusulaView(ctx: Context, private val yuz: Int, private val kusak: Int, pri
     private fun cizgiYildiz(c: Canvas, x: Float, y: Float, r: Float, n: Int, adim: Int) { for (i in 0 until n) { val a = 2 * PI * i / n; val b = 2 * PI * (i + adim) / n
         c.drawLine(x + r * sin(a).toFloat(), y - r * cos(a).toFloat(), x + r * sin(b).toFloat(), y - r * cos(b).toFloat(), p) } }
     override fun onDraw(c: Canvas) {
-        val s = min(width, height).toFloat(); val x = width / 2f; val y = height / 2f + s * .02f; val R = s * .455f
+        val s = min(width, height).toFloat(); val x = width / 2f; val y = height / 2f + s * .012f; val R = s * .442f
         val hizali = abs(fark) <= 4f; val kr = R * .845f; val kk = R * .2f; val ic = kr - kk / 2f
         // Gövde: gölge, kuşak, yüz
-        p.style = Paint.Style.FILL; p.shader = RadialGradient(x, y + s * .015f, R * 1.09f, intArrayOf(0x55000000, 0x55000000, 0), floatArrayOf(0f, .88f, 1f), Shader.TileMode.CLAMP); c.drawCircle(x, y + s * .015f, R * 1.09f, p); p.shader = null
+        p.style = Paint.Style.FILL; p.shader = RadialGradient(x, y + s * .012f, R * 1.06f, intArrayOf(0x55000000, 0x55000000, 0), floatArrayOf(0f, .92f, 1f), Shader.TileMode.CLAMP); c.drawCircle(x, y + s * .012f, R * 1.06f, p); p.shader = null
         p.color = if (hizali) tamam else kusak; c.drawCircle(x, y, R, p)
         p.shader = RadialGradient(x, y - ic * .3f, ic * 1.5f, Color.WHITE, yuz, Shader.TileMode.CLAMP); c.drawCircle(x, y, ic, p); p.shader = null
         c.save(); c.rotate(-yon, x, y)
@@ -83,7 +83,7 @@ class PusulaView(ctx: Context, private val yuz: Int, private val kusak: Int, pri
         c.drawPath(Path().apply { moveTo(x, uc); cubicTo(x + en * .25f, (uc + y) / 2f, x + en * .5f, y - (y - uc) * .22f, x + en, y); cubicTo(x + en * .5f, y + (kuyruk - y) * .22f, x + en * .25f, (kuyruk + y) / 2f, x, kuyruk)
             cubicTo(x - en * .25f, (kuyruk + y) / 2f, x - en * .5f, y + (kuyruk - y) * .22f, x - en, y); cubicTo(x - en * .5f, y - (y - uc) * .22f, x - en * .25f, (uc + y) / 2f, x, uc) }, p)
         // Kâbe madalyonu kuşağın üstünde
-        val my = y - kr; val mr = kk * .68f; p.style = Paint.Style.FILL; p.color = 0xFFFBF6E9.toInt(); c.drawCircle(x, my, mr, p); halka(c, x, my, mr, s * .009f); kabe(c, x, my, mr * 1.05f)
+        val my = y - kr; val mr = kk * .68f; p.style = Paint.Style.FILL; p.color = 0xFFFBF6E9.toInt(); c.drawCircle(x, my, mr, p); halka(c, x, my, mr, s * .009f); c.rotate(yon - kible, x, my); kabe(c, x, my, mr * 1.05f) // Kâbe hep dik durur
         c.restore()
         // Göbek
         p.style = Paint.Style.FILL; p.color = kusak; c.drawCircle(x, y, ic * .085f, p); halka(c, x, y, ic * .085f, s * .009f); p.style = Paint.Style.FILL; p.color = 0xFFF4E2AE.toInt(); c.drawCircle(x, y, ic * .032f, p)

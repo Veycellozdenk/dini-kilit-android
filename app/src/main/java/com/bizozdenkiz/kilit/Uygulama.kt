@@ -1577,7 +1577,7 @@ class MainActivity : AppCompatActivity() {
         else kok.addView(menuView, FrameLayout.LayoutParams(MATCH_PARENT, px(66), Gravity.BOTTOM).apply { setMargins(px(16), 0, px(16), px(18)) })
         ViewCompat.setOnApplyWindowInsetsListener(kok) { _, ins ->
             val s = ins.getInsets(WindowInsetsCompat.Type.systemBars())
-            ustBosluk = s.top; sayfaKutu.setPadding(px(18), if (sablonAna) 0 else s.top + px(14), px(18), s.bottom + px(130)); (sayfaKutu.getChildAt(0) as? SablonView)?.ust = s.top
+            ustBosluk = s.top; sayfaKutu.setPadding(px(18), if (sablonAna || (sb != null && sayfa == 7)) 0 else s.top + px(14), px(18), s.bottom + px(130)); (sayfaKutu.getChildAt(0) as? SablonView)?.ust = s.top
             (menuView as? SablonMenu)?.let { it.alt = s.bottom } ?: run { (menuView.layoutParams as FrameLayout.LayoutParams).bottomMargin = s.bottom + px(14); menuView.requestLayout() }; ins }
         setContentView(kok)
         sayfaCiz()
@@ -1763,8 +1763,11 @@ class MainActivity : AppCompatActivity() {
         val aci = Kible.aci(enlem, boylam).toFloat(); val km = Kible.km(enlem, boylam)
         val sapma = android.hardware.GeomagneticField(enlem.toFloat(), boylam.toFloat(), 0f, System.currentTimeMillis()).declination
         val altin = 0xFFC79A45.toInt(); val yesil = 0xFF2E9E4F.toInt(); val kusak = if (t.acik) t.menuSec else t.vurgu; val kz = (t.kart and 0x00FFFFFF) or if (t.acik) 0xF2000000.toInt() else (t.kart and -0x1000000)
-        ekle(yazi("Kıble", 34f, t.yazi, true).apply { gravity = Gravity.CENTER }, 2)
-        ekle(yazi("📍 ${Vakit.yerAdi(this)}", 14f, t.soluk).apply { gravity = Gravity.CENTER }, 0)
+        val yer = yazi(Vakit.yerAdi(this), 14f, t.yazi).apply { setCompoundDrawablesWithIntrinsicBounds(IgneSimge(t.yazi, px(17).toFloat()), null, null, null); compoundDrawablePadding = px(3) }
+        val bas = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(yazi("Kıble", 36f, t.yazi, true)); addView(yer, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)) }
+        val sb = sablon
+        if (sb == null) ekle(bas, 2) else { val ust = FrameLayout(this); ust.addView(SablonTepe(this, sb), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); ust.addView(bas, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
+            sayfaKutu.addView(ust, LinearLayout.LayoutParams(MATCH_PARENT, px(212)).apply { marginStart = -px(18); marginEnd = -px(18) }) }
         // Kemerli çerçeve içinde pusula
         val pus = PusulaView(this, if (t.acik) t.zemin[1] else 0xFFF3E9D2.toInt(), kusak, 0xFFFBF3DF.toInt(), if (t.acik) t.yazi else 0xFF2A2418.toInt(), yesil).apply { kible = aci }
         val kk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = KemerZemin(kz, altin, px(30).toFloat(), px(26).toFloat(), true); setPadding(px(14), px(38), px(14), px(20)) }

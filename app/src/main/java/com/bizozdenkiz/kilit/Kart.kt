@@ -46,8 +46,8 @@ object VakitKart {
                 if (sec && kutulu) dolu(RectF(x - sw * .47f, t, x + sw * .47f, alt), b * .16f, r.vurgu)
                 val y1 = if (sec) (if (kutulu) r.vurguYazi else r.vurgu) else r.soluk; val y2 = if (sec) (if (kutulu) r.vurguYazi else r.vurgu) else r.yazi
                 if (simge) VakitIkon.ciz(c, i, x, t + b * .24f, b * .15f, y1)
-                yaz(Vakit.ADLAR[i], x, t + b * if (simge) .54f else .3f, b * if (simge) .2f else .28f, y1, if (sec) 650 else 500, sw * .88f)
-                yaz(sn.gun.v[i], x, t + b * if (simge) .8f else .71f, b * if (simge) .24f else .34f, y2, 650, sw * .88f) }
+                yaz(Vakit.ADLAR[i], x, t + b * if (simge) .54f else .3f, b * if (simge) .2f else .28f, y1, if (sec) 650 else 500, sw * .8f)
+                yaz(sn.gun.v[i], x, t + b * if (simge) .8f else .71f, b * if (simge) .24f else .34f, y2, 650, sw * .8f) }
         }
         fun ciz(stil: Int) { when (stil) { 1 -> tablo(); 2 -> kemerli(); 3 -> serit(); 4 -> halka(); 5 -> sade(); else -> klasik() } }
 
@@ -66,8 +66,8 @@ object VakitKart {
             p.color = saydam(r.yazi, 0x2C); val k = max(1f, h * .006f); c.drawRect(0f, b, w, b + k, p); c.drawRect(0f, b + sh, w, b + sh + k, p); for (i in 1..2) c.drawRect(sw * i, b, sw * i + k, h, p) }
         /** Şablonlardaki kemer biçimi, çift çizgili çerçeve. */
         fun kemerli() { val uc = h * .13f; val o = RectF(0f, 0f, w, h); val ks = h * .2f; val yol = KemerZemin.yol(o, ks, uc); zemin(o, ks, yol); cizgi(yol, h * .014f, r.vurgu); val i = h * .035f; cizgi(KemerZemin.yol(RectF(i, i, w - i, h - i), ks * .85f, uc), h * .006f, r.vurgu)
-            yaz(ust, w / 2, h * .2f, h * .075f, r.soluk, 500, w * .7f); yaz("${sn.ad}  ${sn.saat}", w / 2, h * .345f, h * .18f, r.yazi, 700, w * .8f); yaz(kalan, w / 2, h * .495f, h * .095f, r.vurgu, 600)
-            altili(w * .035f, h * .58f, w * .965f, h * .93f, false, true) }
+            yaz(ust, w / 2, h * .228f, h * .07f, r.soluk, 550, w * .7f); yaz("${sn.ad}  ${sn.saat}", w / 2, h * .362f, h * .165f, r.yazi, 700, w * .8f); yaz(kalan, w / 2, h * .505f, h * .09f, r.vurgu, 600)
+            altili(w * .035f, h * .59f, w * .965f, h * .93f, false, true) }
         /** Tek sıra: simgeli altı vakit; üstünde kısa bilgi. */
         fun serit() { val b = h * .3f; val o = RectF(0f, b, w, h); zemin(o, h * .14f)
             yaz("${sn.ad} ${sn.saat}  ·  $kalan", w / 2, b * .45f, h * .135f, Color.WHITE, 650, w * .96f, golge = true); altili(h * .04f, b + h * .035f, w - h * .04f, h * .965f, true, true) }
