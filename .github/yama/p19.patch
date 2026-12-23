@@ -1,0 +1,17 @@
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt b/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt
+index fd135f6..095e31f 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt
+@@ -172,2 +172,3 @@ class SablonTepe(ctx: Context, private val s: Sablon) : View(ctx) {
+         p.shader = LinearGradient(0f, h * .42f, 0f, h * .98f, intArrayOf(Color.BLACK, 0x52000000, 0), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP); p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN); c.drawRect(0f, 0f, w, h, p); p.xfermode = null; p.shader = null; c.restoreToCount(kat)
++        val u = h * .24f; p.shader = LinearGradient(0f, 0f, 0f, u, 0x8CFFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, u, p); p.shader = null // saat ve pil simgeleri okunsun
+     }
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index 98844a4..151b7f6 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -1766,3 +1766,3 @@ class MainActivity : AppCompatActivity() {
+         val yer = yazi(Vakit.yerAdi(this), 14f, t.yazi).apply { setCompoundDrawablesWithIntrinsicBounds(IgneSimge(t.yazi, px(17).toFloat()), null, null, null); compoundDrawablePadding = px(3) }
+-        val bas = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(yazi("Kıble", 36f, t.yazi, true)); addView(yer, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)) }
++        val bas = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(yazi("Kıble", 36f, t.yazi, true).apply { gravity = Gravity.CENTER }); addView(yer, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)) }
+         val sb = sablon
