@@ -1,0 +1,155 @@
+diff --git a/.github/tema/duzen.py b/.github/tema/duzen.py
+index a4f60fa..f4d455c 100644
+--- a/.github/tema/duzen.py
++++ b/.github/tema/duzen.py
+@@ -23,3 +23,3 @@ T=[
+  dict(W=941,renk='2B391B',sec='FFF8EA',ik='8A4B22',iks='FFF8EA',menu='4A3A28',menus='FFF8EA',zemin='F2E0C8',
+-  baslik=(469,137,315),konum=(486,191,226),ad=(116,337,257,'l','2B391B',400),saat=(116,424,210,'l','2B391B',300),kalan=(274,511,162,'FFF8EA'),tum=(210,624,162,'3A2E1C'),sure=(404,1238,210,'l','5F6E34'),
++  baslik=(469,147,289),konum=(486,197,226),ad=(116,337,257,'l','2B391B',400),saat=(116,424,210,'l','2B391B',300),kalan=(274,511,162,'FFF8EA'),tum=(210,624,162,'3A2E1C'),sure=(404,1238,210,'l','5F6E34'),
+   nx=[120,269,415,552,699,839],ns=(75,757),ts=(80,795),hiza='c',hucre=[(54,682,186,845),(203,682,335,845),(349,682,481,845),(485,682,617,845),(633,682,765,845),(773,682,905,845)],halka=None),
+diff --git a/app/src/main/assets/tema/duzen.json b/app/src/main/assets/tema/duzen.json
+index a727ef5..a78ae63 100644
+--- a/app/src/main/assets/tema/duzen.json
++++ b/app/src/main/assets/tema/duzen.json
+@@ -1 +1 @@
+-[{"W":941,"H":1528,"renk":"12382A","sec":"12382A","ik":"8A6320","iks":"2F5238","menu":"33443A","menus":"F7EFD9","zemin":"EFE9DF","yazi":[{"k":"baslik","x":472,"y":99,"b":58.1,"w":700,"h":"c","r":"12382A","m":430},{"k":"konum","x":474,"y":152,"b":24.8,"w":500,"h":"c","r":"12382A","m":205},{"k":"ad","x":258,"y":325,"b":86.7,"w":700,"h":"c","r":"F6EFDC","m":330},{"k":"saat","x":258,"y":398,"b":46.0,"w":600,"h":"c","r":"123D2A","m":150},{"k":"kalan","x":258,"y":557,"b":44.5,"w":600,"h":"c","r":"F6EFDC","m":173.25},{"k":"tum","x":248,"y":685,"b":20.4,"w":500,"h":"c","r":"F6EFDC","m":155.4},{"k":"sure","x":509,"y":1265,"b":25,"w":600,"h":"c","r":"12382A","m":200}],"vakit":[{"x":119,"ya":822,"ys":858,"h":[47,748,192,895],"i":[92,758,146,804]},{"x":266,"ya":822,"ys":858,"h":[194,748,339,895],"i":[236,758,294,804]},{"x":410,"ya":822,"ys":858,"h":[338,748,483,895],"i":[380,752,438,803]},{"x":549,"ya":822,"ys":858,"h":[475,748,620,895],"i":[522,754,582,802]},{"x":697,"ya":822,"ys":858,"h":[625,748,770,895],"i":[666,758,726,804]},{"x":844,"ya":822,"ys":858,"h":[752,748,897,895],"i":[812,758,862,804]}],"bAd":25.5,"bSaat":35.3,"hiza":"c","yama":[464,740,634,908],"halka":[258.5,552,98,"E8C98A"],"centik":null,"nx":[120,299,478,657,830],"nu":34,"na":76,"nl":98.5,"nv":[38,-6],"kabe":[62,926,282,1100],"dokun":[[800,60,920,160],[30,918,312,1148],[335,918,612,1148],[636,918,914,1148],[28,1172,914,1318],[28,1338,914,1508],[8,185,934,900]]},{"W":941,"H":1530,"renk":"4A1030","sec":"FBEFEA","ik":"A9684A","iks":"F3DCD0","menu":"5B1F38","menus":"FDF0EE","zemin":"EFCFD0","yazi":[{"k":"baslik","x":471,"y":110,"b":68.2,"w":700,"h":"c","r":"4A1030","m":430},{"k":"konum","x":474,"y":160,"b":25.4,"w":500,"h":"c","r":"4A1030","m":205},{"k":"ad","x":313,"y":546,"b":77.5,"w":700,"h":"c","r":"4A1030","m":290},{"k":"saat","x":313,"y":613,"b":43.8,"w":600,"h":"c","r":"4A1030","m":150},{"k":"kalan","x":662,"y":553,"b":45.9,"w":600,"h":"c","r":"4A1030","m":178.5},{"k":"tum","x":662,"y":614,"b":22.9,"w":500,"h":"c","r":"4A1030","m":173.25},{"k":"sure","x":472,"y":1273,"b":25,"w":600,"h":"c","r":"4A1030","m":200}],"vakit":[{"x":159,"ya":725,"ys":766,"h":[26,690,318,806],"i":[70,712,134,774]},{"x":466,"ya":725,"ys":766,"h":[335,690,616,806],"i":[366,718,444,770]},{"x":765,"ya":725,"ys":766,"h":[633,690,917,806],"i":[668,710,740,778]},{"x":159,"ya":860,"ys":900,"h":[26,823,318,941],"i":[66,850,148,910]},{"x":466,"ya":860,"ys":900,"h":[335,823,616,941],"i":[366,852,444,912]},{"x":765,"ya":860,"ys":900,"h":[633,823,917,941],"i":[674,846,740,910]}],"bAd":29.4,"bSaat":40.3,"hiza":"l","yama":[12,811,333,953],"halka":null,"centik":null,"nx":[109,290,473,659,841],"nu":32,"na":80,"nl":100.0,"nv":[26,-8],"kabe":[66,984,294,1104],"dokun":[[840,40,941,135],[30,960,320,1156],[335,960,616,1156],[633,960,917,1156],[24,1180,916,1332],[26,1352,916,1518],[20,385,917,945]]},{"W":941,"H":1514,"renk":"0F2C38","sec":"0F2C38","ik":"C08A2E","iks":"FDF6E3","menu":"12323D","menus":"FFF8E8","zemin":"CFE6EC","yazi":[{"k":"baslik","x":475,"y":99,"b":61.9,"w":700,"h":"c","r":"0F2C38","m":430},{"k":"konum","x":476,"y":158,"b":21.5,"w":500,"h":"c","r":"0F2C38","m":205},{"k":"ad","x":317,"y":530,"b":71.1,"w":700,"h":"c","r":"0F2C38","m":210},{"k":"saat","x":322,"y":592,"b":56.3,"w":600,"h":"c","r":"0F2C38","m":180},{"k":"kalan","x":645,"y":567,"b":45.4,"w":600,"h":"c","r":"0F2C38","m":176.4},{"k":"tum","x":316,"y":650,"b":22.1,"w":500,"h":"c","r":"0F2C38","m":166.95000000000002},{"k":"sure","x":468,"y":1258,"b":25,"w":600,"h":"c","r":"0F2C38","m":200}],"vakit":[{"x":167,"ya":746,"ys":783,"h":[35,716,322,826],"i":[56,734,146,804]},{"x":463,"ya":746,"ys":783,"h":[328,716,618,826],"i":[360,734,446,804]},{"x":765,"ya":746,"ys":783,"h":[624,716,910,826],"i":[650,730,736,804]},{"x":167,"ya":857,"ys":897,"h":[35,832,322,937],"i":[62,846,148,910]},{"x":463,"ya":857,"ys":897,"h":[328,832,618,937],"i":[360,844,446,912]},{"x":765,"ya":857,"ys":897,"h":[624,832,910,937],"i":[652,842,738,914]}],"bAd":25.3,"bSaat":43.4,"hiza":"l","yama":[23,829,328,945],"halka":null,"centik":[644.5,555,107,123,"1F6A7A","C08A2E"],"nx":[116,296,478,662,832],"nu":36,"na":88,"nl":108.0,"nv":[28,-14],"kabe":[78,970,310,1102],"dokun":[[850,45,935,135],[38,963,320,1150],[335,963,612,1150],[625,963,908,1150],[18,1162,922,1316],[18,1330,922,1508],[15,418,925,945]]},{"W":941,"H":1540,"renk":"2B391B","sec":"FFF8EA","ik":"8A4B22","iks":"FFF8EA","menu":"4A3A28","menus":"FFF8EA","zemin":"F2E0C8","yazi":[{"k":"baslik","x":469,"y":137,"b":63.2,"w":700,"h":"c","r":"2B391B","m":430},{"k":"konum","x":474,"y":191,"b":25.2,"w":500,"h":"c","r":"2B391B","m":205},{"k":"ad","x":116,"y":337,"b":97.2,"w":700,"h":"l","r":"2B391B","m":400},{"k":"saat","x":116,"y":424,"b":92.5,"w":600,"h":"l","r":"2B391B","m":300},{"k":"kalan","x":274,"y":511,"b":43.6,"w":600,"h":"c","r":"FFF8EA","m":170.1},{"k":"tum","x":210,"y":624,"b":22.5,"w":500,"h":"c","r":"3A2E1C","m":170.1},{"k":"sure","x":404,"y":1238,"b":25,"w":600,"h":"l","r":"5F6E34","m":210}],"vakit":[{"x":120,"ya":757,"ys":795,"h":[54,682,186,845],"i":[98,696,144,740]},{"x":269,"ya":757,"ys":795,"h":[203,682,335,845],"i":[242,700,300,736]},{"x":415,"ya":757,"ys":795,"h":[349,682,481,845],"i":[388,692,442,738]},{"x":552,"ya":757,"ys":795,"h":[485,682,617,845],"i":[532,704,572,738]},{"x":699,"ya":757,"ys":795,"h":[633,682,765,845],"i":[670,700,728,736]},{"x":839,"ya":757,"ys":795,"h":[773,682,905,845],"i":[814,696,862,740]}],"bAd":24.9,"bSaat":32.6,"hiza":"c","yama":[469,672,633,858],"halka":null,"centik":null,"nx":[99,281,473,663,850],"nu":26,"na":74,"nl":94.0,"nv":[20,-12],"kabe":[50,892,262,1058],"dokun":[[830,60,920,150],[24,876,310,1114],[328,876,616,1114],[634,876,920,1114],[20,1134,922,1313],[20,1333,922,1527],[5,220,937,855]]},{"W":916,"H":1560,"renk":"2A1A5E","sec":"FFFFFF","ik":"8F6A3C","iks":"FFFFFF","menu":"3A3266","menus":"FFFFFF","zemin":"E3D9F5","yazi":[{"k":"baslik","x":461,"y":124,"b":57.8,"w":700,"h":"c","r":"2A1A5E","m":430},{"k":"konum","x":475,"y":178,"b":20.9,"w":500,"h":"c","r":"2A1A5E","m":205},{"k":"ad","x":247,"y":342,"b":66.7,"w":700,"h":"c","r":"2A1A5E","m":300},{"k":"saat","x":247,"y":412,"b":68.0,"w":600,"h":"c","r":"2A1A5E","m":240},{"k":"kalan","x":273,"y":483,"b":40.9,"w":600,"h":"c","r":"FFFFFF","m":159.6},{"k":"tum","x":239,"y":543,"b":20.8,"w":500,"h":"c","r":"2A1A5E","m":158.55},{"k":"sure","x":331,"y":1252,"b":25,"w":600,"h":"l","r":"545299","m":200}],"vakit":[{"x":168,"ya":647,"ys":686,"h":[44,612,312,720],"i":[74,628,140,692]},{"x":457,"ya":647,"ys":686,"h":[329,612,593,720],"i":[362,632,434,682]},{"x":742,"ya":647,"ys":686,"h":[610,612,873,720],"i":[646,628,712,692]},{"x":168,"ya":777,"ys":819,"h":[44,742,312,860],"i":[72,756,158,828]},{"x":457,"ya":777,"ys":819,"h":[329,742,593,860],"i":[358,762,436,818]},{"x":742,"ya":777,"ys":819,"h":[610,742,873,860],"i":[650,762,712,820]}],"bAd":29.1,"bSaat":37.6,"hiza":"l","yama":[30,712,325,874],"halka":null,"centik":null,"nx":[128,302,469,635,797],"nu":42,"na":92,"nl":109.0,"nv":[44,8],"kabe":[80,932,282,1072],"dokun":[[805,80,890,165],[50,890,310,1138],[328,890,588,1138],[605,890,866,1138],[23,1152,890,1312],[23,1333,890,1547],[23,220,893,882]]}]
+\ No newline at end of file
++[{"W":941,"H":1528,"renk":"12382A","sec":"12382A","ik":"8A6320","iks":"2F5238","menu":"33443A","menus":"F7EFD9","zemin":"EFE9DF","yazi":[{"k":"baslik","x":472,"y":99,"b":58.1,"w":700,"h":"c","r":"12382A","m":430},{"k":"konum","x":474,"y":152,"b":24.8,"w":500,"h":"c","r":"12382A","m":205},{"k":"ad","x":258,"y":325,"b":86.7,"w":700,"h":"c","r":"F6EFDC","m":330},{"k":"saat","x":258,"y":398,"b":46.0,"w":600,"h":"c","r":"123D2A","m":150},{"k":"kalan","x":258,"y":557,"b":44.5,"w":600,"h":"c","r":"F6EFDC","m":173.25},{"k":"tum","x":248,"y":685,"b":20.4,"w":500,"h":"c","r":"F6EFDC","m":155.4},{"k":"sure","x":509,"y":1265,"b":25,"w":600,"h":"c","r":"12382A","m":200}],"vakit":[{"x":119,"ya":822,"ys":858,"h":[47,748,192,895],"i":[92,758,146,804]},{"x":266,"ya":822,"ys":858,"h":[194,748,339,895],"i":[236,758,294,804]},{"x":410,"ya":822,"ys":858,"h":[338,748,483,895],"i":[380,752,438,803]},{"x":549,"ya":822,"ys":858,"h":[475,748,620,895],"i":[522,754,582,802]},{"x":697,"ya":822,"ys":858,"h":[625,748,770,895],"i":[666,758,726,804]},{"x":844,"ya":822,"ys":858,"h":[752,748,897,895],"i":[812,758,862,804]}],"bAd":25.5,"bSaat":35.3,"hiza":"c","yama":[464,740,634,908],"halka":[258.5,552,98,"E8C98A"],"centik":null,"nx":[120,299,478,657,830],"nu":34,"na":76,"nl":98.5,"nv":[38,-6],"kabe":[62,926,282,1100],"dokun":[[800,60,920,160],[30,918,312,1148],[335,918,612,1148],[636,918,914,1148],[28,1172,914,1318],[28,1338,914,1508],[8,185,934,900]]},{"W":941,"H":1530,"renk":"4A1030","sec":"FBEFEA","ik":"A9684A","iks":"F3DCD0","menu":"5B1F38","menus":"FDF0EE","zemin":"EFCFD0","yazi":[{"k":"baslik","x":471,"y":110,"b":68.2,"w":700,"h":"c","r":"4A1030","m":430},{"k":"konum","x":474,"y":160,"b":25.4,"w":500,"h":"c","r":"4A1030","m":205},{"k":"ad","x":313,"y":546,"b":77.5,"w":700,"h":"c","r":"4A1030","m":290},{"k":"saat","x":313,"y":613,"b":43.8,"w":600,"h":"c","r":"4A1030","m":150},{"k":"kalan","x":662,"y":553,"b":45.9,"w":600,"h":"c","r":"4A1030","m":178.5},{"k":"tum","x":662,"y":614,"b":22.9,"w":500,"h":"c","r":"4A1030","m":173.25},{"k":"sure","x":472,"y":1273,"b":25,"w":600,"h":"c","r":"4A1030","m":200}],"vakit":[{"x":159,"ya":725,"ys":766,"h":[26,690,318,806],"i":[70,712,134,774]},{"x":466,"ya":725,"ys":766,"h":[335,690,616,806],"i":[366,718,444,770]},{"x":765,"ya":725,"ys":766,"h":[633,690,917,806],"i":[668,710,740,778]},{"x":159,"ya":860,"ys":900,"h":[26,823,318,941],"i":[66,850,148,910]},{"x":466,"ya":860,"ys":900,"h":[335,823,616,941],"i":[366,852,444,912]},{"x":765,"ya":860,"ys":900,"h":[633,823,917,941],"i":[674,846,740,910]}],"bAd":29.4,"bSaat":40.3,"hiza":"l","yama":[12,811,333,953],"halka":null,"centik":null,"nx":[109,290,473,659,841],"nu":32,"na":80,"nl":100.0,"nv":[26,-8],"kabe":[66,984,294,1104],"dokun":[[840,40,941,135],[30,960,320,1156],[335,960,616,1156],[633,960,917,1156],[24,1180,916,1332],[26,1352,916,1518],[20,385,917,945]]},{"W":941,"H":1514,"renk":"0F2C38","sec":"0F2C38","ik":"C08A2E","iks":"FDF6E3","menu":"12323D","menus":"FFF8E8","zemin":"CFE6EC","yazi":[{"k":"baslik","x":475,"y":99,"b":61.9,"w":700,"h":"c","r":"0F2C38","m":430},{"k":"konum","x":476,"y":158,"b":21.5,"w":500,"h":"c","r":"0F2C38","m":205},{"k":"ad","x":317,"y":530,"b":71.1,"w":700,"h":"c","r":"0F2C38","m":210},{"k":"saat","x":322,"y":592,"b":56.3,"w":600,"h":"c","r":"0F2C38","m":180},{"k":"kalan","x":645,"y":567,"b":45.4,"w":600,"h":"c","r":"0F2C38","m":176.4},{"k":"tum","x":316,"y":650,"b":22.1,"w":500,"h":"c","r":"0F2C38","m":166.95000000000002},{"k":"sure","x":468,"y":1258,"b":25,"w":600,"h":"c","r":"0F2C38","m":200}],"vakit":[{"x":167,"ya":746,"ys":783,"h":[35,716,322,826],"i":[56,734,146,804]},{"x":463,"ya":746,"ys":783,"h":[328,716,618,826],"i":[360,734,446,804]},{"x":765,"ya":746,"ys":783,"h":[624,716,910,826],"i":[650,730,736,804]},{"x":167,"ya":857,"ys":897,"h":[35,832,322,937],"i":[62,846,148,910]},{"x":463,"ya":857,"ys":897,"h":[328,832,618,937],"i":[360,844,446,912]},{"x":765,"ya":857,"ys":897,"h":[624,832,910,937],"i":[652,842,738,914]}],"bAd":25.3,"bSaat":43.4,"hiza":"l","yama":[23,829,328,945],"halka":null,"centik":[644.5,555,107,123,"1F6A7A","C08A2E"],"nx":[116,296,478,662,832],"nu":36,"na":88,"nl":108.0,"nv":[28,-14],"kabe":[78,970,310,1102],"dokun":[[850,45,935,135],[38,963,320,1150],[335,963,612,1150],[625,963,908,1150],[18,1162,922,1316],[18,1330,922,1508],[15,418,925,945]]},{"W":941,"H":1540,"renk":"2B391B","sec":"FFF8EA","ik":"8A4B22","iks":"FFF8EA","menu":"4A3A28","menus":"FFF8EA","zemin":"F2E0C8","yazi":[{"k":"baslik","x":469,"y":147,"b":58,"w":700,"h":"c","r":"2B391B","m":430},{"k":"konum","x":474,"y":197,"b":25.2,"w":500,"h":"c","r":"2B391B","m":205},{"k":"ad","x":116,"y":337,"b":97.2,"w":700,"h":"l","r":"2B391B","m":400},{"k":"saat","x":116,"y":424,"b":92.5,"w":600,"h":"l","r":"2B391B","m":300},{"k":"kalan","x":274,"y":511,"b":43.6,"w":600,"h":"c","r":"FFF8EA","m":170.1},{"k":"tum","x":210,"y":624,"b":22.5,"w":500,"h":"c","r":"3A2E1C","m":170.1},{"k":"sure","x":404,"y":1238,"b":25,"w":600,"h":"l","r":"5F6E34","m":210}],"vakit":[{"x":120,"ya":757,"ys":795,"h":[54,682,186,845],"i":[98,696,144,740]},{"x":269,"ya":757,"ys":795,"h":[203,682,335,845],"i":[242,700,300,736]},{"x":415,"ya":757,"ys":795,"h":[349,682,481,845],"i":[388,692,442,738]},{"x":552,"ya":757,"ys":795,"h":[485,682,617,845],"i":[532,704,572,738]},{"x":699,"ya":757,"ys":795,"h":[633,682,765,845],"i":[670,700,728,736]},{"x":839,"ya":757,"ys":795,"h":[773,682,905,845],"i":[814,696,862,740]}],"bAd":24.9,"bSaat":32.6,"hiza":"c","yama":[469,672,633,858],"halka":null,"centik":null,"nx":[99,281,473,663,850],"nu":26,"na":74,"nl":94.0,"nv":[20,-12],"kabe":[50,892,262,1058],"dokun":[[830,60,920,150],[24,876,310,1114],[328,876,616,1114],[634,876,920,1114],[20,1134,922,1313],[20,1333,922,1527],[5,220,937,855]]},{"W":916,"H":1560,"renk":"2A1A5E","sec":"FFFFFF","ik":"8F6A3C","iks":"FFFFFF","menu":"3A3266","menus":"FFFFFF","zemin":"E3D9F5","yazi":[{"k":"baslik","x":461,"y":124,"b":57.8,"w":700,"h":"c","r":"2A1A5E","m":430},{"k":"konum","x":475,"y":178,"b":20.9,"w":500,"h":"c","r":"2A1A5E","m":205},{"k":"ad","x":247,"y":342,"b":66.7,"w":700,"h":"c","r":"2A1A5E","m":300},{"k":"saat","x":247,"y":412,"b":68.0,"w":600,"h":"c","r":"2A1A5E","m":240},{"k":"kalan","x":273,"y":483,"b":40.9,"w":600,"h":"c","r":"FFFFFF","m":159.6},{"k":"tum","x":239,"y":543,"b":20.8,"w":500,"h":"c","r":"2A1A5E","m":158.55},{"k":"sure","x":331,"y":1252,"b":25,"w":600,"h":"l","r":"545299","m":200}],"vakit":[{"x":168,"ya":647,"ys":686,"h":[44,612,312,720],"i":[74,628,140,692]},{"x":457,"ya":647,"ys":686,"h":[329,612,593,720],"i":[362,632,434,682]},{"x":742,"ya":647,"ys":686,"h":[610,612,873,720],"i":[646,628,712,692]},{"x":168,"ya":777,"ys":819,"h":[44,742,312,860],"i":[72,756,158,828]},{"x":457,"ya":777,"ys":819,"h":[329,742,593,860],"i":[358,762,436,818]},{"x":742,"ya":777,"ys":819,"h":[610,742,873,860],"i":[650,762,712,820]}],"bAd":29.1,"bSaat":37.6,"hiza":"l","yama":[30,712,325,874],"halka":null,"centik":null,"nx":[128,302,469,635,797],"nu":42,"na":92,"nl":109.0,"nv":[44,8],"kabe":[80,932,282,1072],"dokun":[[805,80,890,165],[50,890,310,1138],[328,890,588,1138],[605,890,866,1138],[23,1152,890,1312],[23,1333,890,1547],[23,220,893,882]]}]
+\ No newline at end of file
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Kart.kt b/app/src/main/java/com/bizozdenkiz/kilit/Kart.kt
+index 0af1f2e..3243d52 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Kart.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Kart.kt
+@@ -48,4 +48,4 @@ object VakitKart {
+                 if (simge) VakitIkon.ciz(c, i, x, t + b * .24f, b * .15f, y1)
+-                yaz(Vakit.ADLAR[i], x, t + b * if (simge) .54f else .3f, b * if (simge) .2f else .28f, y1, if (sec) 650 else 500, sw * .88f)
+-                yaz(sn.gun.v[i], x, t + b * if (simge) .8f else .71f, b * if (simge) .24f else .34f, y2, 650, sw * .88f) }
++                yaz(Vakit.ADLAR[i], x, t + b * if (simge) .54f else .3f, b * if (simge) .2f else .28f, y1, if (sec) 650 else 500, sw * .8f)
++                yaz(sn.gun.v[i], x, t + b * if (simge) .8f else .71f, b * if (simge) .24f else .34f, y2, 650, sw * .8f) }
+         }
+@@ -68,4 +68,4 @@ object VakitKart {
+         fun kemerli() { val uc = h * .13f; val o = RectF(0f, 0f, w, h); val ks = h * .2f; val yol = KemerZemin.yol(o, ks, uc); zemin(o, ks, yol); cizgi(yol, h * .014f, r.vurgu); val i = h * .035f; cizgi(KemerZemin.yol(RectF(i, i, w - i, h - i), ks * .85f, uc), h * .006f, r.vurgu)
+-            yaz(ust, w / 2, h * .2f, h * .075f, r.soluk, 500, w * .7f); yaz("${sn.ad}  ${sn.saat}", w / 2, h * .345f, h * .18f, r.yazi, 700, w * .8f); yaz(kalan, w / 2, h * .495f, h * .095f, r.vurgu, 600)
+-            altili(w * .035f, h * .58f, w * .965f, h * .93f, false, true) }
++            yaz(ust, w / 2, h * .228f, h * .07f, r.soluk, 550, w * .7f); yaz("${sn.ad}  ${sn.saat}", w / 2, h * .362f, h * .165f, r.yazi, 700, w * .8f); yaz(kalan, w / 2, h * .505f, h * .09f, r.vurgu, 600)
++            altili(w * .035f, h * .59f, w * .965f, h * .93f, false, true) }
+         /** Tek sıra: simgeli altı vakit; üstünde kısa bilgi. */
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt b/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt
+index 645e4f7..fd135f6 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt
+@@ -45,3 +45,3 @@ private fun JSONArray.kutu() = RectF(f(0), f(1), f(2), f(3))
+ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, private val sure: String, private val dokun: (Int) -> Unit) : View(ctx) {
+-    /** Durum çubuğu yüksekliği (px): şablon bu kadar aşağı kayar, üstü görselin yansımasıyla dolar. */
++    /** Durum çubuğu yüksekliği (px): şablon bu kadar aşağı kayar, üstü görselin ilk satırının yumuşatılmış devamıyla dolar. */
+     var ust = 0; set(v) { if (field != v) { field = v; requestLayout(); invalidate() } }
+@@ -65,3 +65,3 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
+         p.shader = null; p.colorFilter = null; p.color = Color.WHITE
+-        if (o > 0f) { c.save(); c.translate(0f, o + .5f); c.scale(1f, -1f); c.drawBitmap(b, Rect(0, 0, b.width, ((o + 1f) * kb).toInt()), RectF(0f, 0f, s.gen, o + 1f), p); c.restore() }
++        if (o > 0f) c.drawBitmap(tepe(b, (o * kb).toInt().coerceAtLeast(8)), null, RectF(0f, 0f, s.gen, o + 1f), p)
+         c.translate(0f, o); c.drawBitmap(b, null, RectF(0f, 0f, s.gen, s.boy), p)
+@@ -97,4 +97,12 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
+     }
+-    private fun igne(c: Canvas, x: Float, y: Float, r: Int) { p.color = r
+-        c.drawPath(Path().apply { moveTo(x, y + 12f); cubicTo(x - 9f, y + 1f, x - 8.5f, y - 11f, x, y - 11f); cubicTo(x + 8.5f, y - 11f, x + 9f, y + 1f, x, y + 12f); addCircle(x, y - 3f, 3.2f, Path.Direction.CW); fillType = Path.FillType.EVEN_ODD }, p) }
++    private var tepeB: Bitmap? = null; private var tepeH = 0
++    /** Durum çubuğunun arkası: görselin en üst satırı yukarı uzar ve düz renge doğru erir. */
++    private fun tepe(b: Bitmap, h: Int): Bitmap { tepeB?.let { if (tepeH == h) return it }
++        var sr = Bitmap.createBitmap(b, 0, 2, b.width, 6); sr = Bitmap.createScaledBitmap(sr, b.width / 4, 1, true); var yum = sr
++        while (yum.width > 14) yum = Bitmap.createScaledBitmap(yum, yum.width / 2, 1, true)
++        val w = b.width / 2; val bh = h / 2; val alan = RectF(0f, 0f, w.toFloat(), bh.toFloat()); val q = Paint(Paint.FILTER_BITMAP_FLAG); val r = Bitmap.createBitmap(w, bh, Bitmap.Config.ARGB_8888); val c = Canvas(r)
++        c.drawBitmap(sr, null, alan, q); val kat = c.saveLayer(alan, null); c.drawBitmap(yum, null, alan, q)
++        c.drawRect(alan, Paint().apply { shader = LinearGradient(0f, bh * .25f, 0f, bh.toFloat(), Color.BLACK, 0, Shader.TileMode.CLAMP); xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }); c.restoreToCount(kat)
++        tepeB = r; tepeH = h; return r }
++    private fun igne(c: Canvas, x: Float, y: Float, r: Int) { p.color = r; c.drawPath(IgneSimge.yol(x, y, 1f), p) }
+ 
+@@ -140,2 +148,29 @@ class SablonMenu(ctx: Context, private val s: Sablon, adlar: List<String>, priva
+ 
++/** Konum iğnesi (şablondaki). */
++class IgneSimge(private val renk: Int, private val b: Float) : Drawable() {
++    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
++    override fun draw(c: Canvas) { p.color = renk; c.drawPath(yol(bounds.exactCenterX(), bounds.exactCenterY(), b / 24f), p) }
++    override fun getIntrinsicWidth() = (b * .8f).toInt()
++    override fun getIntrinsicHeight() = b.toInt()
++    override fun setAlpha(a: Int) {}
++    override fun setColorFilter(f: ColorFilter?) {}
++    @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
++    companion object { fun yol(x: Float, y: Float, k: Float) = Path().apply { moveTo(x, y + 12f * k); cubicTo(x - 9f * k, y + k, x - 8.5f * k, y - 11f * k, x, y - 11f * k); cubicTo(x + 8.5f * k, y - 11f * k, x + 9f * k, y + k, x, y + 12f * k)
++        addCircle(x, y - 3f * k, 3.2f * k, Path.Direction.CW); fillType = Path.FillType.EVEN_ODD } }
++}
++
++/** Alt sayfaların tepesi: şablonun cami manzarası, altı sayfa zeminine erir. */
++@SuppressLint("ViewConstructor")
++class SablonTepe(ctx: Context, private val s: Sablon) : View(ctx) {
++    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
++    /** Manzaranın yazısız bölümü (temizlenmiş görsel pikseli: sol, üst, sağ, alt). */
++    private val alan = arrayOf(Rect(600, 296, 1420, 1080), Rect(0, 190, 1440, 580), Rect(60, 290, 1380, 660), Rect(590, 330, 1440, 1000), Rect(690, 330, 1440, 880))[s.no]
++    override fun onDraw(c: Canvas) {
++        val b = s.resim(".jpg") ?: return; val w = width.toFloat(); val h = height.toFloat(); val k = max(w / alan.width(), h / alan.height())
++        val g = (w / k).toInt(); val y = (h / k).toInt(); val x0 = alan.left + (alan.width() - g) / 2; val y0 = alan.top + (alan.height() - y) / 3
++        val kat = c.saveLayer(0f, 0f, w, h, null); p.shader = null; p.xfermode = null; p.color = Color.WHITE; c.drawBitmap(b, Rect(x0, y0, x0 + g, y0 + y), RectF(0f, 0f, w, h), p)
++        p.shader = LinearGradient(0f, h * .42f, 0f, h * .98f, intArrayOf(Color.BLACK, 0x52000000, 0), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP); p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN); c.drawRect(0f, 0f, w, h, p); p.xfermode = null; p.shader = null; c.restoreToCount(kat)
++    }
++}
++
+ /** Üstü kemer (ogee) biçimli kart: çift altın çizgi, istenirse köşelerde soluk geometrik kafes. */
+@@ -146,6 +181,6 @@ class KemerZemin(private val zemin: Int, private val cizgi: Int, private val kos
+         val y = yol(r, kose, uc); p.style = Paint.Style.FILL; p.color = zemin; c.drawPath(y, p)
+-        if (kafes) { c.save(); c.clipPath(y); p.style = Paint.Style.STROKE; p.strokeWidth = max(1f, kose * .025f); p.color = (cizgi and 0x00FFFFFF) or (0x50 shl 24); val b = kose * .85f
+-            for (x in listOf(r.left, r.right)) { c.save(); c.clipPath(Path().apply { addCircle(x, r.top + uc, kose * 4.2f, Path.Direction.CW) })
++        if (kafes) { c.save(); c.clipPath(y); p.style = Paint.Style.STROKE; p.strokeWidth = max(1f, kose * .025f); val b = kose * .85f
++            for (x in listOf(r.left, r.right)) { p.shader = RadialGradient(x, r.top + uc, kose * 4.2f, (cizgi and 0x00FFFFFF) or (0x78 shl 24), cizgi and 0x00FFFFFF, Shader.TileMode.CLAMP); c.save(); c.clipPath(Path().apply { addCircle(x, r.top + uc, kose * 4.2f, Path.Direction.CW) })
+                 for (i in -5..5) for (j in -1..5) yildiz(c, x + i * b, r.top + uc + j * b, b * .5f); c.restore() }
+-            c.restore() }
++            p.shader = null; c.restore() }
+         p.style = Paint.Style.STROKE; p.color = cizgi; p.strokeWidth = max(1.5f, kose * .07f); c.drawPath(y, p)
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index 7475bf7..98844a4 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -1579,3 +1579,3 @@ class MainActivity : AppCompatActivity() {
+             val s = ins.getInsets(WindowInsetsCompat.Type.systemBars())
+-            ustBosluk = s.top; sayfaKutu.setPadding(px(18), if (sablonAna) 0 else s.top + px(14), px(18), s.bottom + px(130)); (sayfaKutu.getChildAt(0) as? SablonView)?.ust = s.top
++            ustBosluk = s.top; sayfaKutu.setPadding(px(18), if (sablonAna || (sb != null && sayfa == 7)) 0 else s.top + px(14), px(18), s.bottom + px(130)); (sayfaKutu.getChildAt(0) as? SablonView)?.ust = s.top
+             (menuView as? SablonMenu)?.let { it.alt = s.bottom } ?: run { (menuView.layoutParams as FrameLayout.LayoutParams).bottomMargin = s.bottom + px(14); menuView.requestLayout() }; ins }
+@@ -1765,4 +1765,7 @@ class MainActivity : AppCompatActivity() {
+         val altin = 0xFFC79A45.toInt(); val yesil = 0xFF2E9E4F.toInt(); val kusak = if (t.acik) t.menuSec else t.vurgu; val kz = (t.kart and 0x00FFFFFF) or if (t.acik) 0xF2000000.toInt() else (t.kart and -0x1000000)
+-        ekle(yazi("Kıble", 34f, t.yazi, true).apply { gravity = Gravity.CENTER }, 2)
+-        ekle(yazi("📍 ${Vakit.yerAdi(this)}", 14f, t.soluk).apply { gravity = Gravity.CENTER }, 0)
++        val yer = yazi(Vakit.yerAdi(this), 14f, t.yazi).apply { setCompoundDrawablesWithIntrinsicBounds(IgneSimge(t.yazi, px(17).toFloat()), null, null, null); compoundDrawablePadding = px(3) }
++        val bas = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(yazi("Kıble", 36f, t.yazi, true)); addView(yer, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)) }
++        val sb = sablon
++        if (sb == null) ekle(bas, 2) else { val ust = FrameLayout(this); ust.addView(SablonTepe(this, sb), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); ust.addView(bas, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
++            sayfaKutu.addView(ust, LinearLayout.LayoutParams(MATCH_PARENT, px(212)).apply { marginStart = -px(18); marginEnd = -px(18) }) }
+         // Kemerli çerçeve içinde pusula
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt b/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt
+index 094d516..7a4b92e 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt
+@@ -132,5 +132,7 @@ object WidgetCizim {
+         fun liste(l: Float, t: Float, sg: Float, alt: Float) {
+-            val sh = min(34f, (alt - t) / 6f); val bas = t + ((alt - t) - sh * 6) / 2f; val dar = sg - l < 90f
++            val dik = sg - l < 90f && (alt - t) / 6f >= 28f; val sh = min(if (dik) 42f else 34f, (alt - t) / 6f); val bas = t + ((alt - t) - sh * 6) / 2f; val dar = sg - l < 90f
+             for (i in 0 until 6) { val y = bas + sh * (i + .5f); val sec = i == sn.i; val ic = if (dar) 5f else 10f
+                 if (sec) vurguKutu(RectF(l, y - sh / 2 + 1, sg, y + sh / 2 - 1), sh * .35f)
++                if (dik) { yaz(Vakit.ADLAR[i], (l + sg) / 2f, y - sh * .21f, sh * .3f, if (sec) r.vurguYazi else r.soluk, enCok = sg - l - 6, kal = sec) // dar ve uzun: ad üstte, saat altta
++                    yaz(v[i], (l + sg) / 2f, y + sh * .17f, sh * .38f, if (sec) r.vurguYazi else r.yazi, enCok = sg - l - 6); continue }
+                 val boy = min(if (dar) 11f else 15f, sh * .58f); val gen = sg - l - 2 * ic
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt b/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt
+index c11ebe1..37a57d7 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt
+@@ -57,6 +57,6 @@ class PusulaView(ctx: Context, private val yuz: Int, private val kusak: Int, pri
+     override fun onDraw(c: Canvas) {
+-        val s = min(width, height).toFloat(); val x = width / 2f; val y = height / 2f + s * .02f; val R = s * .455f
++        val s = min(width, height).toFloat(); val x = width / 2f; val y = height / 2f + s * .012f; val R = s * .442f
+         val hizali = abs(fark) <= 4f; val kr = R * .845f; val kk = R * .2f; val ic = kr - kk / 2f
+         // Gövde: gölge, kuşak, yüz
+-        p.style = Paint.Style.FILL; p.shader = RadialGradient(x, y + s * .015f, R * 1.09f, intArrayOf(0x55000000, 0x55000000, 0), floatArrayOf(0f, .88f, 1f), Shader.TileMode.CLAMP); c.drawCircle(x, y + s * .015f, R * 1.09f, p); p.shader = null
++        p.style = Paint.Style.FILL; p.shader = RadialGradient(x, y + s * .012f, R * 1.06f, intArrayOf(0x55000000, 0x55000000, 0), floatArrayOf(0f, .92f, 1f), Shader.TileMode.CLAMP); c.drawCircle(x, y + s * .012f, R * 1.06f, p); p.shader = null
+         p.color = if (hizali) tamam else kusak; c.drawCircle(x, y, R, p)
+@@ -85,3 +85,3 @@ class PusulaView(ctx: Context, private val yuz: Int, private val kusak: Int, pri
+         // Kâbe madalyonu kuşağın üstünde
+-        val my = y - kr; val mr = kk * .68f; p.style = Paint.Style.FILL; p.color = 0xFFFBF6E9.toInt(); c.drawCircle(x, my, mr, p); halka(c, x, my, mr, s * .009f); kabe(c, x, my, mr * 1.05f)
++        val my = y - kr; val mr = kk * .68f; p.style = Paint.Style.FILL; p.color = 0xFFFBF6E9.toInt(); c.drawCircle(x, my, mr, p); halka(c, x, my, mr, s * .009f); c.rotate(yon - kible, x, my); kabe(c, x, my, mr * 1.05f) // Kâbe hep dik durur
+         c.restore()
