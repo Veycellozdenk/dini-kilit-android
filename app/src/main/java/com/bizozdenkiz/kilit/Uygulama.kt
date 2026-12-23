@@ -1764,7 +1764,7 @@ class MainActivity : AppCompatActivity() {
         val sapma = android.hardware.GeomagneticField(enlem.toFloat(), boylam.toFloat(), 0f, System.currentTimeMillis()).declination
         val altin = 0xFFC79A45.toInt(); val yesil = 0xFF2E9E4F.toInt(); val kusak = if (t.acik) t.menuSec else t.vurgu; val kz = (t.kart and 0x00FFFFFF) or if (t.acik) 0xF2000000.toInt() else (t.kart and -0x1000000)
         val yer = yazi(Vakit.yerAdi(this), 14f, t.yazi).apply { setCompoundDrawablesWithIntrinsicBounds(IgneSimge(t.yazi, px(17).toFloat()), null, null, null); compoundDrawablePadding = px(3) }
-        val bas = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(yazi("Kıble", 36f, t.yazi, true)); addView(yer, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)) }
+        val bas = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; addView(yazi("Kıble", 36f, t.yazi, true).apply { gravity = Gravity.CENTER }); addView(yer, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)) }
         val sb = sablon
         if (sb == null) ekle(bas, 2) else { val ust = FrameLayout(this); ust.addView(SablonTepe(this, sb), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)); ust.addView(bas, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
             sayfaKutu.addView(ust, LinearLayout.LayoutParams(MATCH_PARENT, px(212)).apply { marginStart = -px(18); marginEnd = -px(18) }) }

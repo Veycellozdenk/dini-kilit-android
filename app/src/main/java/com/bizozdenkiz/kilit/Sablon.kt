@@ -170,6 +170,7 @@ class SablonTepe(ctx: Context, private val s: Sablon) : View(ctx) {
         val g = (w / k).toInt(); val y = (h / k).toInt(); val x0 = alan.left + (alan.width() - g) / 2; val y0 = alan.top + (alan.height() - y) / 3
         val kat = c.saveLayer(0f, 0f, w, h, null); p.shader = null; p.xfermode = null; p.color = Color.WHITE; c.drawBitmap(b, Rect(x0, y0, x0 + g, y0 + y), RectF(0f, 0f, w, h), p)
         p.shader = LinearGradient(0f, h * .42f, 0f, h * .98f, intArrayOf(Color.BLACK, 0x52000000, 0), floatArrayOf(0f, .5f, 1f), Shader.TileMode.CLAMP); p.xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN); c.drawRect(0f, 0f, w, h, p); p.xfermode = null; p.shader = null; c.restoreToCount(kat)
+        val u = h * .24f; p.shader = LinearGradient(0f, 0f, 0f, u, 0x8CFFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP); c.drawRect(0f, 0f, w, u, p); p.shader = null // saat ve pil simgeleri okunsun
     }
 }
 
