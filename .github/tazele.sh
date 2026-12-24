@@ -19,7 +19,7 @@ fi
 # Konum: İnegöl → İzmir, uygulama açılmadan
 adb shell pm grant $P android.permission.ACCESS_COARSE_LOCATION; adb shell pm grant $P android.permission.ACCESS_BACKGROUND_LOCATION
 adb shell wm dismiss-keyguard; sleep 1
-adb shell appops set com.android.shell android:mock_location allow; adb shell cmd location providers add-test-provider network; adb shell cmd location providers set-test-provider-enabled network true
+adb shell appops set com.android.shell android:mock_location allow; for s in fused network gps; do kon add-test-provider $s; kon set-test-provider-enabled $s true; done
 konumla 40.08,29.51 & ac --ez otoKonum true --ei sayfa 4; sleep 44; cek t07_konum_inegol; durum "E0 inegol"; wait
 adb shell input keyevent 3; kapa; sleep 70; adb shell cmd alarm set-time $(( ($(adb shell date +%s | tr -d '\r') + 900) * 1000 )); sleep 3
 konumla 38.42,27.14 & sleep 1; yak; sleep 46; cek t08_konum_izmir_kilit; durum "E1 izmir (uygulama acilmadan)"; wait

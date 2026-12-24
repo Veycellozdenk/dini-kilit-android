@@ -38,5 +38,6 @@ h,m=map(int,g.split(':')); sys.stderr.write(f'vakit {i} = {g}\n')
 print(int(d.replace(hour=h,minute=m,second=0,microsecond=0).timestamp()-once)*1000)
 PY
 ); adb shell cmd alarm set-time "$ms"; sleep 4; adb shell date; }
-# Telefonun ağ konumunu 50 sn boyunca verilen enlem,boylam olarak bildirir
-konumla(){ for _ in $(seq 25); do adb shell cmd location providers set-test-provider-location network --location "$1" >/dev/null; sleep 2; done; }
+# Telefonun konumunu (bütün sağlayıcılar) 50 sn boyunca verilen enlem,boylam olarak bildirir. Kabuk kullanıcısıyla çalışır: root'a izin verilmiyor.
+kon(){ adb shell su 2000 cmd location providers "$@" 2>&1 | grep -m1 -i exception; }
+konumla(){ for _ in $(seq 16); do for s in fused network gps; do kon set-test-provider-location $s --location "$1" --accuracy 20; done; sleep 2; done | sort | uniq -c; }
