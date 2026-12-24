@@ -72,7 +72,9 @@ object Konum {
     @Synchronized fun bul(ctx: Context): String {
         p(ctx).edit().putLong("otoSon", System.currentTimeMillis()).apply()
         if (!izinVar(ctx)) return "Konum izni verilmedi"
-        val loc = konumAl(ctx) ?: return "Konum alınamadı (konum kapalı olabilir)"
+        val loc = konumAl(ctx)
+        android.util.Log.i("Konum", "alinan: ${loc?.provider} ${loc?.latitude},${loc?.longitude} arka=${arkaIzin(ctx)}")
+        if (loc == null) return "Konum alınamadı (konum kapalı olabilir)"
         // Son bulunan yerden 2 km'den az uzaklaşıldıysa ilçe aynıdır: internet kullanılmaz.
         val yer = p(ctx).getString("otoYer", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
         if (yer?.size == 2) { val d = FloatArray(1); Location.distanceBetween(yer[0], yer[1], loc.latitude, loc.longitude, d); if (d[0] < 2000f) return "Konum: ${Vakit.yerAdi(ctx)}" }

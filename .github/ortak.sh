@@ -2,15 +2,26 @@
 P=com.bizozdenkiz.dinikilit; A=$P/com.bizozdenkiz.kilit.MainActivity; PR=/data/data/$P/shared_prefs
 kapat(){ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; }
 cek(){ adb exec-out screencap -p > "$1.png"; echo "resim $1"; }
-ac(){ adb shell am start -S -n $A "$@" >/dev/null; sleep 6; }
+ac(){ adb shell am start -S -f 0x10008000 -n $A "$@" >/dev/null; sleep 6; }
 dok(){ bash .github/dokun.sh "$1" | head -3 | sed "s/^/[$1] /"; sleep "${2:-2}"; }
 var(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -qiE "(text|content-desc)=\"$1\""; }
 kay(){ adb shell input swipe 600 1900 600 "${1:-900}" 500; sleep 1.5; }
 # Yazı görünene kadar aşağı kaydırıp dokunur
-ara(){ for _ in 1 2 3 4 5 6 7 8 9 10; do if var "$1"; then dok "$1" "${2:-2}"; return; fi; kay 1100; done; echo "HATA bulunamadi: $1"; }
+ara(){ for _ in 1 2 3 4 5 6 7 8 9 10; do b=$(merkez "$1"); if [ -n "$b" ]; then echo "[$1] $b"; adb shell input tap $b; sleep "${2:-2}"; return; fi; kay 1200; done; echo "HATA bulunamadi: $1"; }
+# Yazının ortası; alt menünün ve durum çubuğunun altında kalanlar sayılmaz
+merkez(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > /tmp/u.xml; python3 - "$1" "$(adb shell wm size | tail -1 | grep -oE '[0-9]+$')" <<'PY'
+import sys,re,xml.etree.ElementTree as E
+try: k=E.parse('/tmp/u.xml').getroot()
+except Exception: sys.exit()
+for e in k.iter('node'):
+    if re.fullmatch(sys.argv[1],e.get('text') or e.get('content-desc') or '',re.I|re.S):
+        a,b,c,d=map(int,re.findall(r'\d+',e.get('bounds')))
+        if b>120 and (b+d)/2<int(sys.argv[2])*.88: print((a+c)//2,(b+d)//2); break
+PY
+}
 ayar(){ adb shell cat $PR/kilit.xml | tr -d '\r' | grep -oE "name=\"$1\"[^/]*" | tail -1; }
 yer(){ adb shell cat $PR/vakit.xml | tr -d '\r' | grep -oE 'name="yerAd">[^<]*'; }
-kimlik(){ adb shell dumpsys wallpaper | tr -d '\r' | grep -oE 'mId=[0-9]+' | tr '\n' ' '; }
+kimlik(){ adb shell dumpsys wallpaper | tr -d '\r' | grep -oE '\bid=[0-9]+' | tr '\n' ' '; }
 servis(){ adb shell dumpsys activity services $P | grep -c "ServiceRecord.*SaatServisi"; }
 durum(){ echo "$1 | $(adb shell date +%H:%M:%S) | servis=$(servis) kimlik=$(kimlik) | $(ayar baskasiAldi) $(ayar yaziliyor) $(ayar sonBasim) | $(yer)"; }
 kapa(){ adb shell input keyevent 223; sleep 2; }

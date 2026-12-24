@@ -20,7 +20,7 @@ class HalkaView(ctx: Context, private val iz: Int, private val dolu: Int, privat
         p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER; p.color = yaziRenk
         p.typeface = if (serif) Yazi.tf(context, 700) else Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         p.textSize = s * .17f; val en = p.measureText(orta); if (en > s * .7f) p.textSize *= s * .7f / en; c.drawText(orta, cx, cy + s * .06f, p)
-        p.typeface = Typeface.DEFAULT; p.textSize = s * .085f; p.alpha = 200; c.drawText(ust, cx, cy - s * .14f, p); p.alpha = 255
+        p.typeface = if (serif) Yazi.tf(context, 400) else Typeface.DEFAULT; p.textSize = s * .085f; p.alpha = 200; c.drawText(ust, cx, cy - s * .14f, p); p.alpha = 255
     }
 }
 

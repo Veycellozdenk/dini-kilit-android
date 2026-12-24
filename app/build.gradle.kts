@@ -7,6 +7,9 @@ android {
         minSdk = 26; targetSdk = 35
         versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0); versionName = "1.0"
     }
+    // Telefona verilen APK yalnız 64 bit ARM kitaplıklarını, sıkıştırılmış taşır (indirme küçülür); emülatör testi bütün işlemciler için derlenir.
+    if (project.hasProperty("telefon")) defaultConfig { ndk { abiFilters += "arm64-v8a" } }
+    packaging { jniLibs { useLegacyPackaging = true } }
     // Sabit imza: her derleme aynı anahtarla imzalanır, telefondaki uygulama silinmeden güncellenebilir.
     signingConfigs { getByName("debug") { val f = file("sabit.keystore"); if (f.exists()) { storeFile = f; storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android" } } }
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("debug") } }

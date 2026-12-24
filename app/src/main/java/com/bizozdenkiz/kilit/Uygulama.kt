@@ -306,8 +306,9 @@ object Cizici {
 
     /** katman: 0 = hepsi, 1 = yalnızca arka plan (parallax arka katmanı), 2 = yalnızca saat, tarih ve söz (saydam ön katman). */
     /** Xiaomi kilit ekranı: saati telefon gösterir (sol üst); takvim yaprağı onun sağında, fotoğraf ve söz altta. onizleme=true ise telefon saatinin yeri de çizilir. */
-    fun xiaomiKilit(ctx: Context, w: Int, h: Int, g: Gorsel?, s: Soz?, st: Store, onizleme: Boolean): Bitmap {
-        val bmp = ciz(ctx, w, h, g, s, st, saatCiz = false, ibre = true, kilit = true, tamZorla = true)
+    fun xiaomiKilit(ctx: Context, w: Int, h: Int, g: Gorsel?, s: Soz?, st: Store, onizleme: Boolean, temaOver: Int = -1): Bitmap {
+        val tema = if (temaOver >= 0) temaOver else st.tema
+        val bmp = ciz(ctx, w, h, g, s, st, saatCiz = false, temaOver = temaOver, ibre = true, kilit = true, tamZorla = true)
         val c = Canvas(bmp)
         c.drawRect(0f, 0f, w.toFloat(), h * .38f, Paint().apply { shader = LinearGradient(0f, 0f, 0f, h * .38f, 0x99000000.toInt(), 0, Shader.TileMode.CLAMP) })
         val k = Calendar.getInstance()
@@ -316,9 +317,9 @@ object Cizici {
         if (Sahneler.bul(ctx, g?.uri) == null) {
             // Namaz vakti kartı: telefon saati ortadaysa onun altında geniş kart; sol üstteyse sağ üstte dar kart.
             if (orta) { val kw = minOf(w * .86f, h * .44f); val kh = minOf(h * .145f, kw * .4f); val kx = (w - kw) / 2f; val ky = h * .3f // HyperOS saatin altında 2 satırlık içerik yazısı (~.245-.285h) gösteriyor: kart onun altında
-                saatGrubu(c, w, h, w / 2f, ky + kh / 2f) { vakitKarti(ctx, it, kx, ky, kw, kh, st.tema, k) } }
+                saatGrubu(c, w, h, w / 2f, ky + kh / 2f) { vakitKarti(ctx, it, kx, ky, kw, kh, tema, k) } }
             else { val yh = h * .2f; val yw = minOf(w * .4f, yh * .92f); val yx = w * .94f - yw; val yy = h * .115f
-                saatGrubu(c, w, h, yx + yw / 2f, yy + yh / 2f) { vakitKucuk(ctx, it, yx, yy, yw, yh, st.tema, k) } }
+                saatGrubu(c, w, h, yx + yw / 2f, yy + yh / 2f) { vakitKucuk(ctx, it, yx, yy, yw, yh, tema, k) } }
         }
         if (onizleme) {
             val cc = ogeUst.get() ?: c // parallax önizlemesinde telefon saati taslağı da sabit üst katmanda
@@ -1539,20 +1540,23 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton("Devam") { _, _ -> runCatching { arkaKonumIzni.launch(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION) } }.setNegativeButton("Sonra") { _, _ -> akisBitti() }.setOnCancelListener { akisBitti() }.show()
     }
     /** Bir kez sorulur: konum kendiliğinden bulunsun mu, telefon uygulamayı arka planda kapatmasın mı? */
+    private var soruAcik = false
     private fun guncelKalsinSor() {
         val pr = getSharedPreferences("kilit", MODE_PRIVATE)
         val konum = !Konum.otomatik(this); val pil = !(getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
-        if (pr.getBoolean("izinSoruldu", false) || (!konum && !pil)) return
-        pr.edit().putBoolean("izinSoruldu", true).apply()
+        if (soruAcik || pr.getBoolean("izinSoruldu", false) || (!konum && !pil)) return
+        // Ekran yeniden kurulursa (tema, ekran boyutu) pencere kaybolur: yalnız kullanıcı cevap verince "soruldu" yazılır.
+        soruAcik = true
+        fun bitti() { soruAcik = false; pr.edit().putBoolean("izinSoruldu", true).apply() }
         AlertDialog.Builder(this).setTitle("Vakitler kendiliğinden güncellensin")
             .setMessage("Kilit ekranındaki sıradaki vakit ve kalan süre ekran açıldıkça yenilenir. Bunun aksamaması için:\n\n" +
                 (if (konum) "• Konumunuz otomatik bulunsun (şu an elle seçili: ${Vakit.yerAdi(this)})\n" else "") +
                 (if (pil) "• Telefon, uygulamayı arka planda kapatmasın (pil kısıtlaması kalksın)\n" else "") +
                 (if (Degistirici.xiaomi) "\nXiaomi'de ayrıca Ayarlar sayfamızdaki \"Otomatik başlatmaya izin ver\" satırını açın." else ""))
-            .setPositiveButton("Aç") { _, _ ->
+            .setPositiveButton("Aç") { _, _ -> bitti()
                 pilSirada = pil
                 if (konum) { Konum.otomatikAyarla(this, true); if (Konum.izinVar(this)) { konumBul(true); arkaKonumIste() } else konumIzni.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION)) } else akisBitti() }
-            .setNegativeButton("Sonra", null).show()
+            .setNegativeButton("Sonra") { _, _ -> bitti() }.setOnCancelListener { bitti() }.show()
     }
     /** Otomatik konumu bulur; elle istendiyse sonucu gösterir. */
     private fun konumBul(goster: Boolean) {
@@ -2411,7 +2415,7 @@ class MainActivity : AppCompatActivity() {
         for (d in 0 until 7) {
             val g = Vakit.gun(this, k)
             val r = LinearLayout(this).apply { setPadding(0, px(7), 0, 0) }
-            r.addView(yazi("${k.get(Calendar.DAY_OF_MONTH)}.${k.get(Calendar.MONTH) + 1}" + if (d == 0) " bugün" else "", 12f, if (d == 0) t.vurgu else t.yazi, d == 0), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.5f))
+            r.addView(yazi(if (d == 0) "Bugün" else "${k.get(Calendar.DAY_OF_MONTH)}.${k.get(Calendar.MONTH) + 1}", 12f, if (d == 0) t.vurgu else t.yazi, d == 0), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.5f))
             g.v.forEach { r.addView(yazi(it, 12.5f, t.yazi).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
             tablo.addView(r)
             k.add(Calendar.DAY_OF_MONTH, 1)
@@ -2534,7 +2538,9 @@ class MainActivity : AppCompatActivity() {
             k.addView(iv, LinearLayout.LayoutParams(px(104), px(225)))
             k.addView(yazi(ad, 11.5f, if (sec) t.yazi else t.soluk, sec).apply { gravity = Gravity.CENTER; setPadding(0, px(6), 0, px(2)) }, LinearLayout.LayoutParams(px(104), WRAP_CONTENT))
             tk.addView(k, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = px(10); bottomMargin = px(12) })
-            arka.execute { val b = Cizici.ciz(this, 312, 676, g, s, st, temaOver = i, saatOver = Cizici.TEMA_SAAT[i]); runOnUiThread { iv.setImageBitmap(b) } }
+            arka.execute { val b = if (Degistirici.kilitResimli(this) && st.xiaomiDuzen) Cizici.xiaomiKilit(this, 312, 676, g, s, st, true, i) // kilit ekranında görüneceği gibi
+                else Cizici.ciz(this, 312, 676, g, s, st, temaOver = i, saatOver = Cizici.TEMA_SAAT[i])
+                runOnUiThread { iv.setImageBitmap(b) } }
         }
     }
 
