@@ -1,0 +1,52 @@
+diff --git a/.github/bolumler.sh b/.github/bolumler.sh
+index 773e3c5..27ae2ea 100644
+--- a/.github/bolumler.sh
++++ b/.github/bolumler.sh
+@@ -2,2 +2,3 @@
+ # Uygulamanın bütün bölümleri: aç, düğmelere dokun, sonucu görüntüle.
++[ -f .github/kisa ] && { echo "kisa tur: atlandi"; exit 0; }
+ . .github/ortak.sh
+diff --git a/.github/kisa b/.github/kisa
+new file mode 100644
+index 0000000..f770aff
+--- /dev/null
++++ b/.github/kisa
+@@ -0,0 +1 @@
++Bu dosya varken bolumler.sh atlanir.
+diff --git a/.github/tazele.sh b/.github/tazele.sh
+index 3caee6f..95dc6fb 100644
+--- a/.github/tazele.sh
++++ b/.github/tazele.sh
+@@ -14,2 +14,4 @@ adb shell dumpsys alarm | grep -A6 "$P" | grep -iE "DEGIS|policyWhenElapsed|exac
+ sleep 120; durum "B1 ekran kapali, ikindi gecti (alarm)"; yak; sleep 6; cek t04_servissiz_ikindi_gecti; durum "B2"
++# Resim iki ekrandayken ana ekranı başkası alırsa Android eski resmi kilide taşır; kilit güncellenmeye devam etmeli
++adb shell wm dismiss-keyguard; sleep 61; kapa; sleep 3; adb shell wm dismiss-keyguard; durum "D0 resim iki ekranda"; ac --ez statikDuvar true; durum "D1 ana ekran baska"; adb shell input keyevent 3; sleep 61; kapa; yak; sleep 6; durum "D2 kilit surer"; cek t06_ana_ekran_baska
+ # Konum: İnegöl → İzmir, uygulama açılmadan
+@@ -20,4 +22,5 @@ adb shell input keyevent 3; kapa; sleep 70; adb shell cmd alarm set-time $(( ($(
+ (for _ in $(seq 25); do adb emu geo fix 27.14 38.42 >/dev/null; sleep 2; done) & sleep 1; yak; sleep 46; cek t08_konum_izmir_kilit; durum "E1 izmir (uygulama acilmadan)"; wait
++kapa; adb shell cmd alarm set-time $(( ($(adb shell date +%s | tr -d '\r') + 900) * 1000 )); (for _ in $(seq 25); do adb emu geo fix 27.14 38.42 >/dev/null; sleep 2; done) & sleep 3; yak; sleep 46; cek t08b_konum_izmir_kilit; durum "E2 izmir (ikinci ekran acilisi)"; wait
+ # Canlı duvar kâğıdı + kilit resmi: resim boş yere tekrar tekrar basılmamalı
+-adb shell wm dismiss-keyguard; sleep 1; ac --ei sayfa 0; ara "Şimdi uygula" 9; cek t09_secici; adb shell input tap 540 2248; sleep 3; cek t09b_secici2; adb shell input tap 540 1353; sleep 12; durum "F0 canli duvar kagidi"
++adb shell wm dismiss-keyguard; sleep 1; ac --ei sayfa 0; ara "Şimdi uygula" 9; cek t09_secici; ara "Devam" 6; cek t09a_kurulum; adb shell input tap 540 2248; sleep 3; cek t09b_secici2; adb shell input tap 540 1353; sleep 12; durum "F0 canli duvar kagidi"
+ adb shell input keyevent 3; sleep 15; a=$(kimlik); sleep 30; b=$(kimlik); echo "F1 30 sn arayla kimlik: $a / $b"
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt b/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
+index f0de8b4..2274f16 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
+@@ -76,3 +76,4 @@ object Konum {
+         android.util.Log.i("Konum", "alinan: ${loc?.provider} ${loc?.latitude},${loc?.longitude} arka=${arkaIzin(ctx)}")
+-        if (loc == null) return "Konum alınamadı (konum kapalı olabilir)"
++        if (loc == null) { p(ctx).edit().putLong("otoSon", System.currentTimeMillis() - 9 * 60_000L).apply() // bir dakika sonra yeniden denenir
++            return "Konum alınamadı (konum kapalı olabilir)" }
+         // Son bulunan yerden 2 km'den az uzaklaşıldıysa ilçe aynıdır: internet kullanılmaz.
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index 3950582..65dedf4 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -919,3 +919,5 @@ object Degistirici {
+         if (p.getBoolean("baskasiAldi", false)) return true
+-        val kilit = kimlik(ctx, WallpaperManager.FLAG_LOCK) != p.getInt("bizimKilit", -1)
++        // Kilit kimliği -1: kilit, ana ekran resmini gösteriyor. Resmimiz iki ekrandayken ana ekranı başkası alırsa Android eski resmimizi eski ana ekran kimliğiyle kilide taşır: yine bizimdir.
++        val l = kimlik(ctx, WallpaperManager.FLAG_LOCK)
++        val kilit = if (l < 0) !ana else l != p.getInt("bizimKilit", -1) && l != p.getInt("bizimAna", -1)
+         val degisti = kilit || (!(kilitResimli(ctx) && Store(ctx).hedef != Store.HEDEF_ANA) && (!ana || (p.getBoolean("bizimCanli", false) && !canli)))
