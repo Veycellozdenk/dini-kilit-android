@@ -1,5 +1,6 @@
 #!/bin/bash
 # Uygulamanın bütün bölümleri: aç, düğmelere dokun, sonucu görüntüle.
+[ -f .github/kisa ] && { echo "kisa tur: atlandi"; exit 0; }
 . .github/ortak.sh
 adb shell wm size 1220x2712; adb shell wm density 480; sleep 4
 # İlk açılış soruları

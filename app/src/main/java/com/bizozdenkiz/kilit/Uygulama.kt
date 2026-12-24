@@ -917,7 +917,9 @@ object Degistirici {
         // Kullanıcı canlı duvar kâğıdımızı yeniden seçtiyse (yeni sistem kimliği, paket bizim) en son eklenen yine bu uygulamadır (beklemedeyse de).
         if (canli && !ana) { kimlikKaydet(ctx); return false }
         if (p.getBoolean("baskasiAldi", false)) return true
-        val kilit = kimlik(ctx, WallpaperManager.FLAG_LOCK) != p.getInt("bizimKilit", -1)
+        // Kilit kimliği -1: kilit, ana ekran resmini gösteriyor. Resmimiz iki ekrandayken ana ekranı başkası alırsa Android eski resmimizi eski ana ekran kimliğiyle kilide taşır: yine bizimdir.
+        val l = kimlik(ctx, WallpaperManager.FLAG_LOCK)
+        val kilit = if (l < 0) !ana else l != p.getInt("bizimKilit", -1) && l != p.getInt("bizimAna", -1)
         val degisti = kilit || (!(kilitResimli(ctx) && Store(ctx).hedef != Store.HEDEF_ANA) && (!ana || (p.getBoolean("bizimCanli", false) && !canli)))
         if (degisti) p.edit().putBoolean("baskasiAldi", true).commit()
         return degisti
