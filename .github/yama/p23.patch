@@ -1,0 +1,74 @@
+diff --git a/.github/ortak.sh b/.github/ortak.sh
+index 37c2085..6e262f9 100644
+--- a/.github/ortak.sh
++++ b/.github/ortak.sh
+@@ -40 +40,3 @@ PY
+ ); adb shell cmd alarm set-time "$ms"; sleep 4; adb shell date; }
++# Telefonun ağ konumunu 50 sn boyunca verilen enlem,boylam olarak bildirir
++konumla(){ for _ in $(seq 25); do adb shell cmd location providers set-test-provider-location network --location "$1" >/dev/null; sleep 2; done; }
+diff --git a/.github/tazele.sh b/.github/tazele.sh
+index 95dc6fb..002dab8 100644
+--- a/.github/tazele.sh
++++ b/.github/tazele.sh
+@@ -7,2 +7,3 @@ ac --ei sayfa 4; sleep 6
+ ac --ei tamEkranTema 0 --ez onizleme true --ez xiaomiDuzen true --ez kilitResmi true --ez saatServisi true --ei telSaat 0 --ei secGorsel 5
++if [ -f .github/kisa ]; then ac --ez uygula true; sleep 10; else
+ saatAl 2 100; ac --ez uygula true; sleep 12; durum "A0 uygulandi"
+@@ -16,2 +17,3 @@ sleep 120; durum "B1 ekran kapali, ikindi gecti (alarm)"; yak; sleep 6; cek t04_
+ adb shell wm dismiss-keyguard; sleep 61; kapa; sleep 3; adb shell wm dismiss-keyguard; durum "D0 resim iki ekranda"; ac --ez statikDuvar true; durum "D1 ana ekran baska"; adb shell input keyevent 3; sleep 61; kapa; yak; sleep 6; durum "D2 kilit surer"; cek t06_ana_ekran_baska
++fi
+ # Konum: İnegöl → İzmir, uygulama açılmadan
+@@ -19,6 +21,7 @@ adb shell pm grant $P android.permission.ACCESS_COARSE_LOCATION; adb shell pm gr
+ adb shell wm dismiss-keyguard; sleep 1
+-(for _ in $(seq 25); do adb emu geo fix 29.51 40.08 >/dev/null; sleep 2; done) & ac --ez otoKonum true --ei sayfa 4; sleep 44; cek t07_konum_inegol; durum "E0 inegol"; wait
++adb shell appops set com.android.shell android:mock_location allow; adb shell cmd location providers add-test-provider network; adb shell cmd location providers set-test-provider-enabled network true
++konumla 40.08,29.51 & ac --ez otoKonum true --ei sayfa 4; sleep 44; cek t07_konum_inegol; durum "E0 inegol"; wait
+ adb shell input keyevent 3; kapa; sleep 70; adb shell cmd alarm set-time $(( ($(adb shell date +%s | tr -d '\r') + 900) * 1000 )); sleep 3
+-(for _ in $(seq 25); do adb emu geo fix 27.14 38.42 >/dev/null; sleep 2; done) & sleep 1; yak; sleep 46; cek t08_konum_izmir_kilit; durum "E1 izmir (uygulama acilmadan)"; wait
+-kapa; adb shell cmd alarm set-time $(( ($(adb shell date +%s | tr -d '\r') + 900) * 1000 )); (for _ in $(seq 25); do adb emu geo fix 27.14 38.42 >/dev/null; sleep 2; done) & sleep 3; yak; sleep 46; cek t08b_konum_izmir_kilit; durum "E2 izmir (ikinci ekran acilisi)"; wait
++konumla 38.42,27.14 & sleep 1; yak; sleep 46; cek t08_konum_izmir_kilit; durum "E1 izmir (uygulama acilmadan)"; wait
++kapa; adb shell cmd alarm set-time $(( ($(adb shell date +%s | tr -d '\r') + 900) * 1000 )); konumla 38.42,27.14 & sleep 3; yak; sleep 46; cek t08b_konum_izmir_kilit; durum "E2 izmir (ikinci ekran acilisi)"; wait
+ # Canlı duvar kâğıdı + kilit resmi: resim boş yere tekrar tekrar basılmamalı
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index 65dedf4..93ecc50 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -1600,5 +1600,7 @@ class MainActivity : AppCompatActivity() {
+             val l = st.gorseller(); val u = Uri.fromFile(f).toString(); if (l.none { it.uri == u }) l.add(Gorsel("u${System.nanoTime()}", "Benim fotoğrafım", u, -1)); st.kaydetGorseller(l); st.gIndex = l.indexOfFirst { it.uri == u } } }
++        // Duvar kâğıdı değişince Android renkleri yeniler ve ekranı baştan kurar: kullanıcı bulunduğu sayfada ve yerde kalır.
++        b?.let { sayfa = it.getInt("sayfa", sayfa); kuranSure = it.getInt("kuranSure", kuranSure); kuranBas = it.getInt("kuranBas", kuranBas); ilkKaydir = it.getInt("kaydir", 0) }
+         if (intent.hasExtra("secGorsel")) st.gIndex = intent.getIntExtra("secGorsel", 0)
+         // Test: Kur'an sayfası (kuranSure, kuranBas) ve bir ayeti kilit ekranına koyma (kuranKoy "sure:ayet")
+-        if (intent.hasExtra("kuranSure")) { kuranSure = intent.getIntExtra("kuranSure", 1); kuranBas = intent.getIntExtra("kuranBas", 0); sayfa = 6 }
++        if (b == null && intent.hasExtra("kuranSure")) { kuranSure = intent.getIntExtra("kuranSure", 1); kuranBas = intent.getIntExtra("kuranBas", 0); sayfa = 6 }
+         intent.getStringExtra("kuranKoy")?.split(':')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }?.let { (s, a) ->
+@@ -1634,2 +1636,4 @@ class MainActivity : AppCompatActivity() {
+         kur()
++        if (ilkKaydir > 0) kaydir.post { kaydir.scrollTo(0, ilkKaydir) }
++        if (b != null && parallaxBekliyor) window.decorView.post { parallaxKur() }
+         if (intent.getBooleanExtra("duzenle", false)) st.gorseller().getOrNull(st.gIndex)?.let { gg -> window.decorView.post { duzenleyici(gg) } }
+@@ -1637,2 +1641,4 @@ class MainActivity : AppCompatActivity() {
+ 
++    private var ilkKaydir = 0
++    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("sayfa", sayfa); o.putInt("kuranSure", kuranSure); o.putInt("kuranBas", kuranBas); if (::kaydir.isInitialized) o.putInt("kaydir", kaydir.scrollY) }
+     /** Bütün ekranı seçili arayüz temasıyla yeniden kurar. */
+@@ -2738,2 +2744,3 @@ class MainActivity : AppCompatActivity() {
+ 
++    private companion object { var parallaxBekliyor = false }
+     private fun parallaxKur() {
+@@ -2742,3 +2749,4 @@ class MainActivity : AppCompatActivity() {
+         val pr = getSharedPreferences("kilit", MODE_PRIVATE)
+-        val ac = { val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, ParallaxDuvar::class.java))
++        parallaxBekliyor = true // ekran bu sırada yeniden kurulursa pencere kaybolmasın
++        val ac = { parallaxBekliyor = false; val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, ParallaxDuvar::class.java))
+             runCatching { startActivity(i) }.onFailure { runCatching { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) } } }
+@@ -2746,7 +2754,6 @@ class MainActivity : AppCompatActivity() {
+         if (pr.getBoolean("parallaxBilgi", false)) { ac(); return }
+-        pr.edit().putBoolean("parallaxBilgi", true).apply()
+         AlertDialog.Builder(this).setTitle("Parallax canlı duvar kâğıdı")
+             .setMessage("Telefonu eğdikçe arka plan hafifçe kayar; saat, tarih ve söz önde kalır.\n\nPil: hareket sensörü yalnızca ekran açıkken çalışır, ekran kapanınca durur. Yine de normal duvar kâğıdına göre biraz daha fazla pil kullanır.\n\nAçılan ekranda “Duvar kâğıdı olarak ayarla” deyin. Bazı telefonlar canlı duvar kâğıdını yalnızca ana ekrana uygulayabilir; kilit ekranı o durumda saatlik resimle devam eder.")
+-            .setNegativeButton("Vazgeç", null)
+-            .setPositiveButton("Devam") { _, _ ->
++            .setNegativeButton("Vazgeç") { _, _ -> parallaxBekliyor = false }.setOnCancelListener { parallaxBekliyor = false }
++            .setPositiveButton("Devam") { _, _ -> parallaxBekliyor = false; pr.edit().putBoolean("parallaxBilgi", true).apply()
+                 val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, ParallaxDuvar::class.java))
