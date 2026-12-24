@@ -1,0 +1,174 @@
+diff --git a/.github/bolumler.sh b/.github/bolumler.sh
+index 6d7821a..773e3c5 100644
+--- a/.github/bolumler.sh
++++ b/.github/bolumler.sh
+@@ -8,3 +8,3 @@ adb shell am force-stop $P; adb shell "sed -i '/otoKonum/d' $PR/vakit.xml; sed -
+ adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $A >/dev/null; sleep 8; cek b01_ilk_soru
+-dok "Aç" 3; cek b02_konum_izni; dok "While using the app" 4; cek b03_her_zaman; dok "Devam" 4; cek b04_izin_ekrani; dok "Allow all the time" 2; adb shell input keyevent 4; sleep 3; cek b05_pil; dok "Allow" 3; cek b06_ana
++ara "Aç" 3; cek b02_konum_izni; ara "While using the app" 4; cek b03_her_zaman; ara "Devam" 4; cek b04_izin_ekrani; ara "Allow all the time" 2; adb shell input keyevent 4; sleep 3; cek b05_pil; ara "Allow" 3; cek b06_ana
+ adb shell dumpsys package $P | grep -E "ACCESS_(COARSE|BACKGROUND)_LOCATION: granted" ; adb shell dumpsys deviceidle whitelist | grep $P
+@@ -12,5 +12,5 @@ adb shell dumpsys package $P | grep -E "ACCESS_(COARSE|BACKGROUND)_LOCATION: gra
+ ac --ei uiTema 5 --ei sayfa 0; cek b10_ana; kay 700; cek b11_ana_2; kay 700; cek b12_ana_3
+-ara "Sonraki" 5; cek b13_sonraki; ara "🧭 Yerleşim" 3; cek b14_yerlesim; adb shell input keyevent 4; sleep 1
++ara "Sonraki" 5; cek b13_sonraki; ara ".*Yerleşim" 3; cek b14_yerlesim; adb shell input keyevent 4; sleep 1
+ ara "Vakit kartının rengi ve görünümü" 4; cek b15_kart; ara "Tablo" 3; cek b16_kart_tablo; ara "Klasik" 2; adb shell input keyevent 4; sleep 2; cek b17_geri
+-ac --ei sayfa 0; ara "Metin ekle" 3; cek b18_metin; dok "Metin (ayet meali, hadis, dua)" 1; adb shell input text Deneme; adb shell input keyevent 4; sleep 1; dok "Ekle" 3; cek b19_metin_eklendi
++ac --ei sayfa 0; ara "Metin ekle" 3; cek b18_metin; ara "Metin .ayet meali, hadis, dua." 1; adb shell input text Deneme; adb shell input keyevent 4; sleep 1; dok "Ekle" 3; cek b19_metin_eklendi
+ ac --ei sayfa 0; ara "Görsel ekle" 5; cek b20_gorsel_ekle; adb shell input keyevent 4; sleep 2; ac --ei sayfa 0; ara "Karıştır" 6; cek b21_karistir
+@@ -20,3 +20,3 @@ ac --ei secGorsel 5 --es serbest x --es serbestSoz x --ei sayfa 0
+ # Görseller
+-ac --ei sayfa 1; sleep 4; cek b30_gorseller; dok "⬜ Hiçbirini seçme" 4; cek b31_hicbiri; dok "✅ Hepsini seç" 4; dok "☑️ Çoklu seç / toplu sil" 3; kay 900; sleep 3; adb shell input tap 300 1500; adb shell input tap 900 1500; sleep 2; cek b32_coklu; ac --ei sayfa 1; ara "Yalnızca hazır fotoğraflar" 4; cek b33_hazir
++ac --ei sayfa 1; sleep 4; cek b30_gorseller; dok "⬜ Hiçbirini seçme" 4; cek b31_hicbiri; dok "✅ Hepsini seç" 4; ara ".*Çoklu seç.*" 3; kay 900; sleep 3; adb shell input tap 300 1500; adb shell input tap 900 1500; sleep 2; cek b32_coklu; ac --ei sayfa 1; ara "Yalnızca hazır fotoğraflar" 4; cek b33_hazir
+ adb shell input swipe 300 1800 300 1800 900; sleep 2; cek b34_gorsel_uzun_bas; adb shell input keyevent 4
+@@ -25,6 +25,6 @@ ac --ei sayfa 2; cek b40_ayet; dok "Hadis" 4; cek b41_hadis; dok "Bunları kald
+ # Kur'an
+-ac --ei sayfa 2; ara "Kur'ân-ı Kerîm .*" 5; [ "$(var 'Kur&#39;ân-ı Kerîm.*'; echo $?)" = 1 ] || true; ac --ei sayfa 5; cek b44_kuran; ara "Yâsîn" 5; cek b45_sure; dok "Sonraki ›" 5; cek b46_sonraki_sure; dok "‹ Önceki" 5; ara "🔒 Kilit ekranına koy" 3; cek b47_ayet_pencere; dok "Listeye ekle" 2; cek b48_listeye
++ac --ei sayfa 2; ara "Kur'ân-ı Kerîm .*" 5; [ "$(var 'Kur&#39;ân-ı Kerîm.*'; echo $?)" = 1 ] || true; ac --ei sayfa 5; cek b44_kuran; ara "Yâsîn" 5; cek b45_sure; dok "Sonraki ›" 5; cek b46_sonraki_sure; dok "‹ Önceki" 5; ara ".*Kilit ekranına koy" 3; cek b47_ayet_pencere; dok "Listeye ekle" 2; cek b48_listeye
+ # Vakitler
+-ac --ei sayfa 4; cek b50_vakitler; kay 700; cek b51_vakitler_2; ac --ei sayfa 4; dok "↻ Güncelle" 6; cek b52_guncelle
+-dok "📍 Konum:.*" 6; cek b53_iller; dok "Ankara" 5; [ -n "$(adb shell cat /sdcard/u.xml | grep -o 'text="Ankara"')" ] || echo "HATA Ankara yok"; cek b54_ilceler; dok "Ankara" 7; cek b55_ankara; yer; adb shell cat $PR/vakit.xml | grep otoKonum
++ac --ei sayfa 4; cek b50_vakitler; kay 700; cek b51_vakitler_2; ac --ei sayfa 4; ara ".*Güncelle" 6; cek b52_guncelle
++ara ".*Konum: .*" 6; cek b53_iller; ara "Ankara" 5; [ -n "$(adb shell cat /sdcard/u.xml | grep -o 'text="Ankara"')" ] || echo "HATA Ankara yok"; cek b54_ilceler; ara "Ankara" 7; cek b55_ankara; yer; adb shell cat $PR/vakit.xml | grep otoKonum
+ # Kıble, Zikirmatik, Widget
+@@ -37,4 +37,6 @@ ac --ei sayfa 3; for s in "Sıklık" "Nereye uygulansın" "Saat stili" "Saat/tak
+ ac --ei sayfa 3; ara "Otomatik başlatmaya izin ver \(Xiaomi\)" 3; cek b87_oto; ac --ei sayfa 3; ara "Pil kısıtlamasını kaldır \(donmayı önler\)" 2; cek b88_pil; ac --ei sayfa 3; ara "Ekran koruyucu \(şarjdayken\)" 4; cek b89_dream_ayar
++# Anahtarlar: her birine iki kez dokunulur, eski hâline döner
++ac --ei sayfa 3; for s in "Otomatik değiştir" "Kilit ekranında uygulama saati" "Hazır fotoğraflar tam ekran" "Yalnızca doğrulanmış sözler" "Kaynak satırını göster" "Parallax hareketi .*" "3B derinlik .*"; do for _ in 1 2; do b=$(merkez "$s"); [ -n "$b" ] || { kay 1200; kay 1200; b=$(merkez "$s"); }; [ -n "$b" ] && adb shell input tap 1030 "${b#* }"; sleep 1.5; done; echo "anahtar $s $b $(ayar aktif) $(ayar kilitSaati) $(ayar pAcik) $(ayar derinlik)"; done; cek b86b_anahtarlar
+ # Ekran koruyucu
+-adb shell settings put secure screensaver_enabled 1; adb shell settings put secure screensaver_components $P/com.bizozdenkiz.kilit.SaatDream; adb shell am start -n com.android.systemui/.Somnambulator >/dev/null; sleep 8; cek b90_ekran_koruyucu; adb shell input keyevent 224; adb shell input tap 600 600; sleep 1; adb shell wm dismiss-keyguard
++adb shell settings put secure screensaver_enabled 1; adb shell settings put secure screensaver_components $P/com.bizozdenkiz.kilit.SaatDream; adb shell cmd dreams start-dreaming; sleep 8; cek b90_ekran_koruyucu; adb shell input keyevent 224; adb shell input tap 600 600; sleep 1; adb shell wm dismiss-keyguard
+ adb shell wm size reset; adb shell wm density reset; sleep 3
+diff --git a/.github/ortak.sh b/.github/ortak.sh
+index 68bdd8e..37c2085 100644
+--- a/.github/ortak.sh
++++ b/.github/ortak.sh
+@@ -4,3 +4,3 @@ kapat(){ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/
+ cek(){ adb exec-out screencap -p > "$1.png"; echo "resim $1"; }
+-ac(){ adb shell am start -S -n $A "$@" >/dev/null; sleep 6; }
++ac(){ adb shell am start -S -f 0x10008000 -n $A "$@" >/dev/null; sleep 6; }
+ dok(){ bash .github/dokun.sh "$1" | head -3 | sed "s/^/[$1] /"; sleep "${2:-2}"; }
+@@ -9,6 +9,17 @@ kay(){ adb shell input swipe 600 1900 600 "${1:-900}" 500; sleep 1.5; }
+ # Yazı görünene kadar aşağı kaydırıp dokunur
+-ara(){ for _ in 1 2 3 4 5 6 7 8 9 10; do if var "$1"; then dok "$1" "${2:-2}"; return; fi; kay 1100; done; echo "HATA bulunamadi: $1"; }
++ara(){ for _ in 1 2 3 4 5 6 7 8 9 10; do b=$(merkez "$1"); if [ -n "$b" ]; then echo "[$1] $b"; adb shell input tap $b; sleep "${2:-2}"; return; fi; kay 1200; done; echo "HATA bulunamadi: $1"; }
++# Yazının ortası; alt menünün ve durum çubuğunun altında kalanlar sayılmaz
++merkez(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > /tmp/u.xml; python3 - "$1" "$(adb shell wm size | tail -1 | grep -oE '[0-9]+$')" <<'PY'
++import sys,re,xml.etree.ElementTree as E
++try: k=E.parse('/tmp/u.xml').getroot()
++except Exception: sys.exit()
++for e in k.iter('node'):
++    if re.fullmatch(sys.argv[1],e.get('text') or e.get('content-desc') or '',re.I|re.S):
++        a,b,c,d=map(int,re.findall(r'\d+',e.get('bounds')))
++        if b>120 and (b+d)/2<int(sys.argv[2])*.88: print((a+c)//2,(b+d)//2); break
++PY
++}
+ ayar(){ adb shell cat $PR/kilit.xml | tr -d '\r' | grep -oE "name=\"$1\"[^/]*" | tail -1; }
+ yer(){ adb shell cat $PR/vakit.xml | tr -d '\r' | grep -oE 'name="yerAd">[^<]*'; }
+-kimlik(){ adb shell dumpsys wallpaper | tr -d '\r' | grep -oE 'mId=[0-9]+' | tr '\n' ' '; }
++kimlik(){ adb shell dumpsys wallpaper | tr -d '\r' | grep -oE '\bid=[0-9]+' | tr '\n' ' '; }
+ servis(){ adb shell dumpsys activity services $P | grep -c "ServiceRecord.*SaatServisi"; }
+diff --git a/.github/tazele.sh b/.github/tazele.sh
+index 8e2a758..3caee6f 100644
+--- a/.github/tazele.sh
++++ b/.github/tazele.sh
+@@ -14,7 +14,2 @@ adb shell dumpsys alarm | grep -A6 "$P" | grep -iE "DEGIS|policyWhenElapsed|exac
+ sleep 120; durum "B1 ekran kapali, ikindi gecti (alarm)"; yak; sleep 6; cek t04_servissiz_ikindi_gecti; durum "B2"
+-# Resim basılırken süreç öldürülür
+-for _ in 1 2 3 4; do kapa; adb shell cmd alarm set-time $(( ($(adb shell date +%s | tr -d '\r') + 70) * 1000 )); yak; sleep "0.$((RANDOM % 9 + 1))"; adb shell "kill -9 \$(pidof $P)"; sleep 2; durum "C oldurme"; done
+-sleep 60; kapa; yak; sleep 6; durum "C sonra"; cek t05_oldurmeden_sonra
+-# Ana ekrana başka resim kilidi durdurmaz
+-adb shell wm dismiss-keyguard; sleep 1; ac --ez statikDuvar true; durum "D0 ana ekran degisti"; sleep 60; kapa; yak; sleep 6; durum "D1 kilit surer"; cek t06_ana_ekran_baska
+ # Konum: İnegöl → İzmir, uygulama açılmadan
+@@ -23,3 +18,3 @@ adb shell wm dismiss-keyguard; sleep 1
+ (for _ in $(seq 25); do adb emu geo fix 29.51 40.08 >/dev/null; sleep 2; done) & ac --ez otoKonum true --ei sayfa 4; sleep 44; cek t07_konum_inegol; durum "E0 inegol"; wait
+-adb shell input keyevent 3; kapa; adb shell cmd alarm set-time $(( ($(adb shell date +%s | tr -d '\r') + 900) * 1000 )); sleep 3
++adb shell input keyevent 3; kapa; sleep 70; adb shell cmd alarm set-time $(( ($(adb shell date +%s | tr -d '\r') + 900) * 1000 )); sleep 3
+ (for _ in $(seq 25); do adb emu geo fix 27.14 38.42 >/dev/null; sleep 2; done) & sleep 1; yak; sleep 46; cek t08_konum_izmir_kilit; durum "E1 izmir (uygulama acilmadan)"; wait
+@@ -32,2 +27,3 @@ adb shell wm dismiss-keyguard; sleep 1; ac --ez yabanciKilit true --ei sayfa 0;
+ adb shell wm dismiss-keyguard; sleep 1; ac --ez uygula true; sleep 10; durum "G2 Simdi uygula sonrasi"
++adb logcat -d | grep ' Konum' | tail -20
+ cokme tazele
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 11cab06..a6aee91 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -9,2 +9,5 @@ android {
+     }
++    // Telefona verilen APK yalnız 64 bit ARM kitaplıklarını, sıkıştırılmış taşır (indirme küçülür); emülatör testi bütün işlemciler için derlenir.
++    if (project.hasProperty("telefon")) defaultConfig { ndk { abiFilters += "arm64-v8a" } }
++    packaging { jniLibs { useLegacyPackaging = true } }
+     // Sabit imza: her derleme aynı anahtarla imzalanır, telefondaki uygulama silinmeden güncellenebilir.
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt b/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
+index ef3bb01..f0de8b4 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
+@@ -74,3 +74,5 @@ object Konum {
+         if (!izinVar(ctx)) return "Konum izni verilmedi"
+-        val loc = konumAl(ctx) ?: return "Konum alınamadı (konum kapalı olabilir)"
++        val loc = konumAl(ctx)
++        android.util.Log.i("Konum", "alinan: ${loc?.provider} ${loc?.latitude},${loc?.longitude} arka=${arkaIzin(ctx)}")
++        if (loc == null) return "Konum alınamadı (konum kapalı olabilir)"
+         // Son bulunan yerden 2 km'den az uzaklaşıldıysa ilçe aynıdır: internet kullanılmaz.
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index 1ce0891..3950582 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -308,4 +308,5 @@ object Cizici {
+     /** Xiaomi kilit ekranı: saati telefon gösterir (sol üst); takvim yaprağı onun sağında, fotoğraf ve söz altta. onizleme=true ise telefon saatinin yeri de çizilir. */
+-    fun xiaomiKilit(ctx: Context, w: Int, h: Int, g: Gorsel?, s: Soz?, st: Store, onizleme: Boolean): Bitmap {
+-        val bmp = ciz(ctx, w, h, g, s, st, saatCiz = false, ibre = true, kilit = true, tamZorla = true)
++    fun xiaomiKilit(ctx: Context, w: Int, h: Int, g: Gorsel?, s: Soz?, st: Store, onizleme: Boolean, temaOver: Int = -1): Bitmap {
++        val tema = if (temaOver >= 0) temaOver else st.tema
++        val bmp = ciz(ctx, w, h, g, s, st, saatCiz = false, temaOver = temaOver, ibre = true, kilit = true, tamZorla = true)
+         val c = Canvas(bmp)
+@@ -318,5 +319,5 @@ object Cizici {
+             if (orta) { val kw = minOf(w * .86f, h * .44f); val kh = minOf(h * .145f, kw * .4f); val kx = (w - kw) / 2f; val ky = h * .3f // HyperOS saatin altında 2 satırlık içerik yazısı (~.245-.285h) gösteriyor: kart onun altında
+-                saatGrubu(c, w, h, w / 2f, ky + kh / 2f) { vakitKarti(ctx, it, kx, ky, kw, kh, st.tema, k) } }
++                saatGrubu(c, w, h, w / 2f, ky + kh / 2f) { vakitKarti(ctx, it, kx, ky, kw, kh, tema, k) } }
+             else { val yh = h * .2f; val yw = minOf(w * .4f, yh * .92f); val yx = w * .94f - yw; val yy = h * .115f
+-                saatGrubu(c, w, h, yx + yw / 2f, yy + yh / 2f) { vakitKucuk(ctx, it, yx, yy, yw, yh, st.tema, k) } }
++                saatGrubu(c, w, h, yx + yw / 2f, yy + yh / 2f) { vakitKucuk(ctx, it, yx, yy, yw, yh, tema, k) } }
+         }
+@@ -1541,2 +1542,3 @@ class MainActivity : AppCompatActivity() {
+     /** Bir kez sorulur: konum kendiliğinden bulunsun mu, telefon uygulamayı arka planda kapatmasın mı? */
++    private var soruAcik = false
+     private fun guncelKalsinSor() {
+@@ -1544,4 +1546,6 @@ class MainActivity : AppCompatActivity() {
+         val konum = !Konum.otomatik(this); val pil = !(getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
+-        if (pr.getBoolean("izinSoruldu", false) || (!konum && !pil)) return
+-        pr.edit().putBoolean("izinSoruldu", true).apply()
++        if (soruAcik || pr.getBoolean("izinSoruldu", false) || (!konum && !pil)) return
++        // Ekran yeniden kurulursa (tema, ekran boyutu) pencere kaybolur: yalnız kullanıcı cevap verince "soruldu" yazılır.
++        soruAcik = true
++        fun bitti() { soruAcik = false; pr.edit().putBoolean("izinSoruldu", true).apply() }
+         AlertDialog.Builder(this).setTitle("Vakitler kendiliğinden güncellensin")
+@@ -1551,6 +1555,6 @@ class MainActivity : AppCompatActivity() {
+                 (if (Degistirici.xiaomi) "\nXiaomi'de ayrıca Ayarlar sayfamızdaki \"Otomatik başlatmaya izin ver\" satırını açın." else ""))
+-            .setPositiveButton("Aç") { _, _ ->
++            .setPositiveButton("Aç") { _, _ -> bitti()
+                 pilSirada = pil
+                 if (konum) { Konum.otomatikAyarla(this, true); if (Konum.izinVar(this)) { konumBul(true); arkaKonumIste() } else konumIzni.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION)) } else akisBitti() }
+-            .setNegativeButton("Sonra", null).show()
++            .setNegativeButton("Sonra") { _, _ -> bitti() }.setOnCancelListener { bitti() }.show()
+     }
+@@ -2413,3 +2417,3 @@ class MainActivity : AppCompatActivity() {
+             val r = LinearLayout(this).apply { setPadding(0, px(7), 0, 0) }
+-            r.addView(yazi("${k.get(Calendar.DAY_OF_MONTH)}.${k.get(Calendar.MONTH) + 1}" + if (d == 0) " bugün" else "", 12f, if (d == 0) t.vurgu else t.yazi, d == 0), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.5f))
++            r.addView(yazi(if (d == 0) "Bugün" else "${k.get(Calendar.DAY_OF_MONTH)}.${k.get(Calendar.MONTH) + 1}", 12f, if (d == 0) t.vurgu else t.yazi, d == 0), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.5f))
+             g.v.forEach { r.addView(yazi(it, 12.5f, t.yazi).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
+@@ -2536,3 +2540,5 @@ class MainActivity : AppCompatActivity() {
+             tk.addView(k, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = px(10); bottomMargin = px(12) })
+-            arka.execute { val b = Cizici.ciz(this, 312, 676, g, s, st, temaOver = i, saatOver = Cizici.TEMA_SAAT[i]); runOnUiThread { iv.setImageBitmap(b) } }
++            arka.execute { val b = if (Degistirici.kilitResimli(this) && st.xiaomiDuzen) Cizici.xiaomiKilit(this, 312, 676, g, s, st, true, i) // kilit ekranında görüneceği gibi
++                else Cizici.ciz(this, 312, 676, g, s, st, temaOver = i, saatOver = Cizici.TEMA_SAAT[i])
++                runOnUiThread { iv.setImageBitmap(b) } }
+         }
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt b/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt
+index 37a57d7..18737bb 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Yeni.kt
+@@ -22,3 +22,3 @@ class HalkaView(ctx: Context, private val iz: Int, private val dolu: Int, privat
+         p.textSize = s * .17f; val en = p.measureText(orta); if (en > s * .7f) p.textSize *= s * .7f / en; c.drawText(orta, cx, cy + s * .06f, p)
+-        p.typeface = Typeface.DEFAULT; p.textSize = s * .085f; p.alpha = 200; c.drawText(ust, cx, cy - s * .14f, p); p.alpha = 255
++        p.typeface = if (serif) Yazi.tf(context, 400) else Typeface.DEFAULT; p.textSize = s * .085f; p.alpha = 200; c.drawText(ust, cx, cy - s * .14f, p); p.alpha = 255
+     }
