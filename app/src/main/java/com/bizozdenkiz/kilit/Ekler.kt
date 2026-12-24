@@ -29,11 +29,18 @@ import java.util.concurrent.TimeUnit
 object Konum {
     private fun p(ctx: Context) = ctx.getSharedPreferences("vakit", Context.MODE_PRIVATE)
     fun otomatik(ctx: Context) = p(ctx).getBoolean("otoKonum", false)
-    fun otomatikAyarla(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("otoKonum", v).apply()
+    fun otomatikAyarla(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("otoKonum", v).remove("otoYer").putLong("otoSon", 0L).apply()
+    /** Uygulama kapalıyken (ekran açılınca) konum okunabilir mi? Android 10+ ayrı "Her zaman izin ver" ister. */
+    fun arkaIzin(ctx: Context) = izinVar(ctx) && (Build.VERSION.SDK_INT < 29 || ctx.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED)
+    /** Servis ve saatlik işten çağrılır; ilçe değiştiyse true. */
+    fun arkadaTazele(ctx: Context): Boolean {
+        if (!otomatik(ctx) || !arkaIzin(ctx) || !zamaniGeldi(ctx)) return false
+        val eski = Vakit.ilceId(ctx); bul(ctx); return eski != Vakit.ilceId(ctx)
+    }
     fun izinVar(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     /** Son otomatik denemeden bu yana yeterli süre geçtiyse true (uygulama her açıldığında konum sorulmasın). */
-    fun zamaniGeldi(ctx: Context) = System.currentTimeMillis() - p(ctx).getLong("otoSon", 0L) > 30 * 60_000L
+    fun zamaniGeldi(ctx: Context) = System.currentTimeMillis() - p(ctx).getLong("otoSon", 0L) > 10 * 60_000L
 
     @SuppressLint("MissingPermission")
     private fun konumAl(ctx: Context): Location? {
@@ -62,10 +69,13 @@ object Konum {
 
     /** Konumu bulup ilçeyi kaydeder ve vakitleri indirir (arka planda çağrılmalı). Sonuç: kullanıcıya gösterilecek kısa yazı. */
     @Suppress("DEPRECATION")
-    fun bul(ctx: Context): String {
+    @Synchronized fun bul(ctx: Context): String {
         p(ctx).edit().putLong("otoSon", System.currentTimeMillis()).apply()
         if (!izinVar(ctx)) return "Konum izni verilmedi"
         val loc = konumAl(ctx) ?: return "Konum alınamadı (konum kapalı olabilir)"
+        // Son bulunan yerden 2 km'den az uzaklaşıldıysa ilçe aynıdır: internet kullanılmaz.
+        val yer = p(ctx).getString("otoYer", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
+        if (yer?.size == 2) { val d = FloatArray(1); Location.distanceBetween(yer[0], yer[1], loc.latitude, loc.longitude, d); if (d[0] < 2000f) return "Konum: ${Vakit.yerAdi(ctx)}" }
         val adres = runCatching { if (Geocoder.isPresent()) Geocoder(ctx, Locale("tr", "TR")).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull() else null }.getOrNull()
         android.util.Log.i("Konum", "konum ${loc.latitude},${loc.longitude} il=${adres?.adminArea} ilce=${adres?.subAdminArea} yer=${adres?.locality}")
         val iller = runCatching { Vakit.sehirler() }.getOrNull() ?: return "İnternete bağlanılamadı"
@@ -76,7 +86,9 @@ object Konum {
         val ilce = ilceAd.firstNotNullOfOrNull { a -> ilceler.firstOrNull { normal(it.first) == normal(a) } }
             ?: ilceler.firstOrNull { normal(it.first) == normal(il.first) } ?: ilceler.first()
         val eski = Vakit.ilceId(ctx)
-        Vakit.yerKaydet(ctx, il.first, ilce.second, ilce.first)
+        if (!otomatik(ctx)) return "Konum: ${Vakit.yerAdi(ctx)}" // bu sırada ilçe elle seçildi
+        if (eski != ilce.second) Vakit.yerKaydet(ctx, il.first, ilce.second, ilce.first)
+        p(ctx).edit().putString("otoYer", "${loc.latitude},${loc.longitude}").apply()
         if (eski != ilce.second || System.currentTimeMillis() - Vakit.sonCekim(ctx) > 3 * 24 * 3600_000L) Vakit.cek(ctx)
         Widgetlar.guncelle(ctx)
         return "Konum: ${Vakit.yerAdi(ctx)}"
