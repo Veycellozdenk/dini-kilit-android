@@ -1598,9 +1598,11 @@ class MainActivity : AppCompatActivity() {
         intent.getStringExtra("ekleTest")?.let { ad -> runCatching {
             val f = java.io.File(filesDir, "test_" + ad.substringAfterLast('/')); assets.open(ad).use { i -> f.outputStream().use { o -> i.copyTo(o) } }
             val l = st.gorseller(); val u = Uri.fromFile(f).toString(); if (l.none { it.uri == u }) l.add(Gorsel("u${System.nanoTime()}", "Benim fotoğrafım", u, -1)); st.kaydetGorseller(l); st.gIndex = l.indexOfFirst { it.uri == u } } }
+        // Duvar kâğıdı değişince Android renkleri yeniler ve ekranı baştan kurar: kullanıcı bulunduğu sayfada ve yerde kalır.
+        b?.let { sayfa = it.getInt("sayfa", sayfa); kuranSure = it.getInt("kuranSure", kuranSure); kuranBas = it.getInt("kuranBas", kuranBas); ilkKaydir = it.getInt("kaydir", 0) }
         if (intent.hasExtra("secGorsel")) st.gIndex = intent.getIntExtra("secGorsel", 0)
         // Test: Kur'an sayfası (kuranSure, kuranBas) ve bir ayeti kilit ekranına koyma (kuranKoy "sure:ayet")
-        if (intent.hasExtra("kuranSure")) { kuranSure = intent.getIntExtra("kuranSure", 1); kuranBas = intent.getIntExtra("kuranBas", 0); sayfa = 6 }
+        if (b == null && intent.hasExtra("kuranSure")) { kuranSure = intent.getIntExtra("kuranSure", 1); kuranBas = intent.getIntExtra("kuranBas", 0); sayfa = 6 }
         intent.getStringExtra("kuranKoy")?.split(':')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size == 2 }?.let { (s, a) ->
             Kuran.sureler(this)[s]?.firstOrNull { a in it.bas..it.son }?.let { ayetEkle(it, true) } }
         // Test: Görseller sayfası çoklu seçim modunda, verilen sıradaki görseller işaretli
@@ -1632,9 +1634,13 @@ class MainActivity : AppCompatActivity() {
         runCatching { Degistirici.zamanla(this) }; SaatServisi.guncelle(this)
         arka.execute { if (runCatching { Vakit.gerekirseCek(applicationContext) }.isSuccess) runOnUiThread { if (sayfa == 0 || sayfa == 4) yenile() } }
         kur()
+        if (ilkKaydir > 0) kaydir.post { kaydir.scrollTo(0, ilkKaydir) }
+        if (b != null && parallaxBekliyor) window.decorView.post { parallaxKur() }
         if (intent.getBooleanExtra("duzenle", false)) st.gorseller().getOrNull(st.gIndex)?.let { gg -> window.decorView.post { duzenleyici(gg) } }
     }
 
+    private var ilkKaydir = 0
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("sayfa", sayfa); o.putInt("kuranSure", kuranSure); o.putInt("kuranBas", kuranBas); if (::kaydir.isInitialized) o.putInt("kaydir", kaydir.scrollY) }
     /** Bütün ekranı seçili arayüz temasıyla yeniden kurar. */
     private fun kur() {
         t = UiTemalar.liste[st.uiTema.coerceIn(0, UiTemalar.liste.size - 1)]; sablon = Sablon.al(this, st.uiTema)
@@ -2736,19 +2742,20 @@ class MainActivity : AppCompatActivity() {
         setContentView(kok)
     }
 
+    private companion object { var parallaxBekliyor = false }
     private fun parallaxKur() {
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
         if (canli) { Toast.makeText(this, "Parallax zaten açık", Toast.LENGTH_SHORT).show(); return }
         val pr = getSharedPreferences("kilit", MODE_PRIVATE)
-        val ac = { val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, ParallaxDuvar::class.java))
+        parallaxBekliyor = true // ekran bu sırada yeniden kurulursa pencere kaybolmasın
+        val ac = { parallaxBekliyor = false; val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, ParallaxDuvar::class.java))
             runCatching { startActivity(i) }.onFailure { runCatching { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) } } }
         // Bilgi penceresi yalnızca ilk seferde; sonra doğrudan kurulum ekranı açılır.
         if (pr.getBoolean("parallaxBilgi", false)) { ac(); return }
-        pr.edit().putBoolean("parallaxBilgi", true).apply()
         AlertDialog.Builder(this).setTitle("Parallax canlı duvar kâğıdı")
             .setMessage("Telefonu eğdikçe arka plan hafifçe kayar; saat, tarih ve söz önde kalır.\n\nPil: hareket sensörü yalnızca ekran açıkken çalışır, ekran kapanınca durur. Yine de normal duvar kâğıdına göre biraz daha fazla pil kullanır.\n\nAçılan ekranda “Duvar kâğıdı olarak ayarla” deyin. Bazı telefonlar canlı duvar kâğıdını yalnızca ana ekrana uygulayabilir; kilit ekranı o durumda saatlik resimle devam eder.")
-            .setNegativeButton("Vazgeç", null)
-            .setPositiveButton("Devam") { _, _ ->
+            .setNegativeButton("Vazgeç") { _, _ -> parallaxBekliyor = false }.setOnCancelListener { parallaxBekliyor = false }
+            .setPositiveButton("Devam") { _, _ -> parallaxBekliyor = false; pr.edit().putBoolean("parallaxBilgi", true).apply()
                 val i = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, ParallaxDuvar::class.java))
                 runCatching { startActivity(i) }.onFailure { runCatching { startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) } }
             }.show()
