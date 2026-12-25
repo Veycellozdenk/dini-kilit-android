@@ -39,7 +39,7 @@ object VakitKart {
     private class Ciz(val ctx: Context, val c: Canvas, val w: Float, val h: Float, val r: WPalet, val sn: Vakit.Sonraki, val op: Int, val oran: Float, val k: Calendar) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
         val kalan = "${Vakit.kalanYazi(sn.kalanDk)} kaldı"
-        val ust = listOf(sn.gun.hicri, Vakit.yerAdi(ctx)).filter { it.isNotBlank() }.joinToString("  ·  ")
+        val ust = listOf(Vakit.gun(ctx, k).hicri, Vakit.yerAdi(ctx)).filter { it.isNotBlank() }.joinToString("  ·  ")
         fun yaz(s: String, x: Float, y: Float, boy: Float, renk: Int, kalin: Int = 600, enCok: Float = w, hiza: Paint.Align = Paint.Align.CENTER, golge: Boolean = false) {
             p.shader = null; p.style = Paint.Style.FILL; p.typeface = Yazi.tf(ctx, kalin, boy); p.color = renk; p.textAlign = hiza; p.textSize = boy
             val g = p.measureText(s); if (g > enCok) p.textSize = boy * enCok / g
@@ -102,21 +102,21 @@ object VakitKart {
         // ---------- Temaların kendi kartları ----------
         /** Neon Cam: vakit yayı. */
         fun gokyuzu() { val o = RectF(0f, 0f, w, h); zemin(o, h * .12f); cizgi(Path().apply { addRoundRect(o, h * .12f, h * .12f, Path.Direction.CW) }, max(1f, h * .005f), 0x55FFFFFF)
-            yaz("${sn.ad} ${sn.saat}  ·  $kalan", w / 2, h * .13f, h * .115f, r.yazi, 650, w * .92f)
-            TemaCizim.yay(c, ctx, w * .035f, h * .21f, w * .93f, h * .75f, sn.gun.v, sn.i, TemaCizim.simdiDk(ctx, sn, k), h * .082f, h * .02f) }
+            yaz("${sn.ad} ${sn.saat}  ·  $kalan", w / 2, h * .12f, h * .115f, r.yazi, 650, w * .92f)
+            TemaCizim.yay(c, ctx, w * .035f, h * .25f, w * .93f, h * .72f, sn.gun.v, sn.i, TemaCizim.simdiDk(ctx, sn, k), h * .082f, h * .02f) }
         /** Gece Premium: solda 24 saat kadranı, sağda altı vakit. */
         fun kadran() { val y = h / 2; zemin(RectF(0f, 0f, w, h), h / 2); TemaCizim.kadran(c, ctx, y, y, h * .455f, sn.gun.v, sn.i, k, r.vurgu, false)
             yaz("${sn.ad} ${sn.saat}", y, y - h * .115f, h * .072f, r.soluk, 600, h * .52f); yaz(kisa, y, y + h * .01f, h * .135f, r.yazi, 700, h * .56f); yaz("kaldı", y, y + h * .125f, h * .065f, r.vurgu, 600)
-            val l = h * 1.04f; val sag = w - h * .16f
+            val l = h * 1.01f; val sag = w - h * .13f
             for (i in 0 until 6) { val x = l + (sag - l) * (i % 2 + .5f) / 2f; val ty = h * (.2f + i / 2 * .3f); val sec = i == sn.i
-                yaz(Vakit.ADLAR[i], x, ty - h * .055f, h * .072f, if (sec) r.vurgu else r.soluk, 550, (sag - l) * .47f); yaz(sn.gun.v[i], x, ty + h * .048f, h * .115f, if (sec) r.vurgu else r.yazi, 700, (sag - l) * .47f) } }
-        /** Koyu Ayar: zeminsiz, iki satır yazı ve ilerleme çizgisi. */
+                yaz(Vakit.ADLAR[i], x, ty - h * .055f, h * .072f, if (sec) r.vurgu else r.soluk, 550, (sag - l) * .42f); yaz(sn.gun.v[i], x, ty + h * .048f, h * .1f, if (sec) r.vurgu else r.yazi, 700, (sag - l) * .42f) } }
+        /** Koyu Ayar: iki satır yazı ve ilerleme çizgisi; ışıklı fotoğrafta da okunsun diye arkası hafif karartılır. */
         fun cizgili() { val on = if (sn.i == 0) 5 else sn.i - 1
-            p.shader = null; p.color = 0x01000000; val b = h * .34f
-            yaz(sn.ad, 0f, h * .3f, b, Color.WHITE, 800, w * .56f, Paint.Align.LEFT, true); yaz(sn.saat, w, h * .3f, b, Color.WHITE, 800, w * .42f, Paint.Align.RIGHT, true)
-            dolu(RectF(0f, h * .58f, w, h * .625f), h * .03f, 0x80FFFFFF.toInt()); dolu(RectF(0f, h * .58f, max(h * .045f, w * oran), h * .625f), h * .03f, r.vurgu)
+            dolu(RectF(0f, 0f, w, h), h * .14f, (op * 150 / 100) shl 24); val b = h * .31f; val m = w * .045f; val sg = w - m
+            yaz(sn.ad, m, h * .3f, b, Color.WHITE, 800, w * .5f, Paint.Align.LEFT, true); yaz(sn.saat, sg, h * .3f, b, Color.WHITE, 800, w * .38f, Paint.Align.RIGHT, true)
+            dolu(RectF(m, h * .57f, sg, h * .615f), h * .03f, 0x66FFFFFF); dolu(RectF(m, h * .57f, m + max(h * .045f, (sg - m) * oran), h * .615f), h * .03f, r.vurgu)
             val onceki = if (sn.i == 0) Vakit.gun(ctx, k).let { if (it.tarih == sn.gun.tarih) "" else it.v[5] } else sn.gun.v[on]
-            yaz("${Vakit.ADLAR[on]} $onceki".trim(), 0f, h * .79f, h * .15f, Color.WHITE, 600, w * .48f, Paint.Align.LEFT, true); yaz(kalan, w, h * .79f, h * .15f, Color.WHITE, 700, w * .5f, Paint.Align.RIGHT, true) }
+            yaz("${Vakit.ADLAR[on]} $onceki".trim(), m, h * .79f, h * .14f, Color.WHITE, 600, w * .43f, Paint.Align.LEFT, true); yaz(kalan, sg, h * .79f, h * .14f, Color.WHITE, 700, w * .46f, Paint.Align.RIGHT, true) }
         /** Açık Cam: üç ayrı kutu. */
         fun mozaik() { val a = h * .05f; val b = h * .53f; val x = w * .64f; val y = h * .13f
             zemin(RectF(0f, 0f, x - a, b), y); yaz("Sıradaki  ·  ${sn.saat}", w * .045f, b * .27f, h * .1f, r.soluk, 550, x * .84f, Paint.Align.LEFT); yaz(sn.ad, w * .045f, b * .67f, h * .22f, r.yazi, 800, x * .84f, Paint.Align.LEFT)

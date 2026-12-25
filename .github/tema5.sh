@@ -12,8 +12,9 @@ for u in 0 1 2 3 4; do ac --ei uiTema $u --ei secGorsel $((5 + u * 3)) --ei sayf
 # Dokunuşlar
 ac --ei uiTema 0 --ei sayfa 0; ara "Kıble.*" 3; cek d0_kible; ac --ei sayfa 0; ara "Kur'an" 4; cek d0_kuran
 ac --ei uiTema 4 --ei sayfa 0; adb shell input swipe 900 900 300 920 250; sleep 2; cek d4_yarin; ara "‹  Önceki" 2; ara "‹  Önceki" 2; cek d4_dun; ara "Bugün" 2; cek d4_bugun
-ac --ei uiTema 3 --ei sayfa 0; ara "Düzenle" 2; cek d3_duzenle; ara "Kıble: boyunu değiştir" 2; ara "Kıble: sona al" 2; ara "Vakitler: kaldır" 2; cek d3_duzenle2; kay 900; ara "\+ Widget" 2; cek d3_duzenle3; adb shell input swipe 600 700 600 2400 300; sleep 1; ara "Bitti" 2; cek d3_bitti; ac --ei sayfa 0; cek d3_kalici; ara "Düzenle" 2; ara "İlk düzene dön" 2; ara "Bitti" 2; cek d3_ilk
-ac --ei uiTema 5 --ei sayfa 3; cek t_ayar; adb shell input tap 130 640; sleep 4; cek t_secildi; ayar vkStil; ayar vkOnceStil
+ac --ei uiTema 3 --ei sayfa 0; ara "Düzenle" 2; cek d3_duzenle; ara "Kıble: boyunu değiştir" 2; ara "Kıble: sona al" 2; ara "Vakitler: kaldır" 2; cek d3_duzenle2; kay 900; ara "\+ Widget" 2; cek d3_duzenle3; adb shell input swipe 600 700 600 2400 300; sleep 1; ara "Bitti" 2; cek d3_bitti; ac --ei sayfa 0; cek d3_kalici; ara "Düzenle" 2; ara "İlk düzene dön" 2; adb shell input swipe 600 700 600 2400 300; sleep 1; ara "Bitti" 2; cek d3_ilk
+# Tema dokunarak seçilir (uiTema açılış bilgisinde olmamalı: ekran yeniden kurulunca eskisine döndürür)
+ac --ei uiTema 5 --ei sayfa 0; ac --ei sayfa 3; cek t_ayar; dok "Açık Cam" 5; cek t_secildi; ayar uiTema; ayar vkStil; ac --ei sayfa 3; dok "Sedef Bahçesi" 5; cek t_geri; ayar uiTema; ayar vkStil
 # Gün içindeki haller: i. vakitten az önce (0 gece, 1 sabah, 2 kuşluk, 5 akşam) ve yatsıdan sonra
 for z in "0 1500" "1 1500" "3 300" "4 900" "5 1200" "5 -1800"; do set -- $z; saatAl $1 $2 >/dev/null; for u in 0 1 2; do ac --ei uiTema $u --ei sayfa 0; sleep 1; cek v$1$2_$u; done; done
 saatAl 3 65; ac --ei uiTema 2 --ei sayfa 0; cek v_once; sleep 65; cek v_gecti; saatAl 5 -1800 >/dev/null; for u in 3 4; do ac --ei uiTema $u --ei sayfa 0; cek vy_$u; done; for u in 0 1 2 4; do ac --ei uiTema $u --ei sayfa 10; cek vk_$u; done

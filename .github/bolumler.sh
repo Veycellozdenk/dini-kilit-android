@@ -20,7 +20,7 @@ ac --ei sayfa 0; ara "Görsel ekle" 5; cek b20_gorsel_ekle; adb shell input keye
 ac --ei sayfa 0 --ei secGorsel 5 --ez duzenle true; sleep 3; cek b22_duzenleyici; adb shell input swipe 610 1000 610 1300 900; sleep 2; cek b23_duzenleyici_tasindi; dok "Kaydet" 3; cek b24_duzen_kaydedildi
 ac --ei secGorsel 5 --es serbest x --es serbestSoz x --ei sayfa 0
 # Görseller
-ac --ei sayfa 1; sleep 4; cek b30_gorseller; dok "⬜ Hiçbirini seçme" 4; cek b31_hicbiri; dok "✅ Hepsini seç" 4; ara ".*Çoklu seç.*" 3; kay 900; sleep 3; adb shell input tap 300 1500; adb shell input tap 900 1500; sleep 2; cek b32_coklu; ac --ei sayfa 1; ara "Yalnızca hazır fotoğraflar" 4; cek b33_hazir
+ac --ei sayfa 1; sleep 4; cek b30_gorseller; ara ".*Hiçbirini seçme" 4; cek b31_hicbiri; ara ".*Hepsini seç" 4; ara ".*Çoklu seç.*" 3; kay 900; sleep 3; adb shell input tap 300 1500; adb shell input tap 900 1500; sleep 2; cek b32_coklu; ac --ei sayfa 1; ara "Yalnızca hazır fotoğraflar" 4; cek b33_hazir; kay 700; kay 700
 adb shell input swipe 300 1800 300 1800 900; sleep 2; cek b34_gorsel_uzun_bas; adb shell input keyevent 4
 # Ayet/Hadis
 ac --ei sayfa 2; cek b40_ayet; dok "Hadis" 4; cek b41_hadis; dok "Bunları kaldır" 3; cek b42_kaldir; dok "Bunları seç" 3; kay 700; adb shell input swipe 600 1500 600 1500 900; sleep 2; cek b43_soz_uzun_bas; adb shell input keyevent 4

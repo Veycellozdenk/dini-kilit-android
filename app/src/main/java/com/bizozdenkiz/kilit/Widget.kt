@@ -150,7 +150,7 @@ object WidgetCizim {
         }
         fun baslik(l: Float, sg: Float, y: Float, boy: Float) {
             yaz(Vakit.yerAdi(ctx), l, y, boy, r.yazi, Paint.Align.LEFT, (sg - l) * .5f)
-            yaz(sn.gun.hicri, sg, y, boy, r.vurgu, Paint.Align.RIGHT, (sg - l) * .47f, kal = false)
+            yaz(Vakit.gun(ctx).hicri, sg, y, boy, r.vurgu, Paint.Align.RIGHT, (sg - l) * .47f, kal = false)
         }
         /** Alta sığan bir ayet/hadis (kaynağıyla, kesilmeden). Seçili söz uzunsa günün kısa olanı. */
         fun soz(l: Float, t: Float, sg: Float, alt: Float): Boolean {

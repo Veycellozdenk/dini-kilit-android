@@ -14,7 +14,7 @@ import sys,re,xml.etree.ElementTree as E
 try: k=E.parse('/tmp/u.xml').getroot()
 except Exception: sys.exit()
 for e in k.iter('node'):
-    if re.fullmatch(sys.argv[1],e.get('text') or e.get('content-desc') or '',re.I|re.S):
+    if any(x and re.fullmatch(sys.argv[1],x,re.I|re.S) for x in (e.get('text'),e.get('content-desc'))):
         a,b,c,d=map(int,re.findall(r'\d+',e.get('bounds')))
         if b>120 and (b+d)/2<int(sys.argv[2])*.88: print((a+c)//2,(b+d)//2); break
 PY
