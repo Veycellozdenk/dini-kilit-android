@@ -16,15 +16,22 @@ import kotlin.math.*
 
 /** Uygulamanın yazı tipi (Ayarlar > Yazı tipi). Dosyalar assets/yazi altında (hepsi OFL); açılamazsa telefonun kendi yazısı kullanılır. */
 object Yazi {
-    val AD = listOf("Yalın", "Yumuşak", "Geniş", "Klasik")
-    private val DOSYA = arrayOf("figtree.ttf", "nunito.ttf", "jakarta.ttf", "serif.ttf")
+    /** Son seçenek (ilk değer): her temanın kendi yazısı. */
+    val AD = listOf("Yalın", "Yumuşak", "Geniş", "Klasik", "Temanın yazısı")
+    const val TEMANIN = 4
+    private val DOSYA = arrayOf("figtree.ttf", "nunito.ttf", "jakarta.ttf", "serif.ttf", "outfit.ttf", "sora.ttf", "manrope.ttf", "sofia.ttf")
     private const val KLASIK = 3
     /** Rakamlar eşit genişlikte: geri sayım işlerken yazı sağa sola oynamaz. */
     const val ESIT_RAKAM = "tnum"
     private val onbellek = HashMap<Int, Typeface>()
     /** Duvar kâğıdı çizimlerinin çoğunda Context yok; Store kurulurken buraya yazılır. */
     @Volatile var uygulama: Context? = null
-    fun no(ctx: Context) = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getInt("yaziTipi", 0).coerceIn(0, KLASIK)
+    fun secili(ctx: Context) = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getInt("yaziTipi", TEMANIN).coerceIn(0, TEMANIN)
+    fun temaninki(ctx: Context) = when (ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getInt("ui", 5)) { 0 -> 4; 1 -> 5; 2 -> 6; 4 -> 7; else -> 0 }
+    /** Çizimde kullanılacak yazı dosyası. */
+    fun no(ctx: Context) = secili(ctx).let { if (it == TEMANIN) temaninki(ctx) else it }
+    /** Dar yazı (Cumhuriyet) aynı okunurlukta kalsın diye biraz büyütülür. */
+    fun carpan(ctx: Context) = if (no(ctx) == 7) 1.1f else 1f
     fun ayarla(ctx: Context, no: Int) = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).edit().putInt("yaziTipi", no).apply()
     @Synchronized fun tf(ctx: Context, kalinlik: Int, boy: Float = 14f, no: Int = no(ctx)): Typeface { val o = if (no == KLASIK && boy >= 60f) 32 else 14
         return onbellek.getOrPut((no * 1000 + kalinlik) * 100 + o) { runCatching { Typeface.Builder(ctx.applicationContext.assets, "yazi/${DOSYA[no]}")

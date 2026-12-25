@@ -42,4 +42,5 @@ ac --ei sayfa 3; for s in "Otomatik değiştir" "Kilit ekranında uygulama saati
 # Ekran koruyucu
 adb shell settings put secure screensaver_enabled 1; adb shell settings put secure screensaver_components $P/com.bizozdenkiz.kilit.SaatDream; adb shell cmd dreams start-dreaming; sleep 8; cek b90_ekran_koruyucu; adb shell input keyevent 224; adb shell input tap 600 600; sleep 1; adb shell wm dismiss-keyguard
 adb shell wm size reset; adb shell wm density reset; sleep 3
+bash .github/tema5.sh > tema5.txt 2>&1
 cokme bolumler; adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -120
