@@ -14,12 +14,23 @@ import org.json.JSONObject
 import java.util.Calendar
 import kotlin.math.*
 
-/** Şablonların yazı tipi: Source Serif 4 (OFL, assets/yazi). Dosya açılamazsa telefonun serif yazısı. */
+/** Uygulamanın yazı tipi (Ayarlar > Yazı tipi). Dosyalar assets/yazi altında (hepsi OFL); açılamazsa telefonun kendi yazısı kullanılır. */
 object Yazi {
+    val AD = listOf("Yalın", "Yumuşak", "Geniş", "Klasik")
+    private val DOSYA = arrayOf("figtree.ttf", "nunito.ttf", "jakarta.ttf", "serif.ttf")
+    private const val KLASIK = 3
+    /** Rakamlar eşit genişlikte: geri sayım işlerken yazı sağa sola oynamaz. */
+    const val ESIT_RAKAM = "tnum"
     private val onbellek = HashMap<Int, Typeface>()
-    fun tf(ctx: Context, kalinlik: Int, boy: Float = 14f): Typeface { val o = if (boy >= 60f) 32 else 14
-        return onbellek.getOrPut(kalinlik * 100 + o) { runCatching { Typeface.Builder(ctx.applicationContext.assets, "yazi/serif.ttf").setFontVariationSettings("'wght' $kalinlik, 'opsz' $o").build() }.getOrNull()
-            ?: Typeface.create(Typeface.SERIF, if (kalinlik >= 600) Typeface.BOLD else Typeface.NORMAL) } }
+    /** Duvar kâğıdı çizimlerinin çoğunda Context yok; Store kurulurken buraya yazılır. */
+    @Volatile var uygulama: Context? = null
+    fun no(ctx: Context) = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getInt("yaziTipi", 0).coerceIn(0, KLASIK)
+    fun ayarla(ctx: Context, no: Int) = ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).edit().putInt("yaziTipi", no).apply()
+    @Synchronized fun tf(ctx: Context, kalinlik: Int, boy: Float = 14f, no: Int = no(ctx)): Typeface { val o = if (no == KLASIK && boy >= 60f) 32 else 14
+        return onbellek.getOrPut((no * 1000 + kalinlik) * 100 + o) { runCatching { Typeface.Builder(ctx.applicationContext.assets, "yazi/${DOSYA[no]}")
+            .setFontVariationSettings("'wght' $kalinlik" + if (no == KLASIK) ", 'opsz' $o" else "").build() }.getOrNull()
+            ?: Typeface.create(if (no == KLASIK) Typeface.SERIF else Typeface.SANS_SERIF, if (kalinlik >= 600) Typeface.BOLD else Typeface.NORMAL) } }
+    fun resimde(kalin: Boolean): Typeface = uygulama?.let { tf(it, if (kalin) 700 else 500) } ?: Typeface.create(Typeface.SANS_SERIF, if (kalin) Typeface.BOLD else Typeface.NORMAL)
 }
 
 /** Kullanıcının hazırladığı beş ana ekran şablonundan biri: temizlenmiş görseller (assets/tema/tN*) ve yazı yerleri (duzen.json, şablon pikseli). */
@@ -45,7 +56,7 @@ private fun JSONArray.kutu() = RectF(f(0), f(1), f(2), f(3))
 class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, private val sure: String, private val dokun: (Int) -> Unit) : View(ctx) {
     /** Durum çubuğu yüksekliği (px): şablon bu kadar aşağı kayar, üstü görselin ilk satırının yumuşatılmış devamıyla dolar. */
     var ust = 0; set(v) { if (field != v) { field = v; requestLayout(); invalidate() } }
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { fontFeatureSettings = Yazi.ESIT_RAKAM }
     private val olcek get() = width / s.gen
     private fun kay(k: Float) = max(0f, ust / k - 26f)
     override fun onMeasure(w: Int, h: Int) { val g = MeasureSpec.getSize(w); val k = g / s.gen; setMeasuredDimension(g, ((s.boy + kay(k)) * k).toInt()) }

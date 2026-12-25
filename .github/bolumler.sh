@@ -11,7 +11,7 @@ ara "Aç" 3; cek b02_konum_izni; ara "While using the app" 4; cek b03_her_zaman;
 adb shell dumpsys package $P | grep -E "ACCESS_(COARSE|BACKGROUND)_LOCATION: granted" ; adb shell dumpsys deviceidle whitelist | grep $P
 # Ana
 ac --ei uiTema 5 --ei sayfa 0; cek b10_ana; kay 700; cek b11_ana_2; kay 700; cek b12_ana_3
-ara "Sonraki" 5; cek b13_sonraki; ara ".*Yerleşim" 3; cek b14_yerlesim; adb shell input keyevent 4; sleep 1
+ac --ei sayfa 1; ara "Sonraki" 5; cek b13_sonraki; ara ".*Yerleşim" 3; cek b14_yerlesim; adb shell input keyevent 4; sleep 1
 ara "Vakit kartının rengi ve görünümü" 4; cek b15_kart; ara "Tablo" 3; cek b16_kart_tablo; ara "Klasik" 2; adb shell input keyevent 4; sleep 2; cek b17_geri
 ac --ei sayfa 0; ara "Metin ekle" 3; cek b18_metin; ara "Metin .ayet meali, hadis, dua." 1; adb shell input text Deneme; adb shell input keyevent 4; sleep 1; dok "Ekle" 3; cek b19_metin_eklendi
 ac --ei sayfa 0; ara "Görsel ekle" 5; cek b20_gorsel_ekle; adb shell input keyevent 4; sleep 2; ac --ei sayfa 0; ara "Karıştır" 6; cek b21_karistir
@@ -31,7 +31,7 @@ ara ".*Konum: .*" 6; cek b53_iller; ara "Ankara" 5; [ -n "$(adb shell cat /sdcar
 # Kıble, Zikirmatik, Widget
 ac --ei sayfa 7; cek b60_kible; kay 700; cek b61_kible_2
 ac --ei sayfa 8; for _ in 1 2 3; do adb shell input tap 610 1250; sleep 0.5; done; sleep 1; cek b62_zikir; ara "Hedef: .*" 4; cek b63_hedef; ara "Sıfırla" 2; dok "Sıfırla" 2; cek b64_sifir
-ac --ei sayfa 9; cek b65_widget; kay 700; cek b66_widget_2; ara "Halka 2x2" 5; cek b67_widget_ekle; dok "Add to home screen" 3; adb shell input keyevent 3; sleep 4; cek b68_ana_ekran
+ac --ei sayfa 9; cek b65_widget; kay 700; cek b66_widget_2; ara "2x2" 2; ara "Ana ekrana ekle" 5; cek b67_widget_ekle; dok "Add to home screen" 3; adb shell input keyevent 3; sleep 4; cek b68_ana_ekran
 # Ayarlar: her satır
 ac --ei sayfa 3; cek b70_ayar; for i in 1 2 3 4 5; do kay 800; cek b7${i}_ayar; done
 ac --ei sayfa 3; for s in "Sıklık" "Nereye uygulansın" "Saat stili" "Saat/takvim boyutu" "Telefon saatinin yeri \(kilit ekranı\)" "Hareket miktarı"; do ara "$s" 2; n=$((n+1)); cek b8${n}_secim; adb shell input keyevent 4; sleep 1; done

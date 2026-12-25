@@ -105,7 +105,7 @@ object WidgetCizim {
         for (i in d.indices) if (n shr i and 1 == 1) rv.addView(id, RemoteViews(ctx.packageName, d[i])) }
 
     private class Cizer(val ctx: Context, val c: Canvas, val w: Float, val h: Float, val r: WPalet, val sn: Vakit.Sonraki, val oran: Float) {
-        val p = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
+        val p = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { fontFeatureSettings = Yazi.ESIT_RAKAM }
         val kalin: Typeface = Yazi.tf(ctx, 650); val ince: Typeface = Yazi.tf(ctx, 480)
         val v get() = sn.gun.v
 

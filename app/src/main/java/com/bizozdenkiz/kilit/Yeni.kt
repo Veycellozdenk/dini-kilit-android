@@ -6,11 +6,11 @@ import android.view.View
 import kotlin.math.*
 
 /** Geri sayım halkası: önceki vakitten sıradaki vakte geçen sürenin oranı yay olarak, ortada kalan süre. */
-class HalkaView(ctx: Context, private val iz: Int, private val dolu: Int, private val yaziRenk: Int, private val serif: Boolean) : View(ctx) {
+class HalkaView(ctx: Context, private val iz: Int, private val dolu: Int, private val yaziRenk: Int) : View(ctx) {
     var oran = 0f; set(v) { field = v.coerceIn(0f, 1f); invalidate() }
     var ust = "Kalan süre"
     var orta = ""; set(v) { field = v; invalidate() }
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { fontFeatureSettings = Yazi.ESIT_RAKAM }
     override fun onDraw(c: Canvas) {
         val s = min(width, height).toFloat(); val k = s * .075f; val r = s / 2f - k
         val cx = width / 2f; val cy = height / 2f; val o = RectF(cx - r, cy - r, cx + r, cy + r)
@@ -18,9 +18,9 @@ class HalkaView(ctx: Context, private val iz: Int, private val dolu: Int, privat
         p.color = iz; c.drawArc(o, 0f, 360f, false, p)
         p.color = dolu; c.drawArc(o, -90f, 360f * oran, false, p)
         p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER; p.color = yaziRenk
-        p.typeface = if (serif) Yazi.tf(context, 700) else Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        p.typeface = Yazi.tf(context, 700)
         p.textSize = s * .17f; val en = p.measureText(orta); if (en > s * .7f) p.textSize *= s * .7f / en; c.drawText(orta, cx, cy + s * .06f, p)
-        p.typeface = if (serif) Yazi.tf(context, 400) else Typeface.DEFAULT; p.textSize = s * .085f; p.alpha = 200; c.drawText(ust, cx, cy - s * .14f, p); p.alpha = 255
+        p.typeface = Yazi.tf(context, 450); p.textSize = s * .085f; p.alpha = 200; c.drawText(ust, cx, cy - s * .14f, p); p.alpha = 255
     }
 }
 

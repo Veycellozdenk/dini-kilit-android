@@ -1,6 +1,6 @@
 #!/bin/bash
 # Kilit ekranındaki vakit, kalan süre ve konum kendiliğinden yenileniyor mu?
-[ -f .github/yalniz ] && { bash .github/tema6.sh; exit 0; }
+[ -s .github/yalniz ] && { bash ".github/$(cat .github/yalniz)"; exit 0; }
 . .github/ortak.sh
 adb shell settings put global auto_time 0; adb shell cmd location set-location-enabled true
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
@@ -26,7 +26,7 @@ adb shell input keyevent 3; kapa; sleep 70; adb shell cmd alarm set-time $(( ($(
 konumla 38.42,27.14 & sleep 1; yak; sleep 46; cek t08_konum_izmir_kilit; durum "E1 izmir (uygulama acilmadan)"; wait
 kapa; adb shell cmd alarm set-time $(( ($(adb shell date +%s | tr -d '\r') + 900) * 1000 )); konumla 38.42,27.14 & sleep 3; yak; sleep 46; cek t08b_konum_izmir_kilit; durum "E2 izmir (ikinci ekran acilisi)"; wait
 # Canlı duvar kâğıdı + kilit resmi: resim boş yere tekrar tekrar basılmamalı
-adb shell wm dismiss-keyguard; sleep 1; ac --ei sayfa 0; ara "Şimdi uygula" 9; cek t09_secici; ara "Devam" 6; cek t09a_kurulum; adb shell input tap 540 2248; sleep 3; cek t09b_secici2; adb shell input tap 540 1353; sleep 12; durum "F0 canli duvar kagidi"
+adb shell wm dismiss-keyguard; sleep 1; ac --ei sayfa 1; ara "Şimdi uygula" 9; cek t09_secici; ara "Devam" 6; cek t09a_kurulum; adb shell input tap 540 2248; sleep 3; cek t09b_secici2; adb shell input tap 540 1353; sleep 12; durum "F0 canli duvar kagidi"
 adb shell input keyevent 3; sleep 15; a=$(kimlik); sleep 30; b=$(kimlik); echo "F1 30 sn arayla kimlik: $a / $b"
 kapa; sleep 61; yak; sleep 6; durum "F2"; cek t10_canli_kilit
 # Başka uygulama kilide resim koyarsa en son eklenen kalır

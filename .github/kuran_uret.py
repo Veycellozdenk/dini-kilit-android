@@ -36,4 +36,10 @@ open(f'{HEDEF}/AmiriQuran-OFL.txt', 'wb').write(z.read('Amiri-1.002/OFL.txt'))
 for ad, oz in OZET.items():
     h = hashlib.sha256(open(f'{HEDEF}/{ad}', 'rb').read()).hexdigest()
     print(ad, h); assert h == oz, f'{ad} beklenen özetle aynı değil'
+# Uygulama yazı tipleri (google/fonts, OFL): sabit sürümden indirilir, özeti denetlenir
+Y = 'https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/'
+for ad, yol, oz in [('figtree', 'figtree/Figtree', '26ad3db9b31ff7dde67a91ff515d022d2f495cd506590699cf264f0bfe6fb714'), ('nunito', 'nunito/Nunito', 'bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207'),
+                    ('jakarta', 'plusjakartasans/PlusJakartaSans', '89b3fb38aa0d275d7a731d0d817a4f1622b316b4d7fbdedcf02ee9099ff68bc8')]:
+    b = al(Y + yol + '%5Bwght%5D.ttf'); assert hashlib.sha256(b).hexdigest() == oz, ad + ' yazı tipi beklenen özetle aynı değil'
+    open(f'app/src/main/assets/yazi/{ad}.ttf', 'wb').write(b); open(f'app/src/main/assets/yazi/{ad}-OFL.txt', 'wb').write(al(Y + yol.split('/')[0] + '/OFL.txt'))
 print('Kur\'an verisi hazır:', len(out) - 1, 'satır')
