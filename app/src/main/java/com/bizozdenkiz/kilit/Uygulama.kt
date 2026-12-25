@@ -1977,7 +1977,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Kilit ekranındaki vakit kartı ----------
     private fun kartSayfa() {
-        baslik("Vakit kartı"); altBaslik("Kilit ekranında telefon saatinin altındaki namaz vakitleri kartı. Seçtiğiniz görünüm hemen uygulanır. Gökyüzü, Kadran, Çizgi, Mozaik ve Takvim ilk beş uygulama temasının kendi kartlarıdır.")
+        baslik("Vakit kartı"); altBaslik("Kilit ekranında telefon saatinin altındaki namaz vakitleri kartı. Dokunduğunuz görünüm hemen uygulanır.")
         var stil = VakitKart.stil(this); var pal = VakitKart.palet(this); var op = VakitKart.opaklik(this)
         val sahne = FrameLayout(this).apply { setBackgroundColor(0xFF2B3440.toInt()) }; yuvarlat(sahne, t.yaricap)
         val arkaIv = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }; val kartIv = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
@@ -1986,14 +1986,23 @@ class MainActivity : AppCompatActivity() {
         st.gorseller().getOrNull(st.gIndex)?.uri?.let { u -> arka.execute { val b = runCatching { Cizici.yukle(this, u, 720, 720) }.getOrNull(); if (b != null) runOnUiThread { arkaIv.setImageBitmap(b) } } }
         val stiller = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; val renkler = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; val opSatir = LinearLayout(this)
         fun secKutu(ad: String, sec: Boolean, tik: () -> Unit) = yazi(ad, 14f, if (sec) t.vurguYazi else t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, px(11), 0, px(11)); background = if (sec) gradyan(t.vurgu, t.vurgu2, 16) else sekil(t.kart, 16, t.cerceve); setOnClickListener { tik() } }
+        // Görünümler küçük resimleriyle: önce şablonlar, sonra genel kartlar, sonra temaların kendi kartları
+        val hucre = LinkedHashMap<Int, LinearLayout>(); val resim = HashMap<Int, ImageView>(); var kucukRenk: Pair<Int, Int>? = null
+        fun izgara(kap: LinearLayout, sira: IntRange) = sira.chunked(2).forEachIndexed { s, iki -> val r = LinearLayout(this)
+            iki.forEachIndexed { j, i -> val iv = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; background = sekil(0xFF2B3440.toInt(), 12); setPadding(px(6), px(6), px(6), px(6)) }
+                val h = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(7), px(7), px(7), px(9)); addView(iv, LinearLayout.LayoutParams(MATCH_PARENT, px(104))); addView(yazi("", 13f, t.soluk, true).apply { gravity = Gravity.CENTER; maxLines = 1 }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(7) }) }
+                hucre[i] = h; resim[i] = iv; r.addView(h, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (j > 0) marginStart = px(8) }) }
+            if (iki.size < 2) r.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { marginStart = px(8) })
+            kap.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (s > 0) topMargin = px(8) }) }
+        val genel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; val temali = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        izgara(stiller, VakitKart.SABLON until VakitKart.STIL_AD.size); izgara(genel, 0 until VakitKart.TEMALI); izgara(temali, VakitKart.TEMALI until VakitKart.SABLON)
+        fun kucukler() { val renk = kucukRenk; hucre.keys.toList().forEach { i -> kucukHavuz.execute { if (kucukRenk == renk) {
+            val kw = 480f; val kh = kw * .375f * VakitKart.boyKat(this, i); val b = Bitmap.createBitmap(500, kh.toInt() + 20, Bitmap.Config.ARGB_8888); runCatching { VakitKart.ciz(this, Canvas(b), 10f, 10f, kw, kh, Cizici.TEMA_RENK[st.tema], Calendar.getInstance(), i) }; runOnUiThread { resim[i]?.setImageBitmap(b) } } } } }
         fun goster(kaydet: Boolean) {
             if (kaydet) { VakitKart.ayarla(this, stil, pal, op); yeniden() }
             val kw = gen * .92f; val kat = .39f * VakitKart.boyKat(this); val b = Bitmap.createBitmap(gen, boy, Bitmap.Config.ARGB_8888); VakitKart.ciz(this, Canvas(b), (gen - kw) / 2, (boy - kw * kat) / 2, kw, kw * kat, Cizici.TEMA_RENK[st.tema], Calendar.getInstance()); kartIv.setImageBitmap(b)
-            stiller.removeAllViews()
-            VakitKart.STIL_AD.chunked(3).forEachIndexed { s, uc -> val r = LinearLayout(this); uc.forEachIndexed { j, ad -> val i = s * 3 + j
-                r.addView(secKutu(ad, i == stil) { stil = i; goster(true) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (j > 0) marginStart = px(8) }) }
-                if (uc.size < 3) r.addView(View(this), LinearLayout.LayoutParams(0, 1, (3 - uc.size).toFloat()).apply { marginStart = px(8) })
-                stiller.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (s > 0) topMargin = px(8) }) }
+            hucre.forEach { (i, h) -> h.background = sekil(t.kart, 16, t.cerceve).apply { if (i == stil) setStroke(px(3), t.vurgu) }; (h.getChildAt(1) as TextView).apply { setTextColor(if (i == stil) t.yazi else t.soluk); text = if (i == stil) "✓ ${VakitKart.STIL_AD[i]}" else VakitKart.STIL_AD[i] } }
+            if (kucukRenk != pal to op) { kucukRenk = pal to op; kucukler() }
             renkler.removeAllViews()
             (listOf(VakitKart.temaninki(this, Cizici.TEMA_RENK[st.tema])) + WidgetCizim.PALETLER).chunked(3).forEachIndexed { s, uc -> val r = LinearLayout(this)
                 uc.forEachIndexed { j, pl -> val i = s * 3 + j - 1
@@ -2005,9 +2014,10 @@ class MainActivity : AppCompatActivity() {
             opSatir.removeAllViews()
             WidgetCizim.OPAKLIK.forEachIndexed { i, o -> opSatir.addView(secKutu("%$o", o == op) { op = o; goster(true) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = px(8) }) }
         }
-        bolum("Görünüm"); ekle(stiller); bolum("Renk"); ekle(renkler); bolum("Zemin görünürlüğü"); ekle(opSatir)
+        bolum("Şablonlar"); ekle(stiller); bolum("Renk"); ekle(renkler); bolum("Zemin görünürlüğü"); ekle(opSatir); bolum("Genel görünümler"); ekle(genel); bolum("Temaların kartları"); ekle(temali)
         yatay(hap("Tam ekran önizle", true) { startActivity(Intent(this, MainActivity::class.java).putExtra("tamEkranTema", st.tema).putExtra("onizleme", true)) })
         ekle(yazi("Kartı kilit ekranında taşımak ya da büyütmek için: Ana sayfa > Yerleşim > Elle düzenle.", 12f, t.soluk), 10)
+        hucre.forEach { (i, h) -> h.setOnClickListener { stil = i; goster(true) } }
         goster(false)
     }
 

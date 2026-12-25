@@ -6,17 +6,20 @@ import java.util.Calendar
 import kotlin.math.max
 import kotlin.math.min
 
-/** Kilit ekranındaki vakit kartı: altı genel, beş temaya özel görünüm × (temanın rengi + sekiz palet) × zemin görünürlüğü. */
+/** Kilit ekranındaki vakit kartı: altı genel, beş temaya özel görünüm ve on şablon (KartSablon.kt) × (temanın rengi + sekiz palet) × zemin görünürlüğü. */
 object VakitKart {
-    val STIL_AD = listOf("Klasik", "Tablo", "Kemerli", "Şerit", "Halka", "Sade", "Gökyüzü", "Kadran", "Çizgi", "Mozaik", "Takvim")
+    val STIL_AD = listOf("Klasik", "Tablo", "Kemerli", "Şerit", "Halka", "Sade", "Gökyüzü", "Kadran", "Çizgi", "Mozaik", "Takvim") + KartSablon.AD
     /** İlk beş uygulama temasının kendi kartı: 6 + uiTema. */
     const val TEMALI = 6
+    /** On şablonun ilki. */
+    const val SABLON = 11
+    private fun temali(s: Int) = s in TEMALI until SABLON
     /** Bazı görünümler daha yüksek kart ister (genel karta göre). */
-    fun boyKat(ctx: Context) = when (stil(ctx)) { 6 -> 1.35f; 7 -> 1.45f; 9 -> 1.1f; 10 -> 1.25f; else -> 1f }
+    fun boyKat(ctx: Context, stil: Int = stil(ctx)) = if (stil >= SABLON) KartSablon.boyKat(stil - SABLON) else when (stil) { 6 -> 1.35f; 7 -> 1.45f; 9 -> 1.1f; 10 -> 1.25f; else -> 1f }
     /** Uygulama teması değişince: temanın kendi kartı varsa ona geçilir, ayrılınca kullanıcının önceki kartı geri gelir. */
     fun temayaUy(ctx: Context, uiTema: Int) { val s = stil(ctx)
-        if (uiTema < 5) { if (s < TEMALI) p(ctx).edit().putInt("vkOnceStil", s).putInt("vkOncePalet", palet(ctx)).apply(); ayarla(ctx, TEMALI + uiTema, -1, opaklik(ctx)) }
-        else if (s >= TEMALI) ayarla(ctx, p(ctx).getInt("vkOnceStil", 0).coerceIn(0, TEMALI - 1), p(ctx).getInt("vkOncePalet", -1), opaklik(ctx)) }
+        if (uiTema < 5) { if (!temali(s)) p(ctx).edit().putInt("vkOnceStil", s).putInt("vkOncePalet", palet(ctx)).apply(); ayarla(ctx, TEMALI + uiTema, -1, opaklik(ctx)) }
+        else if (temali(s)) ayarla(ctx, p(ctx).getInt("vkOnceStil", 0).let { if (it !in STIL_AD.indices || temali(it)) 0 else it }, p(ctx).getInt("vkOncePalet", -1), opaklik(ctx)) }
     private val TEMA_PALET = arrayOf(
         WPalet("Tema", 0xE6251B5C.toInt(), 0xE64A2478.toInt(), Color.WHITE, 0xFFFFB3E2.toInt(), 0xFF251B5C.toInt()),
         WPalet("Tema", 0xFF151517.toInt(), 0xFF0B0B0C.toInt(), Color.WHITE, 0xFFF59E0B.toInt(), 0xFF111111.toInt()),
@@ -29,11 +32,12 @@ object VakitKart {
     fun palet(ctx: Context) = p(ctx).getInt("vkPalet", -1).coerceIn(-1, WidgetCizim.PALETLER.size - 1)
     fun opaklik(ctx: Context) = p(ctx).getInt("vkOpak", 100)
     fun ayarla(ctx: Context, stil: Int, palet: Int, opaklik: Int) = p(ctx).edit().putInt("vkStil", stil).putInt("vkPalet", palet).putInt("vkOpak", opaklik).apply()
-    fun renkler(ctx: Context, temaRenk: Int): WPalet = palet(ctx).let { if (it >= 0) WidgetCizim.PALETLER[it] else temaninki(ctx, temaRenk) }
-    fun temaninki(ctx: Context, temaRenk: Int): WPalet = if (stil(ctx) >= TEMALI) TEMA_PALET[stil(ctx) - TEMALI] else WPalet("Tema", 0xFFFDFBF5.toInt(), 0xFFF6F1E6.toInt(), 0xFF1E1A17.toInt(), temaRenk, Color.WHITE)
+    fun renkler(ctx: Context, temaRenk: Int, stil: Int = stil(ctx)): WPalet = palet(ctx).let { if (it >= 0) WidgetCizim.PALETLER[it] else temaninki(ctx, temaRenk, stil) }
+    fun temaninki(ctx: Context, temaRenk: Int, stil: Int = stil(ctx)): WPalet = if (stil >= SABLON) KartSablon.PALET[stil - SABLON] else if (stil >= TEMALI) TEMA_PALET[stil - TEMALI] else WPalet("Tema", 0xFFFDFBF5.toInt(), 0xFFF6F1E6.toInt(), 0xFF1E1A17.toInt(), temaRenk, Color.WHITE)
 
-    fun ciz(ctx: Context, c: Canvas, l: Float, t: Float, w: Float, h: Float, temaRenk: Int, k: Calendar) {
-        c.save(); c.translate(l, t); Ciz(ctx, c, w, h, renkler(ctx, temaRenk), Vakit.sonraki(ctx, k), opaklik(ctx), WidgetCizim.sure(ctx, Vakit.sonraki(ctx, k), k).first, k).ciz(stil(ctx)); c.restore()
+    fun ciz(ctx: Context, c: Canvas, l: Float, t: Float, w: Float, h: Float, temaRenk: Int, k: Calendar, stil: Int = stil(ctx)) {
+        val r = renkler(ctx, temaRenk, stil); val sn = Vakit.sonraki(ctx, k); val op = opaklik(ctx); val oran = WidgetCizim.sure(ctx, sn, k).first
+        c.save(); c.translate(l, t); if (stil >= SABLON) KartSablon(ctx, c, r, palet(ctx) < 0, sn, op, oran).ciz(stil - SABLON, w, h) else Ciz(ctx, c, w, h, r, sn, op, oran, k).ciz(stil); c.restore()
     }
 
     private class Ciz(val ctx: Context, val c: Canvas, val w: Float, val h: Float, val r: WPalet, val sn: Vakit.Sonraki, val op: Int, val oran: Float, val k: Calendar) {
