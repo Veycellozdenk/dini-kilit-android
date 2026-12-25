@@ -1658,6 +1658,9 @@ class MainActivity : AppCompatActivity() {
         val kok = FrameLayout(this).apply { background = if (sb != null && sablonAna) android.graphics.drawable.ColorDrawable(t.zemin[2]) else GradientDrawable(if (sb != null) GradientDrawable.Orientation.TOP_BOTTOM else GradientDrawable.Orientation.TL_BR, t.zemin) }
         sayfaKutu = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; clipToPadding = false; setPadding(px(18), px(40), px(18), px(130)) }
         kaydir = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(sayfaKutu) }
+        // Yeşil tepe kayıp gidince saat ve pil simgeleri krem zeminde okunsun diye koyulaşır
+        if (zumrut && sayfa in yesilTepe) kaydir.setOnScrollChangeListener { _, _, y, _, _ -> val koyu = y > (zumUst?.height ?: 0) - ustBosluk - px(30)
+            WindowCompat.getInsetsController(window, window.decorView).let { if (it.isAppearanceLightStatusBars != koyu) it.isAppearanceLightStatusBars = koyu } }
         kok.addView(kaydir, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         menuView = menuOlustur()
         if (sb != null || zumrut) kok.addView(menuView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
@@ -1860,7 +1863,7 @@ class MainActivity : AppCompatActivity() {
             sayfaKutu.addView(ust, LinearLayout.LayoutParams(MATCH_PARENT, px(212)).apply { marginStart = -px(18); marginEnd = -px(18) }) }
         // Kemerli çerçeve içinde pusula
         val pus = PusulaView(this, if (t.acik) t.zemin[1] else 0xFFF3E9D2.toInt(), kusak, 0xFFFBF3DF.toInt(), if (t.acik) t.yazi else 0xFF2A2418.toInt(), yesil).apply { kible = aci }
-        val kk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = if (zumrut) sekil(t.kart, 28, t.cerceve) else KemerZemin(kz, altin, px(30).toFloat(), px(26).toFloat(), true); setPadding(px(14), px(if (zumrut) 18 else 38), px(14), px(20)) }
+        val kk = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = if (zumrut) sekil(0xFFFFFDF9.toInt(), 28, t.cerceve) else KemerZemin(kz, altin, px(30).toFloat(), px(26).toFloat(), true); setPadding(px(14), px(if (zumrut) 18 else 38), px(14), px(20)) }
         kk.addView(pus, LinearLayout.LayoutParams(MATCH_PARENT, minOf(px(340), resources.displayMetrics.widthPixels - px(64))))
         val durum = yazi("Pusula hazırlanıyor…", 21f, t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, px(10), 0, 0) }
         kk.addView(durum)
@@ -2486,7 +2489,7 @@ class MainActivity : AppCompatActivity() {
         val bas = FrameLayout(this).apply { setPadding(px(18), ustBosluk + px(12), px(18), resources.displayMetrics.widthPixels * 270 / 412 - px(44)) }
         val orta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         orta.addView(yazi("Huzur Vakti", 33f, t.vurgu, true).apply { gravity = Gravity.CENTER })
-        orta.addView(yazi(Vakit.yerAdi(this), 14f, t.yazi).apply { compoundDrawablePadding = px(3); setCompoundDrawablesWithIntrinsicBounds(IgneSimge(ALTIN, px(16).toFloat()), null, null, null); setOnClickListener { git(4) } }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        orta.addView(yazi(Vakit.yerAdi(this), 14f, t.yazi).apply { compoundDrawablePadding = px(3); setPadding(px(10), px(3), px(12), px(3)); background = sekil(0xE6FFFBF4.toInt(), 14); setCompoundDrawablesWithIntrinsicBounds(IgneSimge(ALTIN, px(16).toFloat()), null, null, null); setOnClickListener { git(4) } }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         bas.addView(orta, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         bas.addView(simge(R.drawable.zi_ayar).apply { background = sekil(0xF2FFFDF9.toInt(), 22, t.cerceve); setPadding(px(9), px(9), px(9), px(9)); contentDescription = "Ayarlar"; setOnClickListener { git(3) } }, FrameLayout.LayoutParams(px(42), px(42), Gravity.END or Gravity.TOP))
         ust.addView(bas, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)); zumUst = bas
@@ -2518,7 +2521,7 @@ class MainActivity : AppCompatActivity() {
         // Günün ayeti: hazır listedeki kısa ayetlerden her gün sıradaki, meal kaynaktaki gibi
         val ay = st.sozler().filter { it.kategori == "Ayet" && it.durum == "v" && it.metin.length in 20..170 }
         if (ay.isNotEmpty()) { val simdi = Calendar.getInstance(); val a = ay[((simdi.timeInMillis + simdi.timeZone.getOffset(simdi.timeInMillis)) / 86_400_000L % ay.size).toInt()]
-            val z = yesilZemin(28, 150, true); val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20), px(16), px(20), px(16)) }
+            val z = yesilZemin(28, 150, false); val ic = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20), px(16), px(20), px(16)) }
             ic.addView(yazi("Günün Ayeti", 15f, 0xFFE3BF78.toInt(), true))
             ic.addView(yazi("“${a.metin}”", 18.5f, KREM).apply { setPadding(0, px(8), 0, px(12)); setLineSpacing(0f, 1.12f) })
             val alt = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
