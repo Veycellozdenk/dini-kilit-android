@@ -1,5 +1,6 @@
 #!/bin/bash
 # Kilit ekranındaki vakit, kalan süre ve konum kendiliğinden yenileniyor mu?
+[ -f .github/yalniz ] && { bash .github/tema6.sh; exit 0; }
 . .github/ortak.sh
 adb shell settings put global auto_time 0; adb shell cmd location set-location-enabled true
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
