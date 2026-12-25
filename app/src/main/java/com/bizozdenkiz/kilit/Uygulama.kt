@@ -1670,6 +1670,7 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("sayfa", sayfa); o.putInt("kuranSure", kuranSure); o.putInt("kuranBas", kuranBas); if (::kaydir.isInitialized) o.putInt("kaydir", kaydir.scrollY) }
     /** Bütün ekranı seçili arayüz temasıyla yeniden kurar. */
     private fun kur() {
+        TemaAna.sifirla()
         t = UiTemalar.liste[st.uiTema.coerceIn(0, UiTemalar.liste.size - 1)]; sablon = Sablon.al(this, st.uiTema)
         val sb = sablon; val sablonAna = sb != null && sayfa == 0; val ozelAna = ozelTema && sayfa == 0
         if (ustBosluk == 0) ustBosluk = resources.getIdentifier("status_bar_height", "dimen", "android").let { if (it > 0) resources.getDimensionPixelSize(it) else 0 }
@@ -1688,7 +1689,7 @@ class MainActivity : AppCompatActivity() {
         kok.addView(kaydir, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         // Sayfa kayınca saat ve pil simgelerinin arkası dolar, yazılar üst üste binmez
         val tepe = View(this).apply { setBackgroundColor(if (st.uiTema == 0 && sayfa == 0) TemaCizim.gokyuzu(5)[0] else t.zemin[0]); alpha = 0f }
-        if (ozelTema) { kok.addView(tepe, FrameLayout.LayoutParams(MATCH_PARENT, ustBosluk)); kaydir.setOnScrollChangeListener { _, _, y, _, _ -> tepe.alpha = (y / px(24).toFloat()).coerceIn(0f, .96f) } }
+        if (ozelTema) { kok.addView(tepe, FrameLayout.LayoutParams(MATCH_PARENT, ustBosluk)); kaydir.setOnScrollChangeListener { _, _, y, _, _ -> tepe.alpha = (y / px(24).toFloat()).coerceIn(0f, 1f) } }
         menuView = menuOlustur()
         if (sb != null || zumrut || (ozelTema && !yuzenMenu)) kok.addView(menuView, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
         else kok.addView(menuView, FrameLayout.LayoutParams(MATCH_PARENT, px(66), Gravity.BOTTOM).apply { setMargins(px(16), 0, px(16), px(18)) }) // yüzen menü

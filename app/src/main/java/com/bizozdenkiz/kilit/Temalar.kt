@@ -285,7 +285,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
         return coz(mz.getString("duzen", ILK)!!).ifEmpty { coz(ILK) } }
     private fun mozaik(): View {
         val koyu = 0xFF1D1B3A.toInt(); val soluk = 0xFF55546F.toInt(); val mor = 0xFF4F46E5.toInt(); val kok = dikey().apply { setPadding(px(16), veri.ustBosluk + px(12), px(16), 0) }
-        var duzenle = false
+        var duzenle = duzenleniyor
         fun kaydet(l: List<Pair<String, String>>) { mz.edit().putString("duzen", l.joinToString(",") { "${it.first}:${it.second}" }).apply() }
         fun kutu(id: String, en: Int, boy: Int): View {
             val f = FrameLayout(ctx).apply { background = sekil(0xE0FFFFFF.toInt(), 24, Color.WHITE); elevation = px(2).toFloat(); clipToOutline = true }
@@ -310,7 +310,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
             return f }
         fun ciz() { kok.removeAllViews(); tikler.clear(); val l = oku()
             kok.addView(yatay().apply { addView(dikey().apply { addView(yazi(if (duzenle) "Kutuları düzenle" else if (simdi().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) "Hayırlı cumalar" else "Huzur Vakti", 26f, koyu, 800)); addView(tus(yazi(if (duzenle) "Yeri, boyu ve hangilerinin görüneceği" else "${Vakit.yerAdi(ctx)} · $hicri", 14f, soluk, 500).apply { setPadding(0, px(5), 0, 0) }, 4)) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(yazi(if (duzenle) "Bitti" else "Düzenle", 15f, if (duzenle) Color.WHITE else mor, 700, true).apply { background = sekil(if (duzenle) mor else 0xF2FFFFFF.toInt(), 22); setPadding(px(18), 0, px(18), 0); setOnClickListener { duzenle = !duzenle; ciz() } }, LinearLayout.LayoutParams(WRAP_CONTENT, px(44))) })
+                addView(yazi(if (duzenle) "Bitti" else "Düzenle", 15f, if (duzenle) Color.WHITE else mor, 700, true).apply { background = sekil(if (duzenle) mor else 0xF2FFFFFF.toInt(), 22); setPadding(px(18), 0, px(18), 0); setOnClickListener { duzenle = !duzenle; duzenleniyor = duzenle; ciz() } }, LinearLayout.LayoutParams(WRAP_CONTENT, px(44))) })
             val m = MozaikKap(ctx, 4, px(10), 1.06f).apply { clipChildren = false }; kok.addView(m, lp(ust = 16))
             l.forEachIndexed { i, (id, b) -> val (en, boy) = b.split('x').map { it.toInt() }; val f = kutu(id, en, boy) as FrameLayout
                 if (duzenle) { fun s(y: List<Pair<String, String>>) { kaydet(y); ciz() }
@@ -328,7 +328,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
 
     // ---------- 4 · Takvim yaprağı ----------
     private fun takvim(): View {
-        val kok = dikey().apply { setPadding(px(22), veri.ustBosluk + px(14), px(22), 0) }; var gun = 0; val alt = yatay(); val tr = Locale("tr")
+        val kok = dikey().apply { setPadding(px(22), veri.ustBosluk + px(14), px(22), 0) }; var gun = acikGun; val alt = yatay(); val tr = Locale("tr")
         lateinit var kap: YanaKaydir
         fun yaprak(): View { val k = simdi().apply { add(Calendar.DAY_OF_MONTH, gun) }; val bugun = gun == 0; val g = Vakit.gun(ctx, k); val sira = if (bugun && sn.gun.tarih == g.tarih) sn.i else -1; val K = TemaCizim.KIRMIZI; val L = TemaCizim.LACIVERT
             return dikey(true).apply { background = object : Drawable() { private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -347,12 +347,12 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
                 veri.ayet(k, 170)?.let { a -> addView(object : View(ctx) { val p = Paint().apply { color = 0x881D2B52.toInt(); style = Paint.Style.STROKE; strokeWidth = d; pathEffect = DashPathEffect(floatArrayOf(4 * d, 4 * d), 0f) }; override fun onDraw(c: Canvas) = c.drawLine(0f, height / 2f, width.toFloat(), height / 2f, p) }, lp(h = px(2), ust = 16, yan = 22))
                     addView(ayetTus(dikey(true).apply { addView(yazi("“${a.metin}”", if (a.metin.length > 110) 19f else 21.5f, L, 550, true).apply { setLineSpacing(0f, 1.1f) }); addView(yazi(a.kaynak, 15f, 0xFF4F5A78.toInt(), 550, true).apply { setPadding(0, px(8), 0, 0) }) }, a), lp(ust = 14, yan = 20)) }
                 setPadding(0, 0, 0, px(30)) } }
-        fun git2(y: Int) { if (y != 0 && abs(gun + y) > 25) return; gun = if (y == 0) 0 else gun + y; tikler.clear(); val eski = kap.getChildAt(0); eski?.animate()?.cancel(); kap.removeAllViews(); val yn = yaprak(); kap.addView(yn); yn.translationX = (if (y < 0) -1 else 1) * px(60).toFloat(); yn.alpha = .2f; yn.animate().translationX(0f).alpha(1f).setDuration(180).start()
+        fun git2(y: Int, ilk: Boolean = false) { if (!ilk) { if (y != 0 && abs(gun + y) > 25) return; gun = if (y == 0) 0 else gun + y; acikGun = gun }; tikler.clear(); val eski = kap.getChildAt(0); eski?.animate()?.cancel(); kap.removeAllViews(); val yn = yaprak(); kap.addView(yn); yn.translationX = (if (y < 0) -1 else 1) * px(60).toFloat(); yn.alpha = .2f; yn.animate().translationX(0f).alpha(1f).setDuration(180).start()
             alt.removeAllViews(); listOf(Triple("‹  Önceki", -1, true), Triple("Bugün", 0, gun != 0), Triple("Sonraki  ›", 1, true)).forEach { (ad, a, gor) -> alt.addView(yazi(if (gor) ad else "Yaprağı kaydırın", 17f, if (gor) Color.WHITE else 0xFFC3CBE0.toInt(), 650, true).apply { minHeight = px(48); if (gor) setOnClickListener { git2(a) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, if (a == 0) 1.4f else 1f)) } }
         kap = YanaKaydir(ctx) { git2(it) }.apply { clipChildren = false }
         kok.clipChildren = false; kok.clipToPadding = false
         kok.addView(View(ctx).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFF0D27A.toInt(), 0xFFA87D1F.toInt())).apply { cornerRadius = px(5).toFloat() } }, lp(h = px(22)).apply { bottomMargin = -px(4) })
-        kok.addView(kap, lp(yan = 5)); kok.addView(alt, lp(ust = 6)); git2(0); kap.getChildAt(0)?.let { it.animate().cancel(); it.translationX = 0f; it.alpha = 1f }
+        kok.addView(kap, lp(yan = 5)); kok.addView(alt, lp(ust = 6)); git2(0, true); kap.getChildAt(0)?.let { it.animate().cancel(); it.translationX = 0f; it.alpha = 1f }
         kok.addView(yatay().apply { listOf(Triple("Kıble", aci, 7), Triple("Zikir", veri.zikir, 8), Triple("Kur'an", veri.sure, 6)).forEachIndexed { j, (ad, dg, h) ->
             addView(tus(dikey(true).apply { gravity = Gravity.CENTER; setPadding(px(6), 0, px(6), 0); background = sekil(TemaCizim.KAGIT, 8); addView(yazi(ad, 15f, 0xFF4F5A78.toInt(), 600, true)); addView(yazi(dg, 20f, TemaCizim.LACIVERT, 750, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, px(3), 0, 0) }) }, h), LinearLayout.LayoutParams(0, px(68), 1f).apply { if (j > 0) marginStart = px(10) }) } }, lp(ust = 8, yan = 5))
         return kok
@@ -360,6 +360,9 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
 
     companion object {
         const val MENU_BOY = 62
+        // Sayfa arka planda yenilenince (vakitler inince) açık yaprak ve düzenleme kipi kapanmasın
+        private var acikGun = 0; private var duzenleniyor = false
+        fun sifirla() { acikGun = 0; duzenleniyor = false }
         /** Alt menü: her temada başka biçim. Yüzmeyen menülerde telefonun alt çubuğu payını etkinlik ekler. */
         fun menu(ctx: Context, no: Int, secili: Int, tik: (Int) -> Unit): View {
             val d = ctx.resources.displayMetrics.density; fun px(v: Number) = (v.toFloat() * d).roundToInt()
