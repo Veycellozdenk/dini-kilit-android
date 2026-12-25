@@ -11,7 +11,7 @@ ac --ez yabanciKilit true --ei sayfa 1; sleep 8; adb shell input keyevent 3; sle
 ara "Huzur Vakti'ni yeniden koy" 14; adb shell input keyevent 4; sleep 7; durum "U3 yeniden kondu"; cek u3_duzeldi
 adb logcat -d | grep Sahiplik | tail -5
 # Widget
-ac --ei sayfa 9; cek w0; for b in 1x1 1x2 2x1 4x1 3x3 4x4 5x5; do ara "$b" 2; adb shell input swipe 600 900 600 2300 300; sleep 1; cek w_$b; done
+ac --ei sayfa 9; cek w0; for wb in 1x1 1x2 2x1 4x1 3x3 4x4 5x5; do ara "$wb" 2; adb shell input swipe 600 900 600 2300 300; sleep 1; cek w_$wb; done
 ara "Ayet / hadis" 2; ara "4x2" 2; adb shell input swipe 600 900 600 2300 300; sleep 1; cek w_soz; ara "Namaz vakitleri" 2; ara "Ana ekrana ekle" 5; cek w_ekle; dok "Add to home screen" 4; adb shell input keyevent 3; sleep 3; cek w_ana_ekran; ac --ei sayfa 9; kay 700; kay 700; kay 700; cek w_ekliler
 # Yazı tipleri
 ac --ei sayfa 3; cek f_ayar; for f in 1 2 3 0; do ac --ei yaziTipi $f --ei uiTema 5 --ei sayfa 0; sleep 2; cek f${f}_ana; done

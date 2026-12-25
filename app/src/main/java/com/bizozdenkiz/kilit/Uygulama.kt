@@ -1876,7 +1876,7 @@ class MainActivity : AppCompatActivity() {
         kd.addView(yazi("📖", 30f), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = px(14) })
         val kdy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         kdy.addView(yazi("Kur'an okumaya devam et", 15.5f, t.yazi, true))
-        kdy.addView(yazi("${Kuran.sureAdi(son)} Sûresi", 13.5f, t.vurgu, true).apply { setPadding(px(10), px(2), px(10), px(2)); background = sekil(t.ikonRenk[0], 10) },
+        kdy.addView(yazi("${Kuran.sureAdi(son)} Sûresi", 13.5f, t.yazi, true).apply { setPadding(px(10), px(2), px(10), px(2)); background = sekil(t.ikonRenk[0], 10) },
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = px(5) })
         kd.addView(kdy, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         kd.addView(yazi("›", 22f, t.soluk))

@@ -10,6 +10,7 @@ adb shell am start -a android.intent.action.MAIN -c android.intent.category.LAUN
 ara "Aç" 3; cek b02_konum_izni; ara "While using the app" 4; cek b03_her_zaman; ara "Devam" 4; cek b04_izin_ekrani; ara "Allow all the time" 2; adb shell input keyevent 4; sleep 3; cek b05_pil; ara "Allow" 3; cek b06_ana
 adb shell dumpsys package $P | grep -E "ACCESS_(COARSE|BACKGROUND)_LOCATION: granted" ; adb shell dumpsys deviceidle whitelist | grep $P
 # Ana
+for u in 6 7 8 9 10 4 0; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek b0_tema$u; done
 ac --ei uiTema 5 --ei sayfa 0; cek b10_ana; kay 700; cek b11_ana_2; kay 700; cek b12_ana_3
 ac --ei sayfa 1; ara "Sonraki" 5; cek b13_sonraki; ara ".*Yerleşim" 3; cek b14_yerlesim; adb shell input keyevent 4; sleep 1
 ara "Vakit kartının rengi ve görünümü" 4; cek b15_kart; ara "Tablo" 3; cek b16_kart_tablo; ara "Klasik" 2; adb shell input keyevent 4; sleep 2; cek b17_geri

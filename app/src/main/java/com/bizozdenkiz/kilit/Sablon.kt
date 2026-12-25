@@ -36,6 +36,8 @@ object Yazi {
 /** Kullanıcının hazırladığı beş ana ekran şablonundan biri: temizlenmiş görseller (assets/tema/tN*) ve yazı yerleri (duzen.json, şablon pikseli). */
 class Sablon private constructor(private val ctx: Context, val no: Int, val d: JSONObject) {
     val gen = d.getInt("W").toFloat(); val boy = d.getInt("H").toFloat()
+    /** Şablona basılı gelen sabit yazılar: görselden silinir (.github/yazi_sil.py), seçili yazı tipiyle çizilir. */
+    val sabit: JSONArray by lazy { runCatching { JSONArray(ctx.assets.open("tema/sabit.json").bufferedReader().readText()).getJSONArray(no) }.getOrDefault(JSONArray()) }
     fun renk(ad: String) = Color.parseColor("#" + d.getString(ad))
     private val resimler = HashMap<String, Bitmap?>()
     fun resim(ek: String): Bitmap? = resimler.getOrPut(ek) { runCatching { ctx.assets.open("tema/t$no$ek").use { BitmapFactory.decodeStream(it) } }.getOrNull() }
@@ -93,6 +95,7 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
             val g = yaz(c, m, y.f("x") + if (ad == "konum") 12f else 0f, y.f("y"), y.f("b"), y.getInt("w"), y.getString("h"), r, y.f("m"))
             if (ad == "konum") igne(c, y.f("x") - g / 2f - 8f, y.f("y"), r)
         }
+        for (i in 0 until s.sabit.length()) { val y = s.sabit.getJSONArray(i); yaz(c, y.getString(5), y.f(7), y.f(8), y.f(9), 600, y.getString(6), Color.parseColor("#" + y.getString(10)), y.f(3) - y.f(1)) }
         // Altı vakit: sıradakinin kutusu vurgulu
         val vk = s.d.getJSONArray("vakit"); val ya = s.d.getJSONArray("yama").kutu(); val a3 = vk.getJSONObject(3).getJSONArray("h").kutu(); val hz = s.d.getString("hiza")
         val sb = vk.getJSONObject(sn.i).getJSONArray("h").kutu(); p.color = Color.WHITE

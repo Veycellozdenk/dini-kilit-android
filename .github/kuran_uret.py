@@ -43,3 +43,7 @@ for ad, yol, oz in [('figtree', 'figtree/Figtree', '26ad3db9b31ff7dde67a91ff515d
     b = al(Y + yol + '%5Bwght%5D.ttf'); assert hashlib.sha256(b).hexdigest() == oz, ad + ' yazı tipi beklenen özetle aynı değil'
     open(f'app/src/main/assets/yazi/{ad}.ttf', 'wb').write(b); open(f'app/src/main/assets/yazi/{ad}-OFL.txt', 'wb').write(al(Y + yol.split('/')[0] + '/OFL.txt'))
 print('Kur\'an verisi hazır:', len(out) - 1, 'satır')
+# Tema görsellerindeki sabit yazılar silinir, uygulama onları seçili yazı tipiyle çizer
+import subprocess, sys
+subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'numpy', 'opencv-python-headless'], check=True)
+subprocess.run([sys.executable, '.github/yazi_sil.py'], check=True)
