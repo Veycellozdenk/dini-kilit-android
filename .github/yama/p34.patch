@@ -1,0 +1,431 @@
+diff --git a/.github/a15 b/.github/a15
+new file mode 100644
+index 0000000..871d445
+--- /dev/null
++++ b/.github/a15
+@@ -0,0 +1 @@
++tus.sh
+diff --git a/.github/bolumler.sh b/.github/bolumler.sh
+index 872d92b..c17211b 100644
+--- a/.github/bolumler.sh
++++ b/.github/bolumler.sh
+@@ -12,6 +12,6 @@ adb shell dumpsys package $P | grep -E "ACCESS_(COARSE|BACKGROUND)_LOCATION: gra
+ # Ana
+-for u in 6 7 8 9 10 4 0; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek b0_tema$u; done
++for u in 6 7 8 9 10 0; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek b0_tema$u; done
+ ac --ei uiTema 5 --ei sayfa 0; cek b10_ana; kay 700; cek b11_ana_2; kay 700; cek b12_ana_3
+ ac --ei sayfa 1; ara "Sonraki" 5; cek b13_sonraki; ara ".*Yerleşim" 3; cek b14_yerlesim; adb shell input keyevent 4; sleep 1
+-ara "Vakit kartının rengi ve görünümü" 4; cek b15_kart; ara "Tablo" 3; cek b16_kart_tablo; ara "Klasik" 2; adb shell input keyevent 4; sleep 2; cek b17_geri
++ara "Vakit kartının rengi ve görünümü" 4; cek b15_kart; ara ".*Tablo" 3; ayar vkStil; ara ".*Gökyüzü" 2; cek b16_kart_tablo; adb shell input swipe 600 900 600 2300 200; sleep 1; ara ".*Klasik" 2; ayar vkStil; adb shell input keyevent 4; sleep 2; cek b17_geri
+ ac --ei sayfa 0; ara "Metin ekle" 3; cek b18_metin; ara "Metin .ayet meali, hadis, dua." 1; adb shell input text Deneme; adb shell input keyevent 4; sleep 1; dok "Ekle" 3; cek b19_metin_eklendi
+@@ -45,2 +45,3 @@ adb shell wm size reset; adb shell wm density reset; sleep 3
+ bash .github/tema5.sh > tema5.txt 2>&1
++bash .github/tus.sh kisa > tus.txt 2>&1
+ cokme bolumler; adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -120
+diff --git a/.github/tema5.sh b/.github/tema5.sh
+index d092bd0..cd0a5f9 100644
+--- a/.github/tema5.sh
++++ b/.github/tema5.sh
+@@ -1,3 +1,3 @@
+ #!/bin/bash
+-# İlk beş temanın kendi ana sayfaları, menüleri, kilit kartları; saatler, dokunuşlar, küçük ekran
++# İlk dört temanın kendi ana sayfaları, menüleri, kilit kartları; saatler, dokunuşlar, küçük ekran
+ . .github/ortak.sh
+@@ -5,11 +5,10 @@ adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb shell wm size 1
+ ac --ei yaziTipi 4 --ei sayfa 4; sleep 4
+-for u in 0 1 2 3 4; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek g${u}_ana; kay 700; cek g${u}_ana_alt; for s in 3 4 10; do ac --ei sayfa $s; sleep 1; cek g${u}_s$s; done; done
++for u in 0 1 2 3; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek g${u}_ana; kay 700; cek g${u}_ana_alt; for s in 3 4 10; do ac --ei sayfa $s; sleep 1; cek g${u}_s$s; done; done
+ # Öteki sayfalar yeni yazı tipleri ve menülerle
+-for us in "0 7" "1 9" "1 8" "2 1" "2 6" "4 2" "4 9"; do set -- $us; ac --ei uiTema $1 --ei sayfa $2; sleep 2; cek gs$1_$2; done
++for us in "0 7" "1 9" "1 8" "2 1" "2 6"; do set -- $us; ac --ei uiTema $1 --ei sayfa $2; sleep 2; cek gs$1_$2; done
+ # Kilit ekranı: her temanın kendi kartı
+ ac --ez kilitResmi true --ez xiaomiDuzen true --ez saatServisi true --ei telSaat 0 --ei secGorsel 5 --ei sayfa 1; ara "Şimdi uygula" 12; adb shell input keyevent 4; sleep 4
+-for u in 0 1 2 3 4; do ac --ei uiTema $u --ei secGorsel $((5 + u * 3)) --ei sayfa 1; ara "Şimdi uygula" 12; adb shell input keyevent 4; sleep 3; kapa; yak; sleep 4; cek gk$u; adb shell wm dismiss-keyguard; sleep 2; done
++for u in 0 1 2 3; do ac --ei uiTema $u --ei secGorsel $((5 + u * 3)) --ei sayfa 1; ara "Şimdi uygula" 12; adb shell input keyevent 4; sleep 3; kapa; yak; sleep 4; cek gk$u; adb shell wm dismiss-keyguard; sleep 2; done
+ # Dokunuşlar
+ ac --ei uiTema 0 --ei sayfa 0; ara "Kıble.*" 3; cek d0_kible; ac --ei sayfa 0; ara "Kur'an" 4; cek d0_kuran
+-ac --ei uiTema 4 --ei sayfa 0; adb shell input swipe 900 900 300 920 250; sleep 2; cek d4_yarin; ara "‹  Önceki" 2; ara "‹  Önceki" 2; cek d4_dun; ara "Bugün" 2; cek d4_bugun
+ ac --ei uiTema 3 --ei sayfa 0; ara "Düzenle" 2; cek d3_duzenle; ara "Kıble: boyunu değiştir" 2; ara "Kıble: sona al" 2; ara "Vakitler: kaldır" 2; cek d3_duzenle2; kay 900; ara "\+ Widget" 2; cek d3_duzenle3; adb shell input swipe 600 700 600 2400 300; sleep 1; ara "Bitti" 2; cek d3_bitti; ac --ei sayfa 0; cek d3_kalici; ara "Düzenle" 2; ara "İlk düzene dön" 2; adb shell input swipe 600 700 600 2400 300; sleep 1; ara "Bitti" 2; cek d3_ilk
+@@ -19,5 +18,5 @@ ac --ei uiTema 5 --ei sayfa 0; ac --ei sayfa 3; cek t_ayar; dok "Açık Cam" 5;
+ for z in "0 1500" "1 1500" "3 300" "4 900" "5 1200" "5 -1800"; do set -- $z; saatAl $1 $2 >/dev/null; for u in 0 1 2; do ac --ei uiTema $u --ei sayfa 0; sleep 1; cek v$1$2_$u; done; done
+-saatAl 3 65; ac --ei uiTema 2 --ei sayfa 0; cek v_once; sleep 65; cek v_gecti; saatAl 5 -1800 >/dev/null; for u in 3 4; do ac --ei uiTema $u --ei sayfa 0; cek vy_$u; done; for u in 0 1 2 4; do ac --ei uiTema $u --ei sayfa 10; cek vk_$u; done
++saatAl 3 65; ac --ei uiTema 2 --ei sayfa 0; cek v_once; sleep 65; cek v_gecti; saatAl 5 -1800 >/dev/null; for u in 3; do ac --ei uiTema $u --ei sayfa 0; cek vy_$u; done; for u in 0 1 2; do ac --ei uiTema $u --ei sayfa 10; cek vk_$u; done
+ # Küçük ekran
+-adb shell wm size 720x1600; adb shell wm density 320; sleep 4; for u in 0 1 2 3 4; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek gx$u; done; ac --ei uiTema 4 --ei sayfa 10; cek gx4_10
++adb shell wm size 720x1600; adb shell wm density 320; sleep 4; for u in 0 1 2 3; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek gx$u; done
+ adb shell wm size 1220x2712; adb shell wm density 480; sleep 3; ac --ei uiTema 5 --ei sayfa 0; cek t5; ayar vkStil
+diff --git a/.github/tus.sh b/.github/tus.sh
+new file mode 100644
+index 0000000..9d2f1c1
+--- /dev/null
++++ b/.github/tus.sh
+@@ -0,0 +1,47 @@
++#!/bin/bash
++# Geri/ana ekran/son uygulamalar tuşlu gezinme, 5 sütunlu widget'lar ve kaldırılan Cumhuriyet teması
++. .github/ortak.sh
++gez(){ adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.$1; sleep 6; }
++# Sayfa başında yalnız alt menünün yazılarına, sayfa sonunda ve düzenleyicide bütün yazılara bakılır: tuş çubuğunun alanına girmemeliler
++alt(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > /tmp/u.xml; python3 - "$1" "$2" "$PAY" <<'PY'
++import sys,re,xml.etree.ElementTree as E
++ad,boy,pay=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); sinir=boy-pay; yalniz_menu=not re.search('son|duzenleyici',ad); MENU={'Ana','Görseller','Görsel','Ayet/Hadis','Ayetler','Ayet','Vakitler','Vakit','Ayarlar','Ayar'}
++try: k=E.parse('/tmp/u.xml').getroot()
++except Exception: print('HATA dump',ad); sys.exit()
++kotu=[]; enalt=0
++for e in k.iter('node'):
++    y=e.get('text') or e.get('content-desc')
++    if not y or 'dinikilit' not in e.get('package',''): continue
++    a,b,c,d=map(int,re.findall(r'\d+',e.get('bounds')))
++    if yalniz_menu and (y not in MENU or b<boy*.8): continue
++    if b<boy and (b+d)/2>120: enalt=max(enalt,d)
++    if d>sinir+(24 if y in MENU else 2) and b<boy: kotu.append((y[:22],b,d))
++print(('HATA tuslarin altinda' if kotu else 'tamam'),ad,'sinir',sinir,'en alt yazi',enalt,kotu[:4])
++PY
++}
++pay(){ adb shell dumpsys window | tr -d '\r' | grep -m1 -oE 'type=navigationBars frame=\[[0-9,]+\]\[[0-9,]+\]'; }
++adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb shell wm size 1220x2712; adb shell wm density 480; sleep 4
++adb shell getprop ro.build.version.sdk
++for gz in threebutton gestural; do gez $gz; echo "== $gz"; pay
++  PAY=$(pay | python3 -c "import re,sys; m=re.findall(r'\d+',sys.stdin.read()); print(int(m[3])-int(m[1]) if len(m)==4 else 0)"); echo "pay $PAY"
++  for u in 5 6 7 8 9 10 0 1 2 3; do ac --ei uiTema $u --ei sayfa 0; cek n_${gz}_$u; alt "$gz tema$u ana" 2712; done
++  [ $gz = gestural ] && continue
++  for s in 1 2 3 4 5 7 8 9 10; do for u in 5 0; do ac --ei uiTema $u --ei sayfa $s; for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input swipe 600 2000 600 500 120; done; sleep 2; cek n_s${s}_$u; [ $s = 1 ] || alt "$gz tema$u sayfa$s son" 2712; done; done
++  ac --ei uiTema 5 --ei sayfa 0 --ei secGorsel 5 --ez duzenle true; sleep 3; cek n_duzenleyici; alt "$gz duzenleyici" 2712; dok "Kaydet" 3; cek n_duzenleyici_kaydet; dok "Ayarlar" 3; cek n_menu_dokunma
++  adb shell wm size 720x1600; adb shell wm density 320; sleep 4; for u in 5 0 1; do ac --ei uiTema $u --ei sayfa 0; cek n_kucuk$u; PAY=$((PAY*2/3)) alt "$gz kucuk tema$u" 1600; done; ac --ei uiTema 5 --ei sayfa 0 --ei secGorsel 5 --ez duzenle true; sleep 3; cek n_kucuk_duzen; PAY=$((PAY*2/3)) alt "$gz kucuk duzenleyici" 1600
++  adb shell wm size 1220x2712; adb shell wm density 480; sleep 4
++done
++[ "$1" = kisa ] && { cokme tus; exit; }
++# 5 sütunlu widget'lar: canlı görünüm, ayet, iki palet ve ana ekrana ekleme
++for wb in 5x1 5x2 5x3 5x4 4x1; do ac --ei uiTema 5 --ei sayfa 9; ara "$wb" 2; adb shell input swipe 600 900 600 2300 300; sleep 1; cek w_$wb; done
++ac --ei sayfa 9; ara "Ayet / hadis" 2; ara "5x1" 2; adb shell input swipe 600 900 600 2300 300; sleep 1; cek w_soz51
++adb shell input keyevent 3; sleep 2
++for wb in 5x1 5x2 5x3; do ac --ei sayfa 9; ara "$wb" 2; ara "Ana ekrana ekle" 5; cek w_ekle_$wb; dok "Add to home screen" 4; done
++adb shell dumpsys appwidget | tr -d '\r' | grep -E "provider=.*Genis|OPTION|appWidgetM" | sort | uniq | head -20
++adb shell input keyevent 3; sleep 4; cek w_ev1; adb shell input swipe 1100 1300 100 1300 200; sleep 2; cek w_ev2; adb shell input swipe 1100 1300 100 1300 200; sleep 2; cek w_ev3
++ac --ei sayfa 9; for _ in 1 2 3 4 5 6; do kay 700; done; cek w_ekliler
++# Cumhuriyet seçiliyken güncelleyen telefon: Sedef Bahçesi'ne geçmeli, önceki kart dönmeli
++ac --ei uiTema 5 --ei vkStil 17 --ei sayfa 0; ac --ei uiTema 4 --ei sayfa 0; adb shell am force-stop $P; adb shell "sed -i 's/name=\"ui\" value=\"[0-9]*\"/name=\"ui\" value=\"4\"/; s/name=\"vkStil\" value=\"[0-9]*\"/name=\"vkStil\" value=\"10\"/' $PR/kilit.xml"; echo "once: $(ayar ui) $(ayar vkStil) $(ayar vkOnceStil)"
++ac --ei sayfa 3; echo "sonra (ui 5, vkStil 17 olmali): $(ayar ui) $(ayar vkStil)"; cek c_ayar; var "Cumhuriyet" && echo "HATA Cumhuriyet gorunuyor"; adb shell input swipe 200 620 1000 620 300; adb shell input swipe 200 620 1000 620 300; sleep 1; cek c_ayar_bas; var "Cumhuriyet" && echo "HATA Cumhuriyet gorunuyor"; dok "Açık Cam" 5; echo "$(ayar ui) $(ayar vkStil)"; ac --ei sayfa 3; adb shell input swipe 1000 620 300 620 400; sleep 2; dok "Sedef Bahçesi" 5; echo "$(ayar ui) $(ayar vkStil)"
++ac --ei sayfa 10; ara ".*Takvim" 3; ayar vkStil; cek c_takvim; ara ".*Mozaik" 3; ayar vkStil; cek c_mozaik; ac --ei vkStil 0 --ei sayfa 0
++cokme tus; adb logcat -d | grep -A20 "FATAL EXCEPTION" | head -60
+diff --git a/.github/yalniz b/.github/yalniz
+deleted file mode 100644
+index d17374b..0000000
+--- a/.github/yalniz
++++ /dev/null
+@@ -1 +0,0 @@
+-kart.sh
+diff --git a/.github/yeni.sh b/.github/yeni.sh
+index b8dd497..ff8060a 100644
+--- a/.github/yeni.sh
++++ b/.github/yeni.sh
+@@ -17,3 +17,3 @@ ara "Ayet / hadis" 2; ara "4x2" 2; adb shell input swipe 600 900 600 2300 300; s
+ ac --ei sayfa 3; cek f_ayar; for f in 1 2 3 0; do ac --ei yaziTipi $f --ei uiTema 5 --ei sayfa 0; sleep 2; cek f${f}_ana; done
+-for u in 6 7 8 1 4; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek f_tema$u; done
++for u in 6 7 8 1; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek f_tema$u; done
+ ac --ei uiTema 10; for s in 2 4 6 7 8 10; do ac --ei sayfa $s; sleep 2; cek f_s$s; done
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index e2adde2..1218136 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -50,2 +50,14 @@
+         </receiver>
++        <receiver android:name=".GenisVakitWidget1" android:exported="false" android:label="@string/w_genis1_ad">
++            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
++            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_genis1_bilgi" />
++        </receiver>
++        <receiver android:name=".GenisVakitWidget2" android:exported="false" android:label="@string/w_genis2_ad">
++            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
++            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_genis2_bilgi" />
++        </receiver>
++        <receiver android:name=".GenisVakitWidget3" android:exported="false" android:label="@string/w_genis3_ad">
++            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
++            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_genis3_bilgi" />
++        </receiver>
+         <receiver android:name=".SozWidget" android:exported="false" android:label="@string/w_soz_ad">
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt b/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
+index 2274f16..e53a743 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Ekler.kt
+@@ -100,5 +100,5 @@ object Konum {
+ 
+-/** Ana ekran widget'ları: vakit widget'ı (üç başlangıç boyutu, hepsi boyutlanabilir; çizim WidgetCizim) ve ayet/hadis. */
++/** Ana ekran widget'ları: vakit widget'ı (altı başlangıç boyutu, hepsi boyutlanabilir; çizim WidgetCizim) ve ayet/hadis. */
+ object Widgetlar {
+-    val siniflar = listOf(VakitWidget::class.java, KucukVakitWidget::class.java, MiniVakitWidget::class.java, SozWidget::class.java)
++    val siniflar = listOf(VakitWidget::class.java, KucukVakitWidget::class.java, MiniVakitWidget::class.java, GenisVakitWidget1::class.java, GenisVakitWidget2::class.java, GenisVakitWidget3::class.java, SozWidget::class.java)
+     fun guncelle(ctx: Context) {
+@@ -162,2 +162,6 @@ class KucukVakitWidget : TemelWidget() { override val varsayilan = 165 to 170 }
+ class MiniVakitWidget : TemelWidget() { override val varsayilan = 75 to 80 }
++/** Beş sütunluk vakit widget'ları (5x1, 5x2, 5x3); tek satırlık olanda altı vaktin hepsi yan yana. */
++class GenisVakitWidget1 : TemelWidget() { override val varsayilan = 428 to 84; override fun gorunum(ctx: Context, w: Int, h: Int) = WidgetCizim.gorunum(ctx, w, h, altili = true) }
++class GenisVakitWidget2 : TemelWidget() { override val varsayilan = 428 to 180 }
++class GenisVakitWidget3 : TemelWidget() { override val varsayilan = 428 to 276 }
+ class SozWidget : TemelWidget() { override val varsayilan = 340 to 180; override fun gorunum(ctx: Context, w: Int, h: Int) = Widgetlar.soz(ctx, w, h) }
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Kart.kt b/app/src/main/java/com/bizozdenkiz/kilit/Kart.kt
+index 8065058..1d2d69d 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Kart.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Kart.kt
+@@ -8,6 +8,6 @@ import kotlin.math.min
+ 
+-/** Kilit ekranındaki vakit kartı: altı genel, beş temaya özel görünüm ve on şablon (KartSablon.kt) × (temanın rengi + sekiz palet) × zemin görünürlüğü. */
++/** Kilit ekranındaki vakit kartı: altı genel, dört temaya özel görünüm, takvim yaprağı ve on şablon (KartSablon.kt) × (temanın rengi + sekiz palet) × zemin görünürlüğü. */
+ object VakitKart {
+     val STIL_AD = listOf("Klasik", "Tablo", "Kemerli", "Şerit", "Halka", "Sade", "Gökyüzü", "Kadran", "Çizgi", "Mozaik", "Takvim") + KartSablon.AD
+-    /** İlk beş uygulama temasının kendi kartı: 6 + uiTema. */
++    /** İlk dört uygulama temasının kendi kartı: 6 + uiTema. */
+     const val TEMALI = 6
+@@ -15,3 +15,5 @@ object VakitKart {
+     const val SABLON = 11
+-    private fun temali(s: Int) = s in TEMALI until SABLON
++    /** Duvar takvimi yaprağı: teması kaldırıldı, kart genel görünümlerden biri olarak kaldı. */
++    const val TAKVIM = 10
++    private fun temali(s: Int) = s in TEMALI until TAKVIM
+     /** Bazı görünümler daha yüksek kart ister (genel karta göre). */
+@@ -21,3 +23,5 @@ object VakitKart {
+         if (uiTema < 5) { if (!temali(s)) p(ctx).edit().putInt("vkOnceStil", s).putInt("vkOncePalet", palet(ctx)).apply(); ayarla(ctx, TEMALI + uiTema, -1, opaklik(ctx)) }
+-        else if (temali(s)) ayarla(ctx, p(ctx).getInt("vkOnceStil", 0).let { if (it !in STIL_AD.indices || temali(it)) 0 else it }, p(ctx).getInt("vkOncePalet", -1), opaklik(ctx)) }
++        else if (temali(s)) oncekineDon(ctx, s) }
++    /** Kart [s] ise tema kartından önceki kart geri gelir. */
++    fun oncekineDon(ctx: Context, s: Int) { if (stil(ctx) == s) ayarla(ctx, p(ctx).getInt("vkOnceStil", 0).let { if (it !in STIL_AD.indices || temali(it)) 0 else it }, p(ctx).getInt("vkOncePalet", -1), opaklik(ctx)) }
+     private val TEMA_PALET = arrayOf(
+@@ -34,3 +38,5 @@ object VakitKart {
+     fun ayarla(ctx: Context, stil: Int, palet: Int, opaklik: Int) = p(ctx).edit().putInt("vkStil", stil).putInt("vkPalet", palet).putInt("vkOpak", opaklik).apply()
+-    fun renkler(ctx: Context, temaRenk: Int, stil: Int = stil(ctx)): WPalet = palet(ctx).let { if (it >= 0) WidgetCizim.PALETLER[it] else temaninki(ctx, temaRenk, stil) }
++    fun renkler(ctx: Context, temaRenk: Int, stil: Int = stil(ctx)): WPalet = palet(ctx).let { if (it >= 0) WidgetCizim.PALETLER[it] else temaninki(ctx, temaRenk, stil) }.let { r ->
++        // Gökyüzü yayının yazıları beyazdır: açık paletlerde zemin paletin vurgu renginden koyulaştırılır
++        if (stil != 6 || Color.luminance(r.z1) < .4f) r else { val koyu = { o: Float -> Color.rgb((Color.red(r.vurgu) * o).toInt(), (Color.green(r.vurgu) * o).toInt(), (Color.blue(r.vurgu) * o).toInt()) }; WPalet(r.ad, koyu(.75f), koyu(.45f), Color.WHITE, r.z1, koyu(.45f)) } }
+     fun temaninki(ctx: Context, temaRenk: Int, stil: Int = stil(ctx)): WPalet = if (stil >= SABLON) KartSablon.PALET[stil - SABLON] else if (stil >= TEMALI) TEMA_PALET[stil - TEMALI] else WPalet("Tema", 0xFFFDFBF5.toInt(), 0xFFF6F1E6.toInt(), 0xFF1E1A17.toInt(), temaRenk, Color.WHITE)
+@@ -128,3 +134,3 @@ object VakitKart {
+             zemin(RectF(0f, b + a, w, h), y); altili(w * .015f, b + a * 1.3f, w * .985f, h - a * .3f, false, false) }
+-        /** Cumhuriyet: duvar takvimi yaprağı. */
++        /** Duvar takvimi yaprağı. */
+         fun takvim() { val y = h * .035f; zemin(RectF(0f, 0f, w, h), y); val b = h * .19f; val L = r.yazi; val m = w * .035f
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index 4c149b7..7e24b4d 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -78,2 +78,4 @@ class Store(private val ctx: Context) {
+         if (!p.getBoolean("sablonGecis", false)) p.edit().putBoolean("sablonGecis", true).apply { if (p.getInt("ui", 5) < 5) putInt("ui", 5) }.apply()
++        // Cumhuriyet teması kaldırıldı: seçiliyse Sedef Bahçesi'ne geçilir, temayla gelen kilit kartının yerine kullanıcının önceki kartı döner
++        if (p.getInt("ui", 5) == UiTemalar.KALDIRILAN) { p.edit().putInt("ui", 5).apply(); VakitKart.oncekineDon(ctx, VakitKart.TAKVIM) }
+         // Ayet mealleri kaynaktaki (Diyanet İşleri, tanzil.net) metinle birebir: kayıtlı listedeki hazır ayetlerin metni yenilenir
+@@ -1463,2 +1465,5 @@ data class UiTema(val ad: String, val zemin: IntArray, val kart: Int, val cercev
+ object UiTemalar {
++    /** Listeden kaldırılan tema (Cumhuriyet). Kayıtlı tema numaraları kaymasın diye yeri durur, seçilemez. */
++    const val KALDIRILAN = 4
++    val secilebilir get() = liste.indices - KALDIRILAN
+     private fun c(s: Long) = s.toInt()
+@@ -1678,2 +1683,4 @@ class MainActivity : AppCompatActivity() {
+         window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT
++        // Geri/ana ekran/son uygulamalar tuşlu telefonlar: kenara oturan menünün zemini tuşların arkasını zaten doldurur; yüzen menüde sistemin perdesi kalır ki kayan yazılar tuşlara karışmasın
++        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = yuzenMenu
+         WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = t.acik && !(zumrut && sayfa in yesilTepe); isAppearanceLightNavigationBars = t.acik }
+@@ -1696,3 +1703,3 @@ class MainActivity : AppCompatActivity() {
+         ViewCompat.setOnApplyWindowInsetsListener(kok) { _, ins ->
+-            val s = ins.getInsets(WindowInsetsCompat.Type.systemBars())
++            val s = ins.getInsets(WindowInsetsCompat.Type.systemBars()); kok.setPadding(s.left, 0, s.right, 0) // yatayda tuşlar yandadır
+             val ustDegisti = ustBosluk != s.top; ustBosluk = s.top; if (ozelTema && ustDegisti) { tepe.layoutParams.height = s.top; tepe.requestLayout() }; if (ozelAna && ustDegisti) kaydir.post { yenile() }
+@@ -1990,3 +1997,3 @@ class MainActivity : AppCompatActivity() {
+         val hucre = LinkedHashMap<Int, LinearLayout>(); val resim = HashMap<Int, ImageView>(); var kucukRenk: Pair<Int, Int>? = null
+-        fun izgara(kap: LinearLayout, sira: IntRange) = sira.chunked(2).forEachIndexed { s, iki -> val r = LinearLayout(this)
++        fun izgara(kap: LinearLayout, sira: List<Int>) = sira.chunked(2).forEachIndexed { s, iki -> val r = LinearLayout(this)
+             iki.forEachIndexed { j, i -> val iv = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_CENTER; background = sekil(0xFF2B3440.toInt(), 12); setPadding(px(6), px(6), px(6), px(6)) }
+@@ -1997,3 +2004,3 @@ class MainActivity : AppCompatActivity() {
+         val genel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; val temali = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+-        izgara(stiller, VakitKart.SABLON until VakitKart.STIL_AD.size); izgara(genel, 0 until VakitKart.TEMALI); izgara(temali, VakitKart.TEMALI until VakitKart.SABLON)
++        izgara(stiller, (VakitKart.SABLON until VakitKart.STIL_AD.size).toList()); izgara(genel, (0 until VakitKart.TEMALI) + VakitKart.TAKVIM); izgara(temali, (VakitKart.TEMALI until VakitKart.TAKVIM).toList())
+         fun kucukler() { val renk = kucukRenk; hucre.keys.toList().forEach { i -> kucukHavuz.execute { if (kucukRenk == renk) {
+@@ -2018,3 +2025,3 @@ class MainActivity : AppCompatActivity() {
+         yatay(hap("Tam ekran önizle", true) { startActivity(Intent(this, MainActivity::class.java).putExtra("tamEkranTema", st.tema).putExtra("onizleme", true)) })
+-        ekle(yazi("Kartı kilit ekranında taşımak ya da büyütmek için: Ana sayfa > Yerleşim > Elle düzenle.", 12f, t.soluk), 10)
++        ekle(yazi("Kartı kilit ekranında taşımak ya da büyütmek için: Görseller > Yerleşim > Elle düzenle.", 12f, t.soluk), 10)
+         hucre.forEach { (i, h) -> h.setOnClickListener { stil = i; goster(true) } }
+@@ -2085,6 +2092,6 @@ class MainActivity : AppCompatActivity() {
+             WidgetCizim.ayarla(this, no, op); runCatching { Widgetlar.guncelle(applicationContext) }
+-            val (s, k) = widgetBoy; val sinif = widgetSinifi(s); val (vs, vk) = widgetHucre(sinif)
++            val (s, k) = widgetBoy; val sinif = widgetSinifi(widgetBoy); val (vs, vk) = widgetHucre(sinif)
+             turler.removeAllViews()
+             turler.esit(secenek("Namaz vakitleri", !widgetSoz) { widgetSoz = false; goster() }, true); turler.esit(secenek("Ayet / hadis", widgetSoz) { widgetSoz = true; goster() }, false)
+-            widgetGoster(sahne, widgetSoz, 88 * s - 12, 96 * k - 12)
++            widgetGoster(sahne, widgetSoz, 88 * s - 12, 96 * k - 12, s == 5)
+             not.text = "${s}x$k · ${s} sütun, $k satır" + if (s == vs && k == vk) "" else "\nAna ekrana ${vs}x$vk olarak eklenir; basılı tutup kenarından çekerek ${s}x$k yapın"
+@@ -2112,3 +2119,3 @@ class MainActivity : AppCompatActivity() {
+                 val (vw, vh) = widgetDp(c); val (w, h) = WidgetCizim.boyut(am.getAppWidgetOptions(id), vw, vh)
+-                val v = widgetSahnesi(); widgetGoster(v, c == SozWidget::class.java, w, h)
++                val v = widgetSahnesi(); widgetGoster(v, c == SozWidget::class.java, w, h, c == GenisVakitWidget1::class.java)
+                 ekliler.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, v.layoutParams?.height ?: WRAP_CONTENT).apply { topMargin = px(10) }) }
+@@ -2117,3 +2124,3 @@ class MainActivity : AppCompatActivity() {
+         bolum("Boyut"); ekle(boySatir)
+-        yatay(hap("Ana ekrana ekle", true) { widgetEkle(widgetSinifi(widgetBoy.first)) })
++        yatay(hap("Ana ekrana ekle", true) { widgetEkle(widgetSinifi(widgetBoy)) })
+         bolum("Renk teması"); ekle(renkler)
+@@ -2125,14 +2132,15 @@ class MainActivity : AppCompatActivity() {
+     /** Widget sayfasında bakılan boyut (sütun, satır) ve tür. */
+-    private val WIDGET_BOYLARI = listOf(1 to 1, 1 to 2, 2 to 1, 2 to 2, 3 to 1, 3 to 2, 4 to 1, 4 to 2, 3 to 3, 4 to 3, 4 to 4, 5 to 5)
++    private val WIDGET_BOYLARI = listOf(1 to 1, 1 to 2, 2 to 1, 2 to 2, 3 to 1, 3 to 2, 3 to 3, 4 to 1, 4 to 2, 4 to 3, 4 to 4, 5 to 1, 5 to 2, 5 to 3, 5 to 4, 5 to 5)
+     private var widgetBoy = 4 to 2
+     private var widgetSoz = false
+-    private fun widgetSinifi(sutun: Int): Class<out TemelWidget> = if (widgetSoz) SozWidget::class.java else when (sutun) { 1 -> MiniVakitWidget::class.java; 2 -> KucukVakitWidget::class.java; else -> VakitWidget::class.java }
+-    private fun widgetHucre(c: Class<*>) = when (c) { MiniVakitWidget::class.java -> 1 to 1; KucukVakitWidget::class.java -> 2 to 2; else -> 4 to 2 }
+-    private fun widgetDp(c: Class<*>) = when (c) { MiniVakitWidget::class.java -> 75 to 80; KucukVakitWidget::class.java -> 165 to 170; else -> 340 to 180 }
++    private fun widgetSinifi(b: Pair<Int, Int>): Class<out TemelWidget> = if (widgetSoz) SozWidget::class.java else when (b.first) { 1 -> MiniVakitWidget::class.java; 2 -> KucukVakitWidget::class.java
++        5 -> when (b.second) { 1 -> GenisVakitWidget1::class.java; 2 -> GenisVakitWidget2::class.java; else -> GenisVakitWidget3::class.java }; else -> VakitWidget::class.java }
++    private fun widgetHucre(c: Class<*>) = when (c) { MiniVakitWidget::class.java -> 1 to 1; KucukVakitWidget::class.java -> 2 to 2; GenisVakitWidget1::class.java -> 5 to 1; GenisVakitWidget2::class.java -> 5 to 2; GenisVakitWidget3::class.java -> 5 to 3; else -> 4 to 2 }
++    private fun widgetDp(c: Class<*>) = when (c) { MiniVakitWidget::class.java -> 75 to 80; KucukVakitWidget::class.java -> 165 to 170; GenisVakitWidget1::class.java -> 428 to 84; GenisVakitWidget2::class.java -> 428 to 180; GenisVakitWidget3::class.java -> 428 to 276; else -> 340 to 180 }
+     private fun widgetSahnesi() = FrameLayout(this).apply { background = gradyan(0xFF7C93A8.toInt(), 0xFF4A5D70.toInt(), t.yaricap); clipChildren = true }
+     /** Gerçek widget'ı (geri sayımı işler) verilen dp boyutunda sahneye koyar; ekrana sığmıyorsa oranını koruyarak küçültür. */
+-    private fun widgetGoster(sahne: FrameLayout, soz: Boolean, w: Int, h: Int) {
++    private fun widgetGoster(sahne: FrameLayout, soz: Boolean, w: Int, h: Int, altili: Boolean = false) {
+         val gen = resources.displayMetrics.widthPixels / resources.displayMetrics.density - 36 - 24; val f = minOf(1f, gen / w, 360f / h)
+         sahne.removeAllViews()
+-        val v = (if (soz) Widgetlar.soz(this, w, h) else WidgetCizim.gorunum(this, w, h)).apply(applicationContext, sahne)
++        val v = (if (soz) Widgetlar.soz(this, w, h) else WidgetCizim.gorunum(this, w, h, altili = altili)).apply(applicationContext, sahne)
+         v.scaleX = f; v.scaleY = f
+@@ -2146,3 +2154,3 @@ class MainActivity : AppCompatActivity() {
+             // Ekleme penceresinde seçilen renkle gerçek görünüm
+-            val (w, h) = widgetDp(sinif); val rv = if (sinif == SozWidget::class.java) Widgetlar.soz(this, w, h) else WidgetCizim.gorunum(this, w, h)
++            val (w, h) = widgetDp(sinif); val rv = if (sinif == SozWidget::class.java) Widgetlar.soz(this, w, h) else WidgetCizim.gorunum(this, w, h, altili = sinif == GenisVakitWidget1::class.java)
+             am.requestPinAppWidget(ComponentName(this, sinif), Bundle().apply { putParcelable(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, rv) }, null) }.getOrDefault(false)
+@@ -2715,3 +2723,3 @@ class MainActivity : AppCompatActivity() {
+         val tk = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(8), px(12), px(8), px(10)) }
+-        UiTemalar.liste.forEachIndexed { i, u ->
++        UiTemalar.secilebilir.forEach { i -> val u = UiTemalar.liste[i]
+             val sec = i == st.uiTema
+@@ -2732,3 +2740,3 @@ class MainActivity : AppCompatActivity() {
+         ekle(tkKap, 0)
+-        if (st.uiTema >= 5) tkKap.post { tkKap.scrollTo(px(82) * (st.uiTema - 2), 0) }
++        if (st.uiTema >= 5) tkKap.post { tkKap.scrollTo(px(82) * (UiTemalar.secilebilir.indexOf(st.uiTema) - 2), 0) }
+         bolum("Yazı tipi")
+@@ -2834,3 +2842,6 @@ class MainActivity : AppCompatActivity() {
+         val dm = resources.displayMetrics
+-        val vh0 = (dm.heightPixels - px(150)).coerceAtLeast(px(300)); val vw = (vh0 * bw / bh.toFloat()).toInt().coerceAtMost(dm.widthPixels); val vh = (vw * bh / bw.toFloat()).toInt()
++        // Çentik ve telefonun tuş çubuğu payı: altta kalan düğmelere dokunulamaz
++        val pay = ViewCompat.getRootWindowInsets(window.decorView)?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) ?: androidx.core.graphics.Insets.NONE
++        val tamBoy = window.decorView.height.let { if (it > 0) it else dm.heightPixels }; kok.setPadding(pay.left, pay.top, pay.right, pay.bottom)
++        val vh0 = (tamBoy - pay.top - pay.bottom - px(118)).coerceAtLeast(px(300)); val vw = (vh0 * bw / bh.toFloat()).toInt().coerceAtMost(dm.widthPixels - pay.left - pay.right); val vh = (vw * bh / bw.toFloat()).toInt()
+         kok.addView(alan, FrameLayout.LayoutParams(vw, vh, Gravity.CENTER_HORIZONTAL or Gravity.TOP).apply { topMargin = px(40) })
+@@ -2941,3 +2952,3 @@ class MainActivity : AppCompatActivity() {
+         d.setContentView(kok)
+-        d.window?.let { wn -> wn.setLayout(MATCH_PARENT, MATCH_PARENT); wn.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.BLACK))
++        d.window?.let { wn -> WindowCompat.setDecorFitsSystemWindows(wn, false); wn.navigationBarColor = Color.BLACK; wn.setLayout(MATCH_PARENT, MATCH_PARENT); wn.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.BLACK))
+             if (Build.VERSION.SDK_INT >= 28) wn.attributes = wn.attributes.apply { layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES } }
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt b/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt
+index 1990551..ef3da10 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt
+@@ -75,10 +75,11 @@ object WidgetCizim {
+     /** Widget resmi ve kronometrenin yeri. */
+-    internal fun resim(ctx: Context, w: Int, h: Int, r: WPalet, sn: Vakit.Sonraki, oran: Float): Pair<Bitmap, Sayac> {
++    internal fun resim(ctx: Context, w: Int, h: Int, r: WPalet, sn: Vakit.Sonraki, oran: Float, altili: Boolean = false): Pair<Bitmap, Sayac> {
+         val k = olcek(ctx, w, h); val b = Bitmap.createBitmap(max(1, (w * k).toInt()), max(1, (h * k).toInt()), Bitmap.Config.ARGB_8888)
+         val c = Canvas(b); c.scale(k, k); zeminCiz(c, w.toFloat(), h.toFloat(), r, opaklik(ctx))
+-        return b to Cizer(ctx, c, w.toFloat(), h.toFloat(), r, sn, oran).ciz()
++        return b to Cizer(ctx, c, w.toFloat(), h.toFloat(), r, sn, oran, altili).ciz()
+     }
+-    fun gorunum(ctx: Context, w: Int, h: Int, palet: Int = paletNo(ctx)): RemoteViews {
++    /** [altili]: tek satır yüksekliğinde altı vakit yan yana (5x1). */
++    fun gorunum(ctx: Context, w: Int, h: Int, palet: Int = paletNo(ctx), altili: Boolean = false): RemoteViews {
+         val simdi = Calendar.getInstance(); val sn = Vakit.sonraki(ctx, simdi); val (oran, kalan) = sure(ctx, sn, simdi)
+-        val r = PALETLER[palet]; val d = ctx.resources.displayMetrics.density; val (b, s) = resim(ctx, w, h, r, sn, oran)
++        val r = PALETLER[palet]; val d = ctx.resources.displayMetrics.density; val (b, s) = resim(ctx, w, h, r, sn, oran, altili)
+         val rv = RemoteViews(ctx.packageName, R.layout.w_uyar)
+@@ -106,3 +107,3 @@ object WidgetCizim {
+ 
+-    private class Cizer(val ctx: Context, val c: Canvas, val w: Float, val h: Float, val r: WPalet, val sn: Vakit.Sonraki, val oran: Float) {
++    private class Cizer(val ctx: Context, val c: Canvas, val w: Float, val h: Float, val r: WPalet, val sn: Vakit.Sonraki, val oran: Float, val altili: Boolean) {
+         val p = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { fontFeatureSettings = Yazi.ESIT_RAKAM }
+@@ -178,2 +179,3 @@ object WidgetCizim {
+             return when {
++                altili && w >= 300f && h < 130f -> altiVakit()
+                 dar && alcak -> doluHalka(w / 2, h / 2, min(w, h) - 8f)
+@@ -193,2 +195,12 @@ object WidgetCizim {
+         }
++        /** Tek satırda sıradaki vakit, geri sayım, ilerleme çizgisi ve altı vaktin hepsi. */
++        private fun altiVakit(): Sayac {
++            val gen = min(118f, w * .28f); val cx = 10f + gen / 2
++            yaz(sn.ad, cx, h * .24f, min(17f, h * .2f), r.vurgu, enCok = gen)
++            val boy = min(gen / 4.3f, h * .3f)
++            val cy = h * .82f; p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.strokeCap = Paint.Cap.ROUND
++            val l = 16f; val sg = 4f + gen; p.color = r.iz; c.drawLine(l, cy, sg, cy, p); p.color = r.vurgu; c.drawLine(l, cy, l + (sg - l) * oran, cy, p); p.style = Paint.Style.FILL
++            izgara(gen + 20f, 9f, w - 9f, h - 9f, 6)
++            return Sayac(RectF(cx - gen / 2, h * .53f - boy * .62f, cx + gen / 2, h * .53f + boy * .62f))
++        }
+         /** Tek satır yüksekliğinde geniş widget: halka + ad/saat + geri sayım. */
+diff --git a/app/src/main/res/layout/w_genis1.xml b/app/src/main/res/layout/w_genis1.xml
+new file mode 100644
+index 0000000..3b3d4c3
+--- /dev/null
++++ b/app/src/main/res/layout/w_genis1.xml
+@@ -0,0 +1,26 @@
++<?xml version="1.0" encoding="utf-8"?>
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal"
++    android:background="@drawable/w_zemin" android:padding="10dp" android:gravity="center_vertical">
++    <LinearLayout android:layout_width="0dp" android:layout_weight="2" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
++        <TextView android:text="Akşam" android:textColor="#E9C46A" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:maxLines="1" />
++        <TextView android:text="1:24:10" android:textColor="#FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="18sp" android:textStyle="bold" android:maxLines="1" /></LinearLayout>
++    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
++        <TextView android:text="İmsak" android:textColor="#B3FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:maxLines="1" />
++        <TextView android:text="06:48" android:textColor="#FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" /></LinearLayout>
++    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
++        <TextView android:text="Güneş" android:textColor="#B3FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:maxLines="1" />
++        <TextView android:text="08:21" android:textColor="#FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" /></LinearLayout>
++    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
++        <TextView android:text="Öğle" android:textColor="#B3FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:maxLines="1" />
++        <TextView android:text="13:12" android:textColor="#FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" /></LinearLayout>
++    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
++        <TextView android:text="İkindi" android:textColor="#B3FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:maxLines="1" />
++        <TextView android:text="15:33" android:textColor="#FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" /></LinearLayout>
++    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
++        <TextView android:text="Akşam" android:textColor="#B3FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:maxLines="1" />
++        <TextView android:text="17:53" android:textColor="#FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" /></LinearLayout>
++    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal">
++        <TextView android:text="Yatsı" android:textColor="#B3FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11sp" android:maxLines="1" />
++        <TextView android:text="19:21" android:textColor="#FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="13sp" android:textStyle="bold" android:maxLines="1" /></LinearLayout>
++</LinearLayout>
+diff --git a/app/src/main/res/values/values.xml b/app/src/main/res/values/values.xml
+index fd4d718..89c18d6 100644
+--- a/app/src/main/res/values/values.xml
++++ b/app/src/main/res/values/values.xml
+@@ -11,2 +11,8 @@
+     <string name="w_mini_aciklama">Tek hücrelik geri sayım halkası; büyütülebilir</string>
++    <string name="w_genis1_ad">Namaz vakitleri 5x1</string>
++    <string name="w_genis1_aciklama">Tek satırda geri sayım ve altı vaktin hepsi</string>
++    <string name="w_genis2_ad">Namaz vakitleri 5x2</string>
++    <string name="w_genis2_aciklama">Bütün genişlikte geri sayım halkası ve altı vakit</string>
++    <string name="w_genis3_ad">Namaz vakitleri 5x3</string>
++    <string name="w_genis3_aciklama">Büyük geri sayım, sıradaki vakit ve altı vakit</string>
+     <string name="w_soz_ad">Ayet ve hadis</string>
+diff --git a/app/src/main/res/xml/w_genis1_bilgi.xml b/app/src/main/res/xml/w_genis1_bilgi.xml
+new file mode 100644
+index 0000000..af39d2f
+--- /dev/null
++++ b/app/src/main/res/xml/w_genis1_bilgi.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
++    android:minWidth="320dp" android:minHeight="40dp" android:minResizeWidth="40dp" android:minResizeHeight="40dp" android:targetCellWidth="5" android:targetCellHeight="1"
++    android:updatePeriodMillis="1800000" android:initialLayout="@layout/w_uyar" android:previewLayout="@layout/w_genis1"
++    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:description="@string/w_genis1_aciklama" />
+diff --git a/app/src/main/res/xml/w_genis2_bilgi.xml b/app/src/main/res/xml/w_genis2_bilgi.xml
+new file mode 100644
+index 0000000..7d68649
+--- /dev/null
++++ b/app/src/main/res/xml/w_genis2_bilgi.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
++    android:minWidth="320dp" android:minHeight="110dp" android:minResizeWidth="40dp" android:minResizeHeight="40dp" android:targetCellWidth="5" android:targetCellHeight="2"
++    android:updatePeriodMillis="1800000" android:initialLayout="@layout/w_uyar" android:previewLayout="@layout/w_vakit"
++    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:description="@string/w_genis2_aciklama" />
+diff --git a/app/src/main/res/xml/w_genis3_bilgi.xml b/app/src/main/res/xml/w_genis3_bilgi.xml
+new file mode 100644
+index 0000000..1403bc4
+--- /dev/null
++++ b/app/src/main/res/xml/w_genis3_bilgi.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
++    android:minWidth="320dp" android:minHeight="180dp" android:minResizeWidth="40dp" android:minResizeHeight="40dp" android:targetCellWidth="5" android:targetCellHeight="3"
++    android:updatePeriodMillis="1800000" android:initialLayout="@layout/w_uyar" android:previewLayout="@layout/w_vakit"
++    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:description="@string/w_genis3_aciklama" />
