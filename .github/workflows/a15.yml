@@ -1,0 +1,46 @@
+name: Android 15
+# APK derlenince aynı paketi Android 15 emülatöründe dener (tuşlu gezinme, kenardan kenara ekran); sonuçlar aynı sürüme a15_ önekiyle eklenir
+on:
+  workflow_run:
+    workflows: [APK]
+    types: [requested]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  ekran:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: APK
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for _ in $(seq 60); do gh run download ${{ github.event.workflow_run.id }} -n huzur-kilit-apk && break; sleep 20; done
+          ls -l HuzurKilit.apk; [ -f .github/a15 ]
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: |
+            adb root || true; sleep 3; adb shell cmd alarm set-timezone Europe/Istanbul || true
+            adb install HuzurKilit.apk
+            adb shell settings put global hide_error_dialogs 1; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system screen_off_timeout 1800000; sleep 30
+            adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez kilitResmi true --ez xiaomiDuzen true --ei sayfa 4; sleep 15
+            bash .github/$(cat .github/a15) > sonuc.txt 2>&1 || true
+      - if: always()
+        run: for f in *.png sonuc.txt; do [ -f "$f" ] && mv "$f" "a15_$f"; done; ls
+      - if: always()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.event.workflow_run.run_number }}
+          files: |
+            a15_*
