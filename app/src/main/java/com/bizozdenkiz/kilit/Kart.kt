@@ -6,20 +6,24 @@ import java.util.Calendar
 import kotlin.math.max
 import kotlin.math.min
 
-/** Kilit ekranındaki vakit kartı: altı genel, beş temaya özel görünüm ve on şablon (KartSablon.kt) × (temanın rengi + sekiz palet) × zemin görünürlüğü. */
+/** Kilit ekranındaki vakit kartı: altı genel, dört temaya özel görünüm, takvim yaprağı ve on şablon (KartSablon.kt) × (temanın rengi + sekiz palet) × zemin görünürlüğü. */
 object VakitKart {
     val STIL_AD = listOf("Klasik", "Tablo", "Kemerli", "Şerit", "Halka", "Sade", "Gökyüzü", "Kadran", "Çizgi", "Mozaik", "Takvim") + KartSablon.AD
-    /** İlk beş uygulama temasının kendi kartı: 6 + uiTema. */
+    /** İlk dört uygulama temasının kendi kartı: 6 + uiTema. */
     const val TEMALI = 6
     /** On şablonun ilki. */
     const val SABLON = 11
-    private fun temali(s: Int) = s in TEMALI until SABLON
+    /** Duvar takvimi yaprağı: teması kaldırıldı, kart genel görünümlerden biri olarak kaldı. */
+    const val TAKVIM = 10
+    private fun temali(s: Int) = s in TEMALI until TAKVIM
     /** Bazı görünümler daha yüksek kart ister (genel karta göre). */
     fun boyKat(ctx: Context, stil: Int = stil(ctx)) = if (stil >= SABLON) KartSablon.boyKat(stil - SABLON) else when (stil) { 6 -> 1.35f; 7 -> 1.45f; 9 -> 1.1f; 10 -> 1.25f; else -> 1f }
     /** Uygulama teması değişince: temanın kendi kartı varsa ona geçilir, ayrılınca kullanıcının önceki kartı geri gelir. */
     fun temayaUy(ctx: Context, uiTema: Int) { val s = stil(ctx)
         if (uiTema < 5) { if (!temali(s)) p(ctx).edit().putInt("vkOnceStil", s).putInt("vkOncePalet", palet(ctx)).apply(); ayarla(ctx, TEMALI + uiTema, -1, opaklik(ctx)) }
-        else if (temali(s)) ayarla(ctx, p(ctx).getInt("vkOnceStil", 0).let { if (it !in STIL_AD.indices || temali(it)) 0 else it }, p(ctx).getInt("vkOncePalet", -1), opaklik(ctx)) }
+        else if (temali(s)) oncekineDon(ctx, s) }
+    /** Kart [s] ise tema kartından önceki kart geri gelir. */
+    fun oncekineDon(ctx: Context, s: Int) { if (stil(ctx) == s) ayarla(ctx, p(ctx).getInt("vkOnceStil", 0).let { if (it !in STIL_AD.indices || temali(it)) 0 else it }, p(ctx).getInt("vkOncePalet", -1), opaklik(ctx)) }
     private val TEMA_PALET = arrayOf(
         WPalet("Tema", 0xE6251B5C.toInt(), 0xE64A2478.toInt(), Color.WHITE, 0xFFFFB3E2.toInt(), 0xFF251B5C.toInt()),
         WPalet("Tema", 0xFF151517.toInt(), 0xFF0B0B0C.toInt(), Color.WHITE, 0xFFF59E0B.toInt(), 0xFF111111.toInt()),
@@ -32,7 +36,9 @@ object VakitKart {
     fun palet(ctx: Context) = p(ctx).getInt("vkPalet", -1).coerceIn(-1, WidgetCizim.PALETLER.size - 1)
     fun opaklik(ctx: Context) = p(ctx).getInt("vkOpak", 100)
     fun ayarla(ctx: Context, stil: Int, palet: Int, opaklik: Int) = p(ctx).edit().putInt("vkStil", stil).putInt("vkPalet", palet).putInt("vkOpak", opaklik).apply()
-    fun renkler(ctx: Context, temaRenk: Int, stil: Int = stil(ctx)): WPalet = palet(ctx).let { if (it >= 0) WidgetCizim.PALETLER[it] else temaninki(ctx, temaRenk, stil) }
+    fun renkler(ctx: Context, temaRenk: Int, stil: Int = stil(ctx)): WPalet = palet(ctx).let { if (it >= 0) WidgetCizim.PALETLER[it] else temaninki(ctx, temaRenk, stil) }.let { r ->
+        // Gökyüzü yayının yazıları beyazdır: açık paletlerde zemin paletin vurgu renginden koyulaştırılır
+        if (stil != 6 || Color.luminance(r.z1) < .4f) r else { val koyu = { o: Float -> Color.rgb((Color.red(r.vurgu) * o).toInt(), (Color.green(r.vurgu) * o).toInt(), (Color.blue(r.vurgu) * o).toInt()) }; WPalet(r.ad, koyu(.75f), koyu(.45f), Color.WHITE, r.z1, koyu(.45f)) } }
     fun temaninki(ctx: Context, temaRenk: Int, stil: Int = stil(ctx)): WPalet = if (stil >= SABLON) KartSablon.PALET[stil - SABLON] else if (stil >= TEMALI) TEMA_PALET[stil - TEMALI] else WPalet("Tema", 0xFFFDFBF5.toInt(), 0xFFF6F1E6.toInt(), 0xFF1E1A17.toInt(), temaRenk, Color.WHITE)
 
     fun ciz(ctx: Context, c: Canvas, l: Float, t: Float, w: Float, h: Float, temaRenk: Int, k: Calendar, stil: Int = stil(ctx)) {
@@ -126,7 +132,7 @@ object VakitKart {
             zemin(RectF(0f, 0f, x - a, b), y); yaz("Sıradaki  ·  ${sn.saat}", w * .045f, b * .27f, h * .1f, r.soluk, 550, x * .84f, Paint.Align.LEFT); yaz(sn.ad, w * .045f, b * .67f, h * .22f, r.yazi, 800, x * .84f, Paint.Align.LEFT)
             val z = RectF(x, 0f, w, b); dolu(z, y, saydam(r.vurgu, op * 255 / 100)); val s = sn.kalanDk >= 60; yaz(if (s) "%d:%02d".format(sn.kalanDk / 60, sn.kalanDk % 60) else "${sn.kalanDk}", z.centerX(), b * .4f, h * .23f, r.vurguYazi, 800, z.width() * .84f); yaz(if (s) "saat kaldı" else "dakika kaldı", z.centerX(), b * .77f, h * .095f, r.vurguYazi, 600, z.width() * .86f)
             zemin(RectF(0f, b + a, w, h), y); altili(w * .015f, b + a * 1.3f, w * .985f, h - a * .3f, false, false) }
-        /** Cumhuriyet: duvar takvimi yaprağı. */
+        /** Duvar takvimi yaprağı. */
         fun takvim() { val y = h * .035f; zemin(RectF(0f, 0f, w, h), y); val b = h * .19f; val L = r.yazi; val m = w * .035f
             c.save(); c.clipRect(0f, 0f, w, b); dolu(RectF(0f, 0f, w, h), y, r.vurgu); c.restore(); yaz(TemaCizim.AYLAR[k.get(Calendar.MONTH)].uppercase(java.util.Locale("tr")), m, b * .52f, b * .66f, r.vurguYazi, 750, w * .5f, Paint.Align.LEFT); yaz("${k.get(Calendar.YEAR)}", w - m, b * .52f, b * .66f, r.vurguYazi, 750, w * .3f, Paint.Align.RIGHT)
             yaz("${k.get(Calendar.DAY_OF_MONTH)}", w * .165f, h * .435f, h * .5f, r.vurgu, 800, w * .27f)

@@ -48,6 +48,18 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_mini_bilgi" />
         </receiver>
+        <receiver android:name=".GenisVakitWidget1" android:exported="false" android:label="@string/w_genis1_ad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_genis1_bilgi" />
+        </receiver>
+        <receiver android:name=".GenisVakitWidget2" android:exported="false" android:label="@string/w_genis2_ad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_genis2_bilgi" />
+        </receiver>
+        <receiver android:name=".GenisVakitWidget3" android:exported="false" android:label="@string/w_genis3_ad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_genis3_bilgi" />
+        </receiver>
         <receiver android:name=".SozWidget" android:exported="false" android:label="@string/w_soz_ad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_soz_bilgi" />

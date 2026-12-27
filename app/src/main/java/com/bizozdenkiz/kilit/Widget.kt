@@ -73,14 +73,15 @@ object WidgetCizim {
     }
 
     /** Widget resmi ve kronometrenin yeri. */
-    internal fun resim(ctx: Context, w: Int, h: Int, r: WPalet, sn: Vakit.Sonraki, oran: Float): Pair<Bitmap, Sayac> {
+    internal fun resim(ctx: Context, w: Int, h: Int, r: WPalet, sn: Vakit.Sonraki, oran: Float, altili: Boolean = false): Pair<Bitmap, Sayac> {
         val k = olcek(ctx, w, h); val b = Bitmap.createBitmap(max(1, (w * k).toInt()), max(1, (h * k).toInt()), Bitmap.Config.ARGB_8888)
         val c = Canvas(b); c.scale(k, k); zeminCiz(c, w.toFloat(), h.toFloat(), r, opaklik(ctx))
-        return b to Cizer(ctx, c, w.toFloat(), h.toFloat(), r, sn, oran).ciz()
+        return b to Cizer(ctx, c, w.toFloat(), h.toFloat(), r, sn, oran, altili).ciz()
     }
-    fun gorunum(ctx: Context, w: Int, h: Int, palet: Int = paletNo(ctx)): RemoteViews {
+    /** [altili]: tek satır yüksekliğinde altı vakit yan yana (5x1). */
+    fun gorunum(ctx: Context, w: Int, h: Int, palet: Int = paletNo(ctx), altili: Boolean = false): RemoteViews {
         val simdi = Calendar.getInstance(); val sn = Vakit.sonraki(ctx, simdi); val (oran, kalan) = sure(ctx, sn, simdi)
-        val r = PALETLER[palet]; val d = ctx.resources.displayMetrics.density; val (b, s) = resim(ctx, w, h, r, sn, oran)
+        val r = PALETLER[palet]; val d = ctx.resources.displayMetrics.density; val (b, s) = resim(ctx, w, h, r, sn, oran, altili)
         val rv = RemoteViews(ctx.packageName, R.layout.w_uyar)
         rv.setImageViewBitmap(R.id.w_resim, b)
         rv.setContentDescription(R.id.w_resim, "Sıradaki vakit ${sn.ad}, ${sn.saat}")
@@ -104,7 +105,7 @@ object WidgetCizim {
     private fun bosluk(ctx: Context, rv: RemoteViews, id: Int, d: IntArray, oran: Float) { val n = Math.round(oran * 16f).coerceIn(0, 511)
         for (i in d.indices) if (n shr i and 1 == 1) rv.addView(id, RemoteViews(ctx.packageName, d[i])) }
 
-    private class Cizer(val ctx: Context, val c: Canvas, val w: Float, val h: Float, val r: WPalet, val sn: Vakit.Sonraki, val oran: Float) {
+    private class Cizer(val ctx: Context, val c: Canvas, val w: Float, val h: Float, val r: WPalet, val sn: Vakit.Sonraki, val oran: Float, val altili: Boolean) {
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { fontFeatureSettings = Yazi.ESIT_RAKAM }
         val kalin: Typeface = Yazi.tf(ctx, 650); val ince: Typeface = Yazi.tf(ctx, 480)
         val v get() = sn.gun.v
@@ -176,6 +177,7 @@ object WidgetCizim {
         fun ciz(): Sayac {
             val dar = w < 110f; val orta = w < 220f; val alcak = h < 110f
             return when {
+                altili && w >= 300f && h < 130f -> altiVakit()
                 dar && alcak -> doluHalka(w / 2, h / 2, min(w, h) - 8f)
                 alcak -> serit()
                 dar -> { val cap = w - 10f; val s = doluHalka(w / 2, 5f + cap / 2, cap); val t = cap + 10f; val kalan = h - 6f - t
@@ -190,6 +192,16 @@ object WidgetCizim {
                     izgara(sol, max(ust + 4f, y - cap / 2), w - 12f, min(h - 12f, y + cap / 2), if (w - sol >= 175f) 3 else 2); s }
                 else -> buyuk()
             }
+        }
+        /** Tek satırda sıradaki vakit, geri sayım, ilerleme çizgisi ve altı vaktin hepsi. */
+        private fun altiVakit(): Sayac {
+            val gen = min(118f, w * .28f); val cx = 10f + gen / 2
+            yaz(sn.ad, cx, h * .24f, min(17f, h * .2f), r.vurgu, enCok = gen)
+            val boy = min(gen / 4.3f, h * .3f)
+            val cy = h * .82f; p.shader = null; p.style = Paint.Style.STROKE; p.strokeWidth = 4f; p.strokeCap = Paint.Cap.ROUND
+            val l = 16f; val sg = 4f + gen; p.color = r.iz; c.drawLine(l, cy, sg, cy, p); p.color = r.vurgu; c.drawLine(l, cy, l + (sg - l) * oran, cy, p); p.style = Paint.Style.FILL
+            izgara(gen + 20f, 9f, w - 9f, h - 9f, 6)
+            return Sayac(RectF(cx - gen / 2, h * .53f - boy * .62f, cx + gen / 2, h * .53f + boy * .62f))
         }
         /** Tek satır yüksekliğinde geniş widget: halka + ad/saat + geri sayım. */
         private fun serit(): Sayac {

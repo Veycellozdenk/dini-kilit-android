@@ -98,9 +98,9 @@ object Konum {
     }
 }
 
-/** Ana ekran widget'ları: vakit widget'ı (üç başlangıç boyutu, hepsi boyutlanabilir; çizim WidgetCizim) ve ayet/hadis. */
+/** Ana ekran widget'ları: vakit widget'ı (altı başlangıç boyutu, hepsi boyutlanabilir; çizim WidgetCizim) ve ayet/hadis. */
 object Widgetlar {
-    val siniflar = listOf(VakitWidget::class.java, KucukVakitWidget::class.java, MiniVakitWidget::class.java, SozWidget::class.java)
+    val siniflar = listOf(VakitWidget::class.java, KucukVakitWidget::class.java, MiniVakitWidget::class.java, GenisVakitWidget1::class.java, GenisVakitWidget2::class.java, GenisVakitWidget3::class.java, SozWidget::class.java)
     fun guncelle(ctx: Context) {
         val m = AppWidgetManager.getInstance(ctx) ?: return
         siniflar.forEach { c -> val ids = runCatching { m.getAppWidgetIds(ComponentName(ctx, c)) }.getOrNull()
@@ -160,4 +160,8 @@ abstract class TemelWidget : AppWidgetProvider() {
 class VakitWidget : TemelWidget() { override val varsayilan = 340 to 180 }
 class KucukVakitWidget : TemelWidget() { override val varsayilan = 165 to 170 }
 class MiniVakitWidget : TemelWidget() { override val varsayilan = 75 to 80 }
+/** Beş sütunluk vakit widget'ları (5x1, 5x2, 5x3); tek satırlık olanda altı vaktin hepsi yan yana. */
+class GenisVakitWidget1 : TemelWidget() { override val varsayilan = 428 to 84; override fun gorunum(ctx: Context, w: Int, h: Int) = WidgetCizim.gorunum(ctx, w, h, altili = true) }
+class GenisVakitWidget2 : TemelWidget() { override val varsayilan = 428 to 180 }
+class GenisVakitWidget3 : TemelWidget() { override val varsayilan = 428 to 276 }
 class SozWidget : TemelWidget() { override val varsayilan = 340 to 180; override fun gorunum(ctx: Context, w: Int, h: Int) = Widgetlar.soz(ctx, w, h) }

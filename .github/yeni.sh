@@ -15,7 +15,7 @@ ac --ei sayfa 9; cek w0; for wb in 1x1 1x2 2x1 4x1 3x3 4x4 5x5; do ara "$wb" 2; 
 ara "Ayet / hadis" 2; ara "4x2" 2; adb shell input swipe 600 900 600 2300 300; sleep 1; cek w_soz; ara "Namaz vakitleri" 2; ara "Ana ekrana ekle" 5; cek w_ekle; dok "Add to home screen" 4; adb shell input keyevent 3; sleep 3; cek w_ana_ekran; ac --ei sayfa 9; kay 700; kay 700; kay 700; cek w_ekliler
 # Yazı tipleri
 ac --ei sayfa 3; cek f_ayar; for f in 1 2 3 0; do ac --ei yaziTipi $f --ei uiTema 5 --ei sayfa 0; sleep 2; cek f${f}_ana; done
-for u in 6 7 8 1 4; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek f_tema$u; done
+for u in 6 7 8 1; do ac --ei uiTema $u --ei sayfa 0; sleep 2; cek f_tema$u; done
 ac --ei uiTema 10; for s in 2 4 6 7 8 10; do ac --ei sayfa $s; sleep 2; cek f_s$s; done
 kapa; yak; sleep 5; cek f_kilit; adb shell wm dismiss-keyguard
 adb shell wm size 720x1600; adb shell wm density 320; sleep 4; for u in 5 10; do for s in 0 1 9 3; do ac --ei uiTema $u --ei sayfa $s; sleep 3; cek kk${u}_$s; done; done

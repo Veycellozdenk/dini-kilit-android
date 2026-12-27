@@ -9,6 +9,12 @@
     <string name="w_kucuk_aciklama">Sıradaki namaz vakti ve kalan süre</string>
     <string name="w_mini_ad">Vakit halkası</string>
     <string name="w_mini_aciklama">Tek hücrelik geri sayım halkası; büyütülebilir</string>
+    <string name="w_genis1_ad">Namaz vakitleri 5x1</string>
+    <string name="w_genis1_aciklama">Tek satırda geri sayım ve altı vaktin hepsi</string>
+    <string name="w_genis2_ad">Namaz vakitleri 5x2</string>
+    <string name="w_genis2_aciklama">Bütün genişlikte geri sayım halkası ve altı vakit</string>
+    <string name="w_genis3_ad">Namaz vakitleri 5x3</string>
+    <string name="w_genis3_aciklama">Büyük geri sayım, sıradaki vakit ve altı vakit</string>
     <string name="w_soz_ad">Ayet ve hadis</string>
     <string name="w_soz_aciklama">Kilit ekranındaki ayet, hadis veya dua</string>
     <style name="Theme.Kilit" parent="Theme.Material3.DayNight.NoActionBar"><item name="colorPrimary">#0F7B5F</item></style>
