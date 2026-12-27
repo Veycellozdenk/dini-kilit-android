@@ -4,7 +4,8 @@
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb shell wm size 1220x2712; adb shell wm density 480; sleep 4
 oku(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; echo "[$1]"; adb shell cat /sdcard/u.xml | tr -d '\r' | grep -oE 'text="[^"]+"' | sed 's/text=//' | tr '\n' ' ' | cut -c1-2600; echo; }
 ac --ei uiTema 5 --ei sayfa 4; sleep 8; yer; cek q_vakit; oku vakitler; kay 900; cek q_vakit2; oku kerahat
-ara "🌙 Dinî günler" 3; cek q_liste; oku liste; kay 700; cek q_liste2; oku liste2; for _ in 1 2 3 4 5 6 7 8 9 10; do kay 600; done; cek q_liste_son; oku liste_son
+ara "🌙 Dinî günler" 3; cek q_liste; [ "$1" = kisa ] && { ac --ei sayfa 12 --es dgun M; cek d_M; ac --ei sayfa 13; cek q_ay; ac --ei sayfa 13 --ez imsakiye true; cek q_imsakiye; cokme takvim; exit 0; }
+ oku liste; kay 700; cek q_liste2; oku liste2; for _ in 1 2 3 4 5 6 7 8 9 10; do kay 600; done; cek q_liste_son; oku liste_son
 ac --ei sayfa 11; ara "Miraç Kandili" 3; cek q_mirac; adb shell input keyevent 4; sleep 2; var "Dinî Günler ve Geceler" && echo "geri tamam" || echo "HATA geri"
 for g in U G M B O K A R C Q Y S V; do ac --ei sayfa 12 --es dgun $g; cek d_$g; oku "gun $g"; kay 700; kay 700; cek d_${g}_2; oku "gun $g son"; done
 ac --ei sayfa 13; sleep 2; cek q_ay; oku ay; kay 900; cek q_ay_alt; ac --ei sayfa 13; ara "Sonraki ay" 3; cek q_ay1; oku ay1; ara "Sonraki ay" 3; ara "Sonraki ay" 3; cek q_mart; oku mart; kay 1100; oku mart2; cek q_mart2; ac --ei sayfa 13; ara "Önceki ay" 3; cek q_onceki; oku onceki

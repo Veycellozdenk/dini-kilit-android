@@ -2530,11 +2530,11 @@ class MainActivity : AppCompatActivity() {
             if (v) { if (Konum.izinVar(this)) konumBul(true) else konumIzni.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION)) } }, true)
         if (Konum.otomatik(this) && Konum.izinVar(this) && !Konum.arkaIzin(this)) satir(ok, "🔓", "Ekran açılınca da konumu yenile", deger("İzin ver  ›"), true) { arkaKonumIste() }
         ekle(ok, 10)
+        ekle(yazi(if (Konum.otomatik(this)) "Açıkken telefonun konumundan il ve ilçe bulunur, elle seçmeye gerek kalmaz. " + (if (Konum.arkaIzin(this)) "Ekran açıldıkça da yenilenir (en çok 10 dakikada bir)." else "Şu an yalnız uygulama açılınca yenilenir. Ekran açıldıkça da yenilensin istiyorsanız konum iznini \"Her zaman izin ver\" yapın.") else "Kapalıyken yukarıdaki Konum düğmesinden il ve ilçeyi elle seçersiniz.", 12f, t.soluk).apply { setPadding(px(4), 0, px(4), 0) }, 6)
         yatay(hap("📅 Aylık takvim", false) { ayKayma = 0; imsakiye = false; sayfa = 13; kur() }, hap("🌙 Dinî günler", false) { sayfa = 11; kur() })
         DiniGunler.ramazan(this)?.let { (b, _) -> val g = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), b)
             if (g <= 60) yatay(hap(if (g > 0) "Ramazan imsakiyesi · $g gün kaldı" else "Ramazan imsakiyesi", g <= 0) { imsakiye = true; sayfa = 13; kur() }) }
         kerahatKarti()
-        ekle(yazi(if (Konum.otomatik(this)) "Açıkken telefonun konumundan il ve ilçe bulunur, elle seçmeye gerek kalmaz. " + (if (Konum.arkaIzin(this)) "Ekran açıldıkça da yenilenir (en çok 10 dakikada bir)." else "Şu an yalnız uygulama açılınca yenilenir. Ekran açıldıkça da yenilensin istiyorsanız konum iznini \"Her zaman izin ver\" yapın.") else "Kapalıyken yukarıdaki Konum düğmesinden il ve ilçeyi elle seçersiniz.", 12f, t.soluk).apply { setPadding(px(4), 0, px(4), 0) }, 6)
         bolum("Önümüzdeki günler")
         val k = Calendar.getInstance()
         val tablo = kart().apply { setPadding(px(10), px(10), px(10), px(10)) }
@@ -2591,7 +2591,7 @@ class MainActivity : AppCompatActivity() {
                 r.addView(kutu, LinearLayout.LayoutParams(px(66), WRAP_CONTENT))
                 val s = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 s.addView(yazi(o.ad, 15.5f, t.yazi, true))
-                s.addView(yazi((if (o.son > o.tarih) "${tarihYaz(o.tarih, "EEEE")} – ${tarihYaz(o.son, "d MMMM EEEE")}" else tarihYaz(o.tarih, "EEEE") + if (o.gece) " akşamı" else "") + "\n${o.hicri}" + if (o.bayram) " · bayram namazı ${bayramSaati(o)}" else "", 12.5f, t.soluk))
+                s.addView(yazi((if (o.son > o.tarih) "${tarihYaz(o.tarih, "EEEE")} – ${tarihYaz(o.son, "d MMMM EEEE")}" else tarihYaz(o.tarih, "EEEE") + if (o.gece) " akşamı" else "") + "\n${o.hicri}" + if (o.bayram) "\nBayram namazı ${bayramSaati(o)}" else "", 12.5f, t.soluk))
                 r.addView(s, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = px(12) })
                 r.addView(yazi(o.kalanYazi(bugun), 12.5f, if (yakin) vurguMetin else t.soluk, yakin).apply { gravity = Gravity.END; setPadding(px(8), 0, 0, 0) })
                 k.addView(r); if (i < l.size - 1) k.addView(View(this).apply { setBackgroundColor(t.cerceve) }, LinearLayout.LayoutParams(MATCH_PARENT, maxOf(1, px(1) / 2)).apply { marginStart = px(88) })
@@ -2617,7 +2617,7 @@ class MainActivity : AppCompatActivity() {
         b.metin.forEach { ekle(yazi(it, 15.5f, t.yazi).apply { setLineSpacing(0f, 1.18f) }, 14) }
         bolum(if (o.gece) "Bu gece neler yapılabilir?" else "Neler yapılabilir?")
         val y = kart().apply { setPadding(px(16), px(12), px(16), px(12)) }
-        b.yap.forEachIndexed { i, s -> y.addView(yazi("•  $s", 15f, t.yazi), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (i > 0) topMargin = px(7) }) }; ekle(y)
+        b.yap.forEachIndexed { i, s -> y.addView(yazi(android.text.SpannableString("•  $s").apply { setSpan(android.text.style.LeadingMarginSpan.Standard(0, px(14)), 0, length, 0) }, 15f, t.yazi), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (i > 0) topMargin = px(7) }) }; ekle(y)
         bolum("Kur'an'dan")
         val (sr, a1, a2) = b.ayet
         Kuran.sureler(this)[sr].orEmpty().filter { it.son >= a1 && it.bas <= a2 }.forEachIndexed { i, g ->
@@ -2670,7 +2670,7 @@ class MainActivity : AppCompatActivity() {
             val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
             val h = DiniGunler.hicri(this, d); val solYazi = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             solYazi.addView(yazi(if (imsakiye) "$sira. gün" else tarihYaz(d, "d EEE"), 13f, renk, d.dayOfWeek == java.time.DayOfWeek.FRIDAY || bu || imsakiye).apply { maxLines = 1 })
-            solYazi.addView(yazi(if (imsakiye) tarihYaz(d, "d MMM EEE") else h?.let { "${it.first} ${Vakit.HICRI_AYLAR[it.second - 1]}" } ?: "", 10f, if (bu) renk else t.soluk).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            solYazi.addView(yazi(if (imsakiye) tarihYaz(d, "d MMM EEE") else h?.let { "${it.first} " + Vakit.HICRI_AYLAR[it.second - 1].replace("Cemaziyel", "C. ").replace("Rebiül", "R. ") } ?: "", 10f, if (bu) renk else t.soluk).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
             r.addView(solYazi, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.75f))
             g.v.forEachIndexed { i, v -> val on = imsakiye && (i == 0 || i == 4); hucre(r, v, 13f, if (bu) renk else if (on) vurguMetin else t.yazi, on || bu) }
             dis.addView(r)

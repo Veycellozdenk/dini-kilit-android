@@ -44,4 +44,5 @@ adb shell settings put secure screensaver_enabled 1; adb shell settings put secu
 adb shell wm size reset; adb shell wm density reset; sleep 3
 bash .github/tema5.sh > tema5.txt 2>&1
 bash .github/tus.sh kisa > tus.txt 2>&1
+bash .github/takvim.sh kisa > takvim.txt 2>&1
 cokme bolumler; adb logcat -d | grep -A25 "FATAL EXCEPTION" | head -120
