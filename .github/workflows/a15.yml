@@ -1,12 +1,11 @@
 name: Android 15
-# APK derlenince aynı paketi Android 15 emülatöründe dener (tuşlu gezinme, kenardan kenara ekran); sonuçlar aynı sürüme a15_ önekiyle eklenir
+# .github/a15 dosyası ("betik.sh v1.0.N") değişince o sürümün paketini Android 15 emülatöründe dener (tuşlu gezinme, kenardan kenara ekran); sonuçlar aynı sürüme a15_ önekiyle eklenir
 on:
-  workflow_run:
-    workflows: [APK]
-    types: [requested]
+  push:
+    branches: [main]
+    paths: ['.github/a15']
 permissions:
   contents: write
-  actions: read
 jobs:
   ekran:
     runs-on: ubuntu-latest
@@ -14,10 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: APK
-        env: { GH_TOKEN: '${{ github.token }}' }
+        id: apk
         run: |
-          for _ in $(seq 60); do gh run download ${{ github.event.workflow_run.id }} -n huzur-kilit-apk && break; sleep 20; done
-          ls -l HuzurKilit.apk; [ -f .github/a15 ]
+          read -r BETIK SURUM < .github/a15
+          echo "betik=$BETIK" >> $GITHUB_OUTPUT; echo "surum=$SURUM" >> $GITHUB_OUTPUT
+          curl -fL --retry 5 -o HuzurKilit.apk "https://github.com/${{ github.repository }}/releases/download/$SURUM/HuzurKilit.apk"
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -35,12 +35,12 @@ jobs:
             adb install HuzurKilit.apk
             adb shell settings put global hide_error_dialogs 1; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system screen_off_timeout 1800000; sleep 30
             adb shell am start -S -n com.bizozdenkiz.dinikilit/com.bizozdenkiz.kilit.MainActivity --ez kilitResmi true --ez xiaomiDuzen true --ei sayfa 4; sleep 15
-            bash .github/$(cat .github/a15) > sonuc.txt 2>&1 || true
+            bash .github/${{ steps.apk.outputs.betik }} > sonuc.txt 2>&1 || true
       - if: always()
         run: for f in *.png sonuc.txt; do [ -f "$f" ] && mv "$f" "a15_$f"; done; ls
       - if: always()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.event.workflow_run.run_number }}
+          tag_name: ${{ steps.apk.outputs.surum }}
           files: |
             a15_*
