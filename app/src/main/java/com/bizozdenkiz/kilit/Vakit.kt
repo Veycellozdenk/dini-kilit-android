@@ -70,17 +70,18 @@ object Vakit {
         val t = PrayerTimes(Coordinates(lat, lon), DateComponents(k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH)), pr)
         val f = java.text.SimpleDateFormat("HH:mm", Locale.US).apply { timeZone = TimeZone.getDefault() }
         val v = arrayOf(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha).map { f.format(it) }.toTypedArray()
-        return Gun(tarihAnahtar(k), v, hicriHesap(k), false)
+        return Gun(tarihAnahtar(k), v, hicriHesap(ctx, k), false)
     }
 
-    /** Hicrî tarih (Diyanet kaydı yoksa): Ümmü'l-Kurâ takvimi; Diyanet ile bir gün fark edebilir. */
-    private fun hicriHesap(k: Calendar): String = runCatching {
+    /** Hicrî tarih (Diyanet vakit kaydı yoksa): Diyanet'in ay başları; liste dışındaki yıllarda Ümmü'l-Kurâ takvimi (bir gün fark edebilir). */
+    private fun hicriHesap(ctx: Context, k: Calendar): String = runCatching {
+        DiniGunler.hicri(ctx, java.time.LocalDate.of(k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH)))?.let { (g, a, y) -> return "$g ${HICRI_AYLAR[a - 1]} $y" }
         val ic = android.icu.util.IslamicCalendar(android.icu.util.TimeZone.getDefault(), android.icu.util.ULocale("tr"))
         ic.calculationType = android.icu.util.IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
         ic.timeInMillis = k.timeInMillis
         "${ic.get(android.icu.util.Calendar.DAY_OF_MONTH)} ${HICRI_AYLAR[ic.get(android.icu.util.Calendar.MONTH).coerceIn(0, 11)]} ${ic.get(android.icu.util.Calendar.YEAR)}"
     }.getOrDefault("")
-    private val HICRI_AYLAR = arrayOf("Muharrem", "Safer", "Rebiülevvel", "Rebiülahir", "Cemaziyelevvel", "Cemaziyelahir", "Recep", "Şaban", "Ramazan", "Şevval", "Zilkade", "Zilhicce")
+    internal val HICRI_AYLAR = arrayOf("Muharrem", "Safer", "Rebiülevvel", "Rebiülahir", "Cemaziyelevvel", "Cemaziyelahir", "Recep", "Şaban", "Ramazan", "Şevval", "Zilkade", "Zilhicce")
 
     fun koordinat(ctx: Context): Pair<Double, Double> {
         val hedef = normal(sehirAdi(ctx))
@@ -117,10 +118,14 @@ object Vakit {
     fun cek(ctx: Context): Boolean = runCatching {
         val a = JSONArray(getir("/vakitler/" + ilceId(ctx)))
         val yeni = JSONArray()
+        // Aylık tabloda ayın geçen günleri de Diyanet vaktiyle kalsın: son 35 günün kaydı korunur
+        val gelen = HashSet<String>().apply { for (i in 0 until a.length()) add(a.getJSONObject(i).getString("MiladiTarihKisa")) }
+        val d = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, -35) }
+        repeat(35) { val t = tarihAnahtar(d); kayitli(ctx)[t]?.takeIf { t !in gelen }?.let { g -> yeni.put(JSONObject().put("t", g.tarih).put("v", JSONArray(g.v)).put("h", g.hicri)) }; d.add(Calendar.DAY_OF_MONTH, 1) }
         for (i in 0 until a.length()) { val o = a.getJSONObject(i)
             val v = JSONArray().apply { listOf("Imsak", "Gunes", "Ogle", "Ikindi", "Aksam", "Yatsi").forEach { put(o.getString(it)) } }
             yeni.put(JSONObject().put("t", o.getString("MiladiTarihKisa")).put("v", v).put("h", o.optString("HicriTarihUzun"))) }
-        if (yeni.length() == 0) error("boş")
+        if (a.length() == 0) error("boş")
         p(ctx).edit().putString("veri", yeni.toString()).putLong("sonCekim", System.currentTimeMillis()).apply()
         onbellek = null
         runCatching { Widgetlar.guncelle(ctx) }
