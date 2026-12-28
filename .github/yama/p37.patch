@@ -1,0 +1,44 @@
+diff --git a/.github/genis.sh b/.github/genis.sh
+new file mode 100644
+index 0000000..ff9626c
+--- /dev/null
++++ b/.github/genis.sh
+@@ -0,0 +1,14 @@
++#!/bin/bash
++# Beş sütunlu widget'lar: sayfadaki önizleme, ana ekrana ekleme ve ana ekrandaki görünüm
++. .github/ortak.sh
++bekle(){ for _ in 1 2 3; do adb shell dumpsys window | grep -q "Application Not Responding" || return; dok Wait 8; done; }
++ac --ei sayfa 9 --ei uiTema 5; sleep 20; bekle
++for d in 480 380; do adb shell wm size 1220x2712; adb shell wm density $d; sleep 15; bekle
++  for wb in 5x1 5x2 5x3; do
++    ac --ei sayfa 9; bekle; for _ in 1 2 3; do o=$(ara "$wb" 2); echo "$o"; echo "$o" | grep -q HATA || break; ac --ei sayfa 9; bekle; done
++    cek g_${d}_$wb; for _ in 1 2 3; do o=$(ara "Ana ekrana ekle" 6); echo "$o"; echo "$o" | grep -q HATA || break; adb shell input swipe 600 1000 600 2000 300; done
++    cek g_${d}_ekle_$wb; dok "Add to home screen" 5; done
++  adb shell input keyevent 3; sleep 5; cek g_${d}_ev1; for n in 2 3 4; do adb shell input swipe 1100 1300 100 1300 200; sleep 3; cek g_${d}_ev$n; done
++done
++adb shell dumpsys appwidget | tr -d '\r' | grep -E "Genis" | sort | uniq -c
++adb shell wm density 480; cokme genis; adb logcat -d | grep -A20 "FATAL EXCEPTION" | head -40
+diff --git a/.github/yalniz b/.github/yalniz
+new file mode 100644
+index 0000000..16430aa
+--- /dev/null
++++ b/.github/yalniz
+@@ -0,0 +1 @@
++genis.sh
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt b/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt
+index ef3da10..703495a 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Widget.kt
+@@ -145,2 +145,5 @@ object WidgetCizim {
+             val satir = 6 / sutun; val ar = 5f; val cw = (sg - l - ar * (sutun - 1)) / sutun; val ch = (alt - t - ar * (satir - 1)) / satir
++            // Altı ad (ve altı saat) aynı boyda: en geniş olan kutuya sığacak kadar
++            fun ortak(boy: Float, yazi: Typeface, l: List<String>): Float { p.typeface = yazi; p.textSize = boy; val g = l.maxOf { p.measureText(it) }; return if (g > cw - 6) boy * (cw - 6) / g else boy }
++            val adBoy = ortak(min(13f, ch * .28f), ince, Vakit.ADLAR.toList()); val saatBoy = ortak(min(18f, ch * .38f), kalin, v.toList())
+             for (i in 0 until 6) { val x = l + (i % sutun) * (cw + ar); val y = t + (i / sutun) * (ch + ar); val sec = i == sn.i; val o = RectF(x, y, x + cw, y + ch)
+@@ -148,4 +151,4 @@ object WidgetCizim {
+                 if (sec) vurguKutu(o, yr) else { p.shader = null; p.style = Paint.Style.FILL; p.color = (r.yazi and 0x00FFFFFF) or (0x12 shl 24); c.drawRoundRect(o, yr, yr, p) }
+-                yaz(Vakit.ADLAR[i], o.centerX(), y + ch * .31f, min(13f, ch * .28f), if (sec) r.vurguYazi else r.soluk, enCok = cw - 6, kal = false)
+-                yaz(v[i], o.centerX(), y + ch * .68f, min(18f, ch * .38f), if (sec) r.vurguYazi else r.yazi, enCok = cw - 6) }
++                yaz(Vakit.ADLAR[i], o.centerX(), y + ch * .31f, adBoy, if (sec) r.vurguYazi else r.soluk, enCok = cw - 6, kal = false)
++                yaz(v[i], o.centerX(), y + ch * .68f, saatBoy, if (sec) r.vurguYazi else r.yazi, enCok = cw - 6) }
+         }
