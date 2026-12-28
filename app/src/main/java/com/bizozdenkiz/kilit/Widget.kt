@@ -143,11 +143,14 @@ object WidgetCizim {
         /** Vakit kutuları: ad üstte, saat altta. */
         fun izgara(l: Float, t: Float, sg: Float, alt: Float, sutun: Int) {
             val satir = 6 / sutun; val ar = 5f; val cw = (sg - l - ar * (sutun - 1)) / sutun; val ch = (alt - t - ar * (satir - 1)) / satir
+            // Altı ad (ve altı saat) aynı boyda: en geniş olan kutuya sığacak kadar
+            fun ortak(boy: Float, yazi: Typeface, l: List<String>): Float { p.typeface = yazi; p.textSize = boy; val g = l.maxOf { p.measureText(it) }; return if (g > cw - 6) boy * (cw - 6) / g else boy }
+            val adBoy = ortak(min(13f, ch * .28f), ince, Vakit.ADLAR.toList()); val saatBoy = ortak(min(18f, ch * .38f), kalin, v.toList())
             for (i in 0 until 6) { val x = l + (i % sutun) * (cw + ar); val y = t + (i / sutun) * (ch + ar); val sec = i == sn.i; val o = RectF(x, y, x + cw, y + ch)
                 val yr = min(12f, ch * .25f)
                 if (sec) vurguKutu(o, yr) else { p.shader = null; p.style = Paint.Style.FILL; p.color = (r.yazi and 0x00FFFFFF) or (0x12 shl 24); c.drawRoundRect(o, yr, yr, p) }
-                yaz(Vakit.ADLAR[i], o.centerX(), y + ch * .31f, min(13f, ch * .28f), if (sec) r.vurguYazi else r.soluk, enCok = cw - 6, kal = false)
-                yaz(v[i], o.centerX(), y + ch * .68f, min(18f, ch * .38f), if (sec) r.vurguYazi else r.yazi, enCok = cw - 6) }
+                yaz(Vakit.ADLAR[i], o.centerX(), y + ch * .31f, adBoy, if (sec) r.vurguYazi else r.soluk, enCok = cw - 6, kal = false)
+                yaz(v[i], o.centerX(), y + ch * .68f, saatBoy, if (sec) r.vurguYazi else r.yazi, enCok = cw - 6) }
         }
         fun baslik(l: Float, sg: Float, y: Float, boy: Float) {
             yaz(Vakit.yerAdi(ctx), l, y, boy, r.yazi, Paint.Align.LEFT, (sg - l) * .5f)
