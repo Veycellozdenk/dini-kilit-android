@@ -895,7 +895,7 @@ object Degistirici {
     private fun kimlik(ctx: Context, bayrak: Int) = runCatching { WallpaperManager.getInstance(ctx).getWallpaperId(bayrak) }.getOrDefault(-1)
     private fun canliBizde(ctx: Context) = runCatching { WallpaperManager.getInstance(ctx).wallpaperInfo?.packageName == ctx.packageName }.getOrDefault(false)
     /** Bu anahtarlar resmin görünümünü değiştirmez; değişince duvar kâğıdı yeniden basılmaz (yoksa her basım bir yenisini tetikler). */
-    val KAYIT_ANAHTARLARI = setOf("bizimAna", "bizimKilit", "bizimCanli", "baskasiAldi", "yaziliyor", "uygulandi", "sonDegisim", "sonBasim", "sonElle", "bizimRenk", "alinma", "izinSoruldu", "sablonGecis")
+    val KAYIT_ANAHTARLARI = setOf("bizimAna", "bizimKilit", "bizimCanli", "baskasiAldi", "yaziliyor", "uygulandi", "sonDegisim", "sonBasim", "sonElle", "bizimRenk", "alinma", "izinSoruldu", "sablonGecis", "kilitOrtu", "kilitOrtuDevir", "xiaomiIzinGosterildi")
     private val sahiplik = Any()
     @Volatile private var basimda = 0
     /** Resmi basarken kimlik hemen, kaydı ise basım bitince değişir. Arada bakan "başka uygulama aldı" sanmasın; süreç yarıda kapatılırsa kalan işaretten anlaşılsın. */
@@ -1071,6 +1071,7 @@ class SaatServisi : Service() {
         val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
         val kilitli = km?.isKeyguardLocked == true; val acik = pm?.isInteractive == true
+        if (a == Intent.ACTION_SCREEN_OFF) KilitParallax.goster(ctx)
         is_.execute { runCatching {
             val st = Store(ctx)
             // Duvar kâğıdını başka uygulama değiştirdiyse dokunma, servisi durdur (en son eklenen kalır).
@@ -1113,7 +1114,7 @@ class SaatServisi : Service() {
     override fun onDestroy() { runCatching { unregisterReceiver(alici) }; is_.shutdown(); konumIs.shutdown(); super.onDestroy() }
     companion object {
         private const val KANAL = "saat"
-        fun gerekli(ctx: Context): Boolean { val st = Store(ctx); return st.saatServisi && (st.aktif || Degistirici.kilitResimli(ctx)) && !ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getBoolean("baskasiAldi", false) }
+        fun gerekli(ctx: Context): Boolean { val st = Store(ctx); return KilitParallax.etkin(ctx) || st.saatServisi && (st.aktif || Degistirici.kilitResimli(ctx)) && !ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getBoolean("baskasiAldi", false) }
         /** Ayarlara göre servisi başlatır ya da durdurur. Arka plandan başlatma yasaksa sessizce geçer. */
         fun guncelle(ctx: Context) {
             val i = Intent(ctx, SaatServisi::class.java)
@@ -1125,6 +1126,7 @@ class SaatServisi : Service() {
 /** Telefon açılınca otomatik değişim yeniden zamanlanır ve saat servisi başlar. */
 class Acilis : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        if (i.action == KilitParallax.ALINDI) { KilitParallax.devret(c); return }
         if (i.action == Degistirici.DEGIS) {
             val pr = goAsync()
             Thread {
@@ -1542,7 +1544,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
     override fun onResume() {
-        super.onResume()
+        super.onResume(); KilitParallax.donus(this)
         sm = getSystemService(SENSOR_SERVICE) as? SensorManager
         if (st.parallaxAcik) egimSensoru(this, sm)?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
         // Geri dönüldüğünde geri sayım ve kıble pusulası yeniden başlar
@@ -1627,6 +1629,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(b)
         onBackPressedDispatcher.addCallback(this, geriKuran)
         st = Store(this)
+        if (intent.hasExtra("kilitOrtu")) KilitParallax.ayarla(this, intent.getBooleanExtra("kilitOrtu", false)) // test
         if (intent.hasExtra("uiTema")) { st.uiTema = intent.getIntExtra("uiTema", 0); VakitKart.temayaUy(this, st.uiTema) }
         if (intent.hasExtra("sayfa")) sayfa = intent.getIntExtra("sayfa", 0)
         // Test/kısayol ekstraları (emülatör testleri bunları kullanır)
@@ -1796,6 +1799,7 @@ class MainActivity : AppCompatActivity() {
         yatay(hap("Sonraki", false) { sonraki() }, hap("Şimdi uygula", true) { uygula() })
         yatay(hap("Vakit kartının rengi ve görünümü", false) { sayfa = 10; kur() })
         yatay(hap("🧭 Yerleşim", false) { st.gorseller().getOrNull(st.gIndex)?.let { yerlesimDialog(it) } }, hap("✨ Parallax", false) { parallaxKur() })
+        parallaxKarti()
         onizle()
     }
     private var uyariVar = false
@@ -2233,6 +2237,7 @@ class MainActivity : AppCompatActivity() {
             .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
     }
     private fun uygula() = arka.execute {
+        if (st.hedef != Store.HEDEF_ANA) KilitParallax.sahiplen(this)
         val ok = runCatching { Degistirici.uygula(this, false, true) }.isSuccess
         runCatching { Degistirici.zamanla(this) }; runCatching { SaatServisi.guncelle(this) }
         val g = st.gorseller().getOrNull(st.gIndex)
@@ -2938,6 +2943,10 @@ class MainActivity : AppCompatActivity() {
         bolum("Parallax (hareketli derinlik)")
         val gp = kart()
         satir(gp, "✨", "Parallax duvar kâğıdını kur", deger("")) { parallaxKur() }
+        satir(gp, "🔓", "Kilit ekranında da parallax", anahtar(KilitParallax.etkin(this)) { v ->
+            if (v) { if (!st.parallaxAcik) st.parallaxAcik = true; KilitParallax.kur(this) } else KilitParallax.ayarla(this, false)
+            kaydir.post { yenile() } })
+        if (KilitParallax.acik(this)) satir(gp, "🩺", "Kilit parallax durumu", deger(KilitParallax.durum(this))) { KilitParallax.kur(this); kaydir.post { yenile() } }
         satir(gp, "🌀", "Parallax hareketi (eğince kayma)", anahtar(st.parallaxAcik) { st.parallaxAcik = it; sm?.unregisterListener(dinleyici); onizleme?.apply { translationX = 0f; translationY = 0f }; onizlemeUst?.apply { translationX = 0f; translationY = 0f }; yeniden() })
         satir(gp, "🧍", "3B derinlik (kişi önde, arka plan ayrı kayar)", anahtar(st.derinlik) { st.derinlik = it; yeniden() })
         satir(gp, "📐", "Hareket miktarı", deger(listOf("Az", "Orta", "Çok")[st.parallaxGuc.coerceIn(1, 3) - 1]), true) {
@@ -3172,6 +3181,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object { var parallaxBekliyor = false }
+    /** Parallax'ın ana ekranda ve kilit ekranında kurulu olup olmadığı; dokununca eksik olan kurulur. */
+    private fun parallaxKarti() {
+        val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
+        val k = kart()
+        satir(k, "🏠", "Ana ekranda parallax", deger(if (canli) "Açık" else "Kur")) { if (canli) Toast.makeText(this, "Ana ekranda parallax açık", Toast.LENGTH_SHORT).show() else parallaxKur() }
+        satir(k, "🔒", "Kilit ekranında parallax", deger(KilitParallax.durum(this)), true) { if (!st.parallaxAcik) st.parallaxAcik = true; KilitParallax.kur(this); kaydir.post { yenile() } }
+        ekle(k, 12)
+    }
     private fun parallaxKur() {
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
         if (canli) { Toast.makeText(this, "Parallax zaten açık", Toast.LENGTH_SHORT).show(); return }

@@ -87,8 +87,8 @@ internal class TasarimCizer(ctx: Context, c: Canvas, w: Float, h: Float, r: WPal
         altisi(28f, t, w - 28f, st - 16f, b, true)
         kutu(24f, st, w - 24f, st + sh, sh / 2, if (Color.luminance(r.z1) > .4f) 0x14000000 else 0x38000000)
         kutu(24f, st, 24f + max(sh, (w - 48f) * oran), st + sh, sh / 2, saydam(r.vurgu, 0x5C))
-        val o = w / 2 + 40f; yaz("${sn.ad} vaktine", o, st + sh / 2, 34f * b, r.yazi, Paint.Align.RIGHT, 340f)
-        return WidgetCizim.Sayac(RectF(o + 14f, st + sh * .1f, o + 14f + 220f * b, st + sh * .9f), RectF(48f, cy - sb, 48f + sb * 5.4f, cy + sb), r.yazi, sola = true)
+        val o = w / 2 + 34f; yaz("${sn.ad} vaktine", o, st + sh / 2, 34f * b, r.yazi, Paint.Align.RIGHT, 340f)
+        return WidgetCizim.Sayac(RectF(o + 26f, st + sh * .1f, o + 26f + 220f * b, st + sh * .9f), RectF(48f, cy - sb, 48f + sb * 5.4f, cy + sb), r.yazi, sola = true)
     }
 
     /** 2: güneş gün boyunca yayda ilerler; gece yayın ucunda hilal durur. */
