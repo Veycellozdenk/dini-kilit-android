@@ -9,14 +9,14 @@ permissions:
 jobs:
   ekran:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: APK
         id: apk
         run: |
-          read -r BETIK SURUM < .github/a15
-          echo "betik=$BETIK" >> $GITHUB_OUTPUT; echo "surum=$SURUM" >> $GITHUB_OUTPUT
+          read -r BETIK SURUM API < .github/a15
+          echo "betik=$BETIK" >> $GITHUB_OUTPUT; echo "surum=$SURUM" >> $GITHUB_OUTPUT; echo "api=${API:-35}" >> $GITHUB_OUTPUT
           curl -fL --retry 5 -o HuzurKilit.apk "https://github.com/${{ github.repository }}/releases/download/$SURUM/HuzurKilit.apk"
       - name: KVM
         run: |
@@ -25,7 +25,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ steps.apk.outputs.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
