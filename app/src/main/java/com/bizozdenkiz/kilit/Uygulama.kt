@@ -277,6 +277,12 @@ object Sahneler {
     fun bul(ctx: Context, uri: String?): Yer? = if (uri == null || !uri.startsWith("asset:sahneler/")) null else liste(ctx)[uri.removePrefix("asset:sahneler/")]
 }
 
+/** APK içindeki dosyayı açar. Hazır görseller derlemede WebP'ye çevrilir; adları (kayıtlı ayarlarda da) .jpg kalır, burada .webp karşılığı açılır. */
+fun varlikAc(ctx: Context, ad: String): java.io.InputStream {
+    if (ad.endsWith(".jpg")) try { return ctx.assets.open(ad.removeSuffix(".jpg") + ".webp") } catch (_: java.io.FileNotFoundException) {}
+    return ctx.assets.open(ad)
+}
+
 @Volatile private var yeniOnbellek: List<Gorsel>? = null
 /** APK ile gelen hazır görseller (fotoğraflar). */
 fun yeniGorseller(ctx: Context): List<Gorsel> = yeniOnbellek ?: (Fotolar.liste(ctx).map { a -> Gorsel("a${a.dosya}", a.baslik, "asset:foto/${a.dosya}", -1) } +
@@ -555,7 +561,7 @@ object Cizici {
     fun yukle(ctx: Context, u: String, w: Int, h: Int, onbellekle: Boolean = true): Bitmap? {
         val anahtar = "$u@$w"
         onbellek.get(anahtar)?.let { return it }
-        fun ac() = if (u.startsWith("asset:")) ctx.assets.open(u.removePrefix("asset:")) else ctx.contentResolver.openInputStream(Uri.parse(u))
+        fun ac() = if (u.startsWith("asset:")) varlikAc(ctx, u.removePrefix("asset:")) else ctx.contentResolver.openInputStream(Uri.parse(u))
         return runCatching {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             ac()?.use { BitmapFactory.decodeStream(it, null, o) }
@@ -1626,7 +1632,7 @@ class MainActivity : AppCompatActivity() {
         // Test/kısayol ekstraları (emülatör testleri bunları kullanır)
         // Test: APK içindeki bir görseli uygulama klasörüne kopyalayıp "kullanıcının eklediği görsel" gibi ekler (galeriden seçmenin yerine).
         intent.getStringExtra("ekleTest")?.let { ad -> runCatching {
-            val f = java.io.File(filesDir, "test_" + ad.substringAfterLast('/')); assets.open(ad).use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+            val f = java.io.File(filesDir, "test_" + ad.substringAfterLast('/')); varlikAc(this, ad).use { i -> f.outputStream().use { o -> i.copyTo(o) } }
             val l = st.gorseller(); val u = Uri.fromFile(f).toString(); if (l.none { it.uri == u }) l.add(Gorsel("u${System.nanoTime()}", "Benim fotoğrafım", u, -1)); st.kaydetGorseller(l); st.gIndex = l.indexOfFirst { it.uri == u } } }
         // Duvar kâğıdı değişince Android renkleri yeniler ve ekranı baştan kurar: kullanıcı bulunduğu sayfada ve yerde kalır.
         b?.let { sayfa = it.getInt("sayfa", sayfa); kuranSure = it.getInt("kuranSure", kuranSure); kuranBas = it.getInt("kuranBas", kuranBas); ilkKaydir = it.getInt("kaydir", 0); gunSec = it.getInt("gunSec", 0); ayKayma = it.getInt("ayKayma", 0); imsakiye = it.getBoolean("imsakiye") }

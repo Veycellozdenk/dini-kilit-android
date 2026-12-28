@@ -47,7 +47,7 @@ class Sablon private constructor(private val ctx: Context, val no: Int, val d: J
     val sabit: JSONArray by lazy { runCatching { JSONArray(ctx.assets.open("tema/sabit.json").bufferedReader().readText()).getJSONArray(no) }.getOrDefault(JSONArray()) }
     fun renk(ad: String) = Color.parseColor("#" + d.getString(ad))
     private val resimler = HashMap<String, Bitmap?>()
-    fun resim(ek: String): Bitmap? = resimler.getOrPut(ek) { runCatching { ctx.assets.open("tema/t$no$ek").use { BitmapFactory.decodeStream(it) } }.getOrNull() }
+    fun resim(ek: String): Bitmap? = resimler.getOrPut(ek) { runCatching { varlikAc(ctx, "tema/t$no$ek").use { BitmapFactory.decodeStream(it) } }.getOrNull() }
     companion object {
         private var son: Sablon? = null
         /** uiTema 5-9 → şablon; diğer temalarda ya da dosya yoksa null. */
