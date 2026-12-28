@@ -2085,8 +2085,10 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Widget ----------
     private fun widgetSayfa() {
-        baslik("Widget"); altBaslik("Boyutu ve rengi seçin, widget burada canlı görünür")
-        var no = WidgetCizim.paletNo(this); var op = WidgetCizim.opaklik(this)
+        baslik("Widget"); altBaslik("Boyutu, tasarımı ve rengi seçin, widget burada canlı görünür")
+        var tas = WidgetCizim.tasarim(this); var no = WidgetCizim.paletNo(this); var op = WidgetCizim.opaklik(this)
+        val tasarimlar = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; val ornekler = arrayOfNulls<Bitmap>(WidgetCizim.TASARIM_AD.size)
+        val renkNot = yazi("Bu tasarımın renkleri günün saatine göre kendiliğinden değişir: gece, seher, sabah, öğle, ikindi ve akşam göğü.", 13f, t.soluk)
         val turler = LinearLayout(this); ekle(turler, 12)
         val sahne = widgetSahnesi(); ekle(sahne, 12)
         val boySatir = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -2098,7 +2100,7 @@ class MainActivity : AppCompatActivity() {
             background = if (sec) gradyan(t.vurgu, t.vurgu2, 16) else sekil(t.kart, 16, t.cerceve); setOnClickListener { f() } }
         fun LinearLayout.esit(v: View, ilk: Boolean) = addView(v, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (!ilk) marginStart = px(8) })
         fun goster() {
-            WidgetCizim.ayarla(this, no, op); runCatching { Widgetlar.guncelle(applicationContext) }
+            WidgetCizim.ayarla(this, tas, no, op); runCatching { Widgetlar.guncelle(applicationContext) }
             val (s, k) = widgetBoy; val sinif = widgetSinifi(widgetBoy); val (vs, vk) = widgetHucre(sinif)
             turler.removeAllViews()
             turler.esit(secenek("Namaz vakitleri", !widgetSoz) { widgetSoz = false; goster() }, true); turler.esit(secenek("Ayet / hadis", widgetSoz) { widgetSoz = true; goster() }, false)
@@ -2108,16 +2110,28 @@ class MainActivity : AppCompatActivity() {
             WIDGET_BOYLARI.chunked(4).forEachIndexed { i, dort -> val r = LinearLayout(this)
                 dort.forEachIndexed { j, b -> r.esit(secenek("${b.first}x${b.second}", b == widgetBoy) { widgetBoy = b; goster() }, j == 0) }
                 boySatir.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (i > 0) topMargin = px(8) }) }
+            tasarimlar.removeAllViews(); ornekler[tas] = null // seçili tasarımın rengi değişmiş olabilir
+            WidgetCizim.TASARIM_AD.indices.sortedBy { if (it == 0) 99 else it }.chunked(2).forEachIndexed { sr, iki -> val r = LinearLayout(this)
+                iki.forEachIndexed { j, i -> val kt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(6), px(6), px(6), px(8)); contentDescription = "${WidgetCizim.TASARIM_AD[i]} tasarımı"
+                        background = sekil(t.kart, 16, if (i == tas) t.vurgu else t.cerceve); setOnClickListener { tas = i; no = WidgetCizim.paletNo(this@MainActivity, i); op = WidgetCizim.opaklik(this@MainActivity, i); goster() } }
+                    val b = ornekler[i] ?: WidgetCizim.ornek(this, 360, 144, i).also { ornekler[i] = it }
+                    kt.addView(FrameLayout(this).apply { background = gradyan(0xFF7C93A8.toInt(), 0xFF4A5D70.toInt(), 12); setPadding(px(5), px(5), px(5), px(5))
+                        addView(ImageView(this@MainActivity).apply { setImageBitmap(b); adjustViewBounds = true }, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                    kt.addView(yazi(WidgetCizim.TASARIM_AD[i], 13f, if (i == tas) t.yazi else t.soluk, i == tas).apply { gravity = Gravity.CENTER; setPadding(0, px(6), 0, 0) })
+                    r.esit(kt, j == 0) }
+                tasarimlar.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (sr > 0) topMargin = px(8) }) }
             renkler.removeAllViews()
-            WidgetCizim.PALETLER.chunked(4).forEachIndexed { sr, dort ->
+            if (tas == WidgetCizim.GOK) renkler.addView(renkNot)
+            else ((if (tas > 0) listOf(-1 to WidgetCizim.renk(this, tas, -1)) else emptyList()) + WidgetCizim.PALETLER.mapIndexed { i, p -> i to p }).chunked(4).forEachIndexed { sr, dort ->
                 val r = LinearLayout(this)
-                dort.forEachIndexed { j, pl -> val i = sr * 4 + j
+                dort.forEachIndexed { j, (i, pl) ->
                     val kt = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(4), px(10), px(4), px(8))
                         background = sekil(t.kart, 16, if (i == no) t.vurgu else t.cerceve); setOnClickListener { no = i; goster() } }
                     kt.addView(FrameLayout(this).apply { background = gradyan(pl.z1, pl.z2, 18).apply { setStroke(px(1), 0x33000000) }
                         addView(View(this@MainActivity).apply { background = sekil(pl.vurgu, 8) }, FrameLayout.LayoutParams(px(14), px(14), Gravity.CENTER)) }, LinearLayout.LayoutParams(px(36), px(36)))
-                    kt.addView(yazi(pl.ad, 11f, if (i == no) t.yazi else t.soluk, i == no).apply { gravity = Gravity.CENTER; setPadding(0, px(6), 0, 0); minLines = 2 })
+                    kt.addView(yazi(if (i < 0) "Kendi rengi" else pl.ad, 11f, if (i == no) t.yazi else t.soluk, i == no).apply { gravity = Gravity.CENTER; setPadding(0, px(6), 0, 0); minLines = 2 })
                     r.esit(kt, j == 0) }
+                repeat(4 - dort.size) { r.esit(View(this), false) }
                 renkler.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { if (sr > 0) topMargin = px(8) }) }
             opSatir.removeAllViews()
             WidgetCizim.OPAKLIK.forEachIndexed { i, o -> opSatir.esit(secenek("%$o", o == op) { op = o; goster() }, i == 0) }
@@ -2132,10 +2146,11 @@ class MainActivity : AppCompatActivity() {
         }
         bolum("Boyut"); ekle(boySatir)
         yatay(hap("Ana ekrana ekle", true) { widgetEkle(widgetSinifi(widgetBoy)) })
+        bolum("Tasarım"); ekle(tasarimlar)
         bolum("Renk teması"); ekle(renkler)
         bolum("Zemin görünürlüğü"); ekle(opSatir)
         bolum("Ana ekranınızdaki widget'lar")
-        ekle(yazi("Renk ve görünürlük, ekli bütün widget'lara uygulanır.", 12f, t.soluk)); ekle(ekliler, 6)
+        ekle(yazi("Tasarım, renk ve görünürlük ekli bütün widget'lara uygulanır.", 12f, t.soluk)); ekle(ekliler, 6)
         goster()
     }
     /** Widget sayfasında bakılan boyut (sütun, satır) ve tür. */
@@ -3138,15 +3153,19 @@ class MainActivity : AppCompatActivity() {
             3 -> listOf(listOf(260 to 280), listOf(350 to 380))
             4 -> listOf(listOf(70 to 480, 260 to 480), listOf(75 to 120, 200 to 120))
             5 -> listOf(listOf(350 to 480), listOf(350 to 130))
+            6 -> listOf(listOf(349 to 64), listOf(349 to 139), listOf(349 to 215), listOf(-349 to 139), listOf(165 to 80, 75 to 80))
             else -> listOf(listOf(350 to 180), listOf(165 to 170, 75 to 80), listOf(-350 to 180))
         }
         // Test: ana ekranın widget'ı bildirdiğinden farklı ölçekte çizmesi (HyperOS); yüzde
         val olcek = intent.getIntExtra("widgetOlcek", 100) / 100f
+        // Test: yeni tasarımlardan biri ve günün başka bir saati
+        val tas = intent.getIntExtra("widgetTasarim", 0); WidgetCizim.denemeDk = intent.getIntExtra("widgetDk", -1)
         val kok = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(16), px(40), px(16), px(16)); setBackgroundColor(0xFF6B7F93.toInt()) }
-        var n = if (sf == 0) WidgetCizim.paletNo(this) else sf * 3
+        var n = if (sf == 0) WidgetCizim.paletNo(this, 0) else sf * 3
         satirlar.forEach { sr -> val r = LinearLayout(this)
             sr.forEach { (w0, h) -> val w = abs(w0); val pl = n % WidgetCizim.PALETLER.size; if (sf > 0) n++
-                val rv = if (w0 < 0) Widgetlar.soz(this, w, h, pl) else WidgetCizim.gorunum(this, w, h, pl)
+                val rr = if (tas > 0) WidgetCizim.renk(this, tas, -1) else WidgetCizim.PALETLER[pl]
+                val rv = if (w0 < 0) Widgetlar.soz(this, w, h, tas, rr) else WidgetCizim.gorunum(this, w, h, altili = h < 70, tas = tas, r = rr)
                 r.addView(rv.apply(applicationContext, r), LinearLayout.LayoutParams((w * olcek * dp).toInt(), (h * olcek * dp).toInt()).apply { marginEnd = px(10) }) }
             kok.addView(r, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = px(12) }) }
         setContentView(kok)

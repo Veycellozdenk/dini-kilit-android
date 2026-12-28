@@ -118,7 +118,7 @@ object Widgetlar {
     fun acPi(ctx: Context, sayfa: Int) = PendingIntent.getActivity(ctx, 20 + sayfa, Intent(ctx, MainActivity::class.java).putExtra("sayfa", sayfa).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
-    fun soz(ctx: Context, w: Int, h: Int, palet: Int = WidgetCizim.paletNo(ctx)): RemoteViews {
+    fun soz(ctx: Context, w: Int, h: Int, tas: Int = WidgetCizim.tasarim(ctx), r: WPalet = WidgetCizim.renk(ctx, tas)): RemoteViews {
         val rv = RemoteViews(ctx.packageName, R.layout.w_soz)
         val st = Store(ctx); val sl = st.sozler()
         val s = sl.getOrNull(st.sIndex) ?: sl.firstOrNull { it.acik }
@@ -129,8 +129,7 @@ object Widgetlar {
         rv.setTextViewText(R.id.w_metin, if (m.length <= 480) m else "Bu ayet widget'a sığmayacak kadar uzun. Dokunun, tam metni uygulamada okuyun.")
         rv.setTextViewText(R.id.w_kaynak, listOfNotNull(s?.kisi?.takeIf { it.isNotBlank() && s?.kategori != "Esmaül Hüsna" }, s?.kaynak?.takeIf { it.isNotBlank() }).joinToString(" · "))
         rv.setViewVisibility(R.id.w_kaynak, if (s?.kaynak.isNullOrBlank() && s?.kisi.isNullOrBlank()) View.GONE else View.VISIBLE)
-        val r = WidgetCizim.PALETLER[palet]
-        rv.setImageViewBitmap(R.id.w_resim, WidgetCizim.zemin(ctx, w, h, palet))
+        rv.setImageViewBitmap(R.id.w_resim, WidgetCizim.zemin(ctx, w, h, r, tas))
         rv.setTextColor(R.id.w_tur, r.vurgu); rv.setTextColor(R.id.w_metin, r.yazi); rv.setTextColor(R.id.w_kaynak, r.soluk)
         rv.setOnClickPendingIntent(R.id.w_kok, acPi(ctx, 0))
         return rv
