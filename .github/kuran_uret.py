@@ -54,3 +54,5 @@ subprocess.run([sys.executable, '.github/yazi_sil.py'], check=True)
 # Hazır görseller APK'ya WebP olarak girer
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'pillow'], check=True)
 subprocess.run([sys.executable, '.github/webp_yap.py', 'app/src/main/assets/foto', 'app/src/main/assets/tema'], check=True)
+# Ezan kayıtları ve bildirim sesleri
+subprocess.run([sys.executable, '.github/ses_uret.py'], check=True)

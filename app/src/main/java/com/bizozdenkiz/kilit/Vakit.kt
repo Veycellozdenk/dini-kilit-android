@@ -40,6 +40,7 @@ object Vakit {
         val ad = if (ilceAd.equals(sehirAd, true)) baslikHarf(sehirAd) else "${baslikHarf(ilceAd)}, ${baslikHarf(sehirAd)}"
         p(ctx).edit().putString("ilceId", ilceId).putString("yerAd", ad).putString("sehirAd", sehirAd).remove("veri").putLong("sonCekim", 0L).apply()
         onbellek = null
+        Alarmlar.kur(ctx)
     }
 
     fun baslikHarf(s: String): String { val tr = Locale("tr"); return s.lowercase(tr).split(' ', '-').joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(tr) } } }
@@ -129,6 +130,7 @@ object Vakit {
         p(ctx).edit().putString("veri", yeni.toString()).putLong("sonCekim", System.currentTimeMillis()).apply()
         onbellek = null
         runCatching { Widgetlar.guncelle(ctx) }
+        Alarmlar.kur(ctx)
         true
     }.getOrDefault(false)
 
