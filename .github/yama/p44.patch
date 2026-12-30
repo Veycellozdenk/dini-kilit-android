@@ -1,0 +1,12 @@
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/NamazSor.kt b/app/src/main/java/com/bizozdenkiz/kilit/NamazSor.kt
+index 211fec5..df3c6fe 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/NamazSor.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/NamazSor.kt
+@@ -91,6 +91,7 @@ object NamazSor {
+         val ac = PendingIntent.getActivity(ctx, 32 + if (o.tur == VAKIT) 1 else 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("sayfa", if (o.tur == VAKIT) 4 else 17), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+         val n = Notification.Builder(ctx, kanal).setSmallIcon(R.drawable.ic_ezan).setColor(0xFF1F6B4F.toInt()).setContentTitle(b).setContentText(y).setStyle(Notification.BigTextStyle().bigText(y)).setContentIntent(ac).setAutoCancel(true)
+             .setCategory(Notification.CATEGORY_REMINDER).setWhen(o.an).setShowWhen(true)
++            .setGroup("${kanal}_${o.i}") // Ayrı grup: Android bildirimleri tek satırda toplayıp düğmeleri gizlemesin
+         // Kaza bölümü kilitliyse soru, telefonun kilit ekranında içeriği gizli bildirim olarak durur
+         val gizli = o.tur != VAKIT && Kaza.kilitli(ctx)
+         n.setVisibility(if (gizli) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
