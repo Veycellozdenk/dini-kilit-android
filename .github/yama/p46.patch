@@ -1,0 +1,199 @@
+diff --git a/.github/birak.sh b/.github/birak.sh
+new file mode 100755
+index 0000000..f3e21af
+--- /dev/null
++++ b/.github/birak.sh
+@@ -0,0 +1,27 @@
++#!/bin/bash
++# "Kilit ekranını bırak": uygulamanın resmi kilitten kalkar, geri basılmaz, kullanıcının resimlerine dokunulmaz; silince resim kalmaz.
++. .github/ortak.sh
++adb root >/dev/null 2>&1; sleep 3; adb shell wm size 1220x2712; adb shell wm density 480; adb shell settings put global hide_error_dialogs 1; adb shell settings put system screen_off_timeout 600000
++adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null; adb shell cmd deviceidle whitelist +$P >/dev/null; adb logcat -c
++W=/data/system/users/0
++kr(){ adb shell "[ -f $W/wallpaper_lock_orig ] && md5sum $W/wallpaper_lock_orig || echo yok" | cut -c1-32 | tr -d '\r'; }
++an(){ adb shell "[ -f $W/wallpaper_orig ] && md5sum $W/wallpaper_orig || echo yok" | cut -c1-32 | tr -d '\r'; }
++bek(){ [ "$2" = "$3" ] && echo "TAMAM $1 ($2)" || echo "HATA $1: beklenen $3, olan $2"; }
++far(){ [ "$2" != "$3" ] && echo "TAMAM $1 ($2)" || echo "HATA $1: degismedi $2"; }
++kilitle(){ kapa; sleep 3; yak; sleep 4; }
++koy(){ ac --ez kilitResmi true --ez xiaomiDuzen true --ez saatServisi true --ez degistir true; sleep 12; }
++birak(){ ac --ei sayfa 3; for _ in 1 2 3 4 5 6 7 8; do [ -n "$(merkez "Kilit ekranını bırak")" ] && break; kay 1200; done; ara "Kilit ekranını bırak" 2; cek $1_sor; dok "Bırak" 6; cek $1_oldu; }
++# 1. Kullanıcının ana ekran resmi + uygulamanın kilit resmi
++ac --ez statikDuvar true --ez kilitResmi true; sleep 5; A0=$(an); koy; K1=$(kr); far "kilide resim kondu" "$K1" yok; bek "ana resim kullanıcının" "$(an)" "$A0"; kilitle; cek br_once; adb shell wm dismiss-keyguard; sleep 1
++echo "servis once $(servis)"; birak br; bek "kilit resmi kalktı" "$(kr)" yok; bek "ana resme dokunulmadı" "$(an)" "$A0"; bek "servis durdu" "$(servis)" 0
++kilitle; sleep 62; bek "ekran açılıp kapanınca geri gelmedi" "$(kr)" yok; cek br_sonra; adb shell wm dismiss-keyguard; sleep 1
++ac --ei sayfa 0; sleep 6; bek "uygulama açılınca geri gelmedi" "$(kr)" yok; cek br_ana
++# 2. Yeniden uygulama
++koy; far "yeniden uygulanabildi" "$(kr)" yok
++# 3. Başkasının koyduğu kilit resmi silinmez
++ac --ez yabanciKilit true --ei sayfa 0; sleep 6; Y=$(kr); birak br_yabanci; bek "başkasının resmi duruyor" "$(kr)" "$Y"
++# 4. İki ekranda da uygulamanın resmi
++adb shell am start -S -n $A --ez uygula true --ez kilitResmi true >/dev/null; sleep 15; A1=$(an); far "ana ekrana kondu" "$A1" "$A0"; birak br_iki; far "ana ekrandan kalktı" "$(an)" "$A1"; bek "kilitten kalktı" "$(kr)" yok; kilitle; cek br_iki_kilit; adb shell wm dismiss-keyguard; adb shell input keyevent 3; sleep 3; cek br_iki_ana
++# 5. Bıraktıktan sonra silme
++adb uninstall $P; sleep 4; kilitle; cek br_silindi; bek "silince resim kalmadı" "$(kr)" yok
++cokme birak; adb logcat -d | grep -A12 "FATAL EXCEPTION" | head -40
+diff --git a/.github/deneme b/.github/deneme
+new file mode 100644
+index 0000000..0456af7
+--- /dev/null
++++ b/.github/deneme
+@@ -0,0 +1 @@
++Bu dosya varken yeni sürüm deneme (prerelease) olarak çıkar
+diff --git a/.github/kisa b/.github/kisa
+new file mode 100644
+index 0000000..d00491f
+--- /dev/null
++++ b/.github/kisa
+@@ -0,0 +1 @@
++1
+diff --git a/.github/ortak.sh b/.github/ortak.sh
+index c408e9a..759a408 100644
+--- a/.github/ortak.sh
++++ b/.github/ortak.sh
+@@ -2,7 +2,7 @@
+ P=com.bizozdenkiz.dinikilit; A=$P/com.bizozdenkiz.kilit.MainActivity; PR=/data/data/$P/shared_prefs
+ kapat(){ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; }
+ cek(){ adb exec-out screencap -p > "$1.png"; echo "resim $1"; }
+-ac(){ adb shell am start -S -f 0x10008000 -n $A "$@" >/dev/null; sleep 6; }
++ac(){ adb shell am start -S -f 0x10008000 -n $A ${SORUK---ez soruKapali true} "$@" >/dev/null; sleep 6; }
+ dok(){ bash .github/dokun.sh "$1" | head -3 | sed "s/^/[$1] /"; sleep "${2:-2}"; }
+ var(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -qiE "(text|content-desc)=\"$1\""; }
+ kay(){ adb shell input swipe 600 1900 600 "${1:-900}" 500; sleep 1.5; }
+diff --git a/.github/soru.sh b/.github/soru.sh
+index 6f317f9..f31c75a 100644
+--- a/.github/soru.sh
++++ b/.github/soru.sh
+@@ -3,7 +3,7 @@
+ . .github/ortak.sh
+ adb root >/dev/null 2>&1; sleep 3; adb shell wm size 1220x2712; adb shell wm density 480; adb shell settings put global hide_error_dialogs 1; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system screen_off_timeout 600000
+ adb shell cmd alarm set-timezone Europe/Istanbul 2>/dev/null; adb shell settings put global auto_time 0; adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null; adb shell cmd deviceidle whitelist +$P >/dev/null; adb logcat -c
+-S=$PR/soru.xml; K=$PR/kaza.xml
++SORUK=""; S=$PR/soru.xml; K=$PR/kaza.xml
+ yazx(){ adb shell am force-stop $P; printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>$2</map>" > /tmp/x.xml; adb push /tmp/x.xml /data/local/tmp/x.xml >/dev/null; adb shell "cp /data/local/tmp/x.xml $1; chown \$(stat -c %u:%g $PR/kilit.xml) $1; chmod 660 $1; restorecon $1" 2>/dev/null; }
+ gun(){ local t; t=$(adb shell date +%Y%m%d | tr -d '\r'); adb shell cat $K 2>/dev/null | tr -d '\r' | grep -oE "g$t\">[0-9,]+" | cut -d'>' -f2; }
+ bek(){ [ "$2" = "$3" ] && echo "TAMAM $1 ($2)" || echo "HATA $1: beklenen $3, olan $2"; }
+@@ -21,7 +21,7 @@ ev; adb shell input swipe 610 2200 610 600 300; sleep 3; for _ in 1 2 3; do b=$(
+ [ -n "$b" ] && { adb shell input swipe $b $b 1500; sleep 2; cek so_kisayol; var "Kıble" && echo "TAMAM simge menüsü" || echo "HATA simge menüsünde Kıble yok"; } || echo "HATA simge bulunamadı"; ev
+ # 2. Ayarlar
+ ac --ei sayfa 3; for _ in 1 2 3 4 5 6; do [ -n "$(merkez "Vakit bildirimi ve namaz sorusu")" ] && break; kay 1200; done; cek so_ayar; ara "Vakit bildirimi ve namaz sorusu" 3; cek so_kapali
+-b=$(merkez "Vakit girince bildirim gönder"); adb shell input tap 1050 ${b#* }; sleep 2; b=$(merkez '"Namazı kıldınız mı\?" diye sor'); adb shell input tap 1050 ${b#* }; sleep 3; cek so_acik; kay 900; cek so_acik2; kay 900; cek so_acik3
++b=$(merkez "Vakit girince bildirim gönder"); adb shell input tap 1050 ${b#* }; sleep 2; sleep 1; cek so_acik; kay 900; cek so_acik2; kay 900; cek so_acik3
+ adb shell cat $S | tr -d '\r' | grep -E 'boolean|"an"'
+ ac --ei sayfa 3; for _ in 1 2 3 4 5 6 7 8; do [ -n "$(merkez "Basılı tutunca açılan kısayollar")" ] && break; kay 1200; done; ara "Basılı tutunca açılan kısayollar" 2; cek so_kisayol_sec
+ # 3. Vakit bildirimi, ekran açık, uygulama kapalı
+@@ -39,5 +39,5 @@ kapa; uy kapaninca; bek "bildirimden sonra ekran kapalı kaldı" "$(adb shell du
+ # 8. Bölüm kilitliyse tam ekran açılmaz
+ yazx $K '<boolean name="kilit" value="true" />'; ac --ei sayfa 0 --ei soruDene 1 --ei sn 12; ev; kapa; sleep 14; bek "kilitliyken tam ekran yok" "$(ustte)" 0; yak; sleep 2; cek so_gizli; icer "kilitliyken bildirim var" "Yatsı namazını kıldınız mı?"
+ # 9. Kapatınca alarm kalmaz
+-yazx $S ""; yazx $K ""; ac --ei sayfa 0; bek "kapalıyken alarm yok" "$(adb shell dumpsys alarm | grep -E "^ +(RTC|ELAPSED).*" -A3 | grep -c SORU_CAL)" 0
++yazx $S '<boolean name="sor" value="false" />'; yazx $K ""; ac --ei sayfa 0; bek "kapalıyken alarm yok" "$(adb shell dumpsys alarm | grep -E "^ +(RTC|ELAPSED).*" -A3 | grep -c SORU_CAL)" 0
+ cokme soru; adb logcat -d | grep -A12 "FATAL EXCEPTION" | head -40
+diff --git a/.github/yalniz b/.github/yalniz
+new file mode 100644
+index 0000000..56c8c61
+--- /dev/null
++++ b/.github/yalniz
+@@ -0,0 +1 @@
++birak.sh
+\ No newline at end of file
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/NamazSor.kt b/app/src/main/java/com/bizozdenkiz/kilit/NamazSor.kt
+index 9c0826f..0a84b58 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/NamazSor.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/NamazSor.kt
+@@ -32,7 +32,7 @@ object NamazSor {
+     fun ayar(ctx: Context, ad: String, ilk: Boolean) = p(ctx).getBoolean(ad, ilk)
+     fun ayarla(ctx: Context, ad: String, v: Boolean) { p(ctx).edit().putBoolean(ad, v).commit(); yenidenBasla(ctx) }
+     fun vakitBildir(ctx: Context) = ayar(ctx, "vakit", false)
+-    fun acik(ctx: Context) = ayar(ctx, "sor", false)
++    fun acik(ctx: Context) = ayar(ctx, "sor", true)
+     fun sonSor(ctx: Context) = ayar(ctx, "sonSor", true)
+     fun tamEkran(ctx: Context) = ayar(ctx, "tamEkran", true)
+     fun gecikme(ctx: Context) = p(ctx).getInt("gecikme", 30)
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index df94b1e..347db4b 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -895,7 +895,7 @@ object Degistirici {
+     private fun kimlik(ctx: Context, bayrak: Int) = runCatching { WallpaperManager.getInstance(ctx).getWallpaperId(bayrak) }.getOrDefault(-1)
+     private fun canliBizde(ctx: Context) = runCatching { WallpaperManager.getInstance(ctx).wallpaperInfo?.packageName == ctx.packageName }.getOrDefault(false)
+     /** Bu anahtarlar resmin görünümünü değiştirmez; değişince duvar kâğıdı yeniden basılmaz (yoksa her basım bir yenisini tetikler). */
+-    val KAYIT_ANAHTARLARI = KilitParallax.KAYIT + setOf("bizimAna", "bizimKilit", "bizimCanli", "baskasiAldi", "yaziliyor", "uygulandi", "sonDegisim", "sonBasim", "sonElle", "bizimRenk", "alinma", "izinSoruldu", "sablonGecis", "kilitOrtu", "kilitOrtuDevir", "xiaomiIzinGosterildi")
++    val KAYIT_ANAHTARLARI = KilitParallax.KAYIT + setOf("bizimAna", "bizimKilit", "bizimCanli", "baskasiAldi", "yaziliyor", "uygulandi", "sonDegisim", "sonBasim", "sonElle", "bizimRenk", "alinma", "izinSoruldu", "sablonGecis", "kilitOrtu", "kilitOrtuDevir", "xiaomiIzinGosterildi", "anaBasildi")
+     private val sahiplik = Any()
+     @Volatile private var basimda = 0
+     /** Resmi basarken kimlik hemen, kaydı ise basım bitince değişir. Arada bakan "başka uygulama aldı" sanmasın; süreç yarıda kapatılırsa kalan işaretten anlaşılsın. */
+@@ -903,7 +903,23 @@ object Degistirici {
+         synchronized(sahiplik) { basimda++; pr(ctx).edit().putBoolean("yaziliyor", true).apply {
+             if (Build.VERSION.SDK_INT >= 27 && bayrak and WallpaperManager.FLAG_LOCK != 0) putString("bizimRenk", runCatching { renkYaz(android.app.WallpaperColors.fromBitmap(bmp)) }.getOrNull()) }.commit() }
+         try { WallpaperManager.getInstance(ctx).setBitmap(bmp, null, true, bayrak); pr(ctx).edit().putLong("sonBasim", System.currentTimeMillis()).apply() }
+-        finally { synchronized(sahiplik) { basimda--; kimlikKaydet(ctx, bayrak and WallpaperManager.FLAG_SYSTEM != 0) } }
++        finally { synchronized(sahiplik) { basimda--; kimlikKaydet(ctx, bayrak and WallpaperManager.FLAG_SYSTEM != 0)
++            if (bayrak and WallpaperManager.FLAG_SYSTEM != 0) pr(ctx).edit().putInt("anaBasildi", kimlik(ctx, WallpaperManager.FLAG_SYSTEM)).commit() } }
++    }
++    fun birakildi(ctx: Context) = !Store(ctx).uygulandi && beklemede(ctx)
++    /** Uygulamanın koyduğu resimleri kaldırır ve kullanıcı yeniden uygulayana kadar duvar kâğıdına dokunmaz. Başkasının koyduğu resim silinmez.
++     *  Eski resim geri getirilemez (Android okumaya izin vermiyor): kilit, ana ekran resmini ya da telefonun varsayılanını gösterir. Uygulama silinirken Android haber vermediği için bu, silmeden önce yapılır. */
++    @Synchronized fun birak(ctx: Context) {
++        val kilitBizim = pr(ctx).contains("bizimKilit") && !baskasiAldi(ctx)
++        val ana = kimlik(ctx, WallpaperManager.FLAG_SYSTEM)
++        val anaBizim = canliBizde(ctx) || ana >= 0 && ana == pr(ctx).getInt("anaBasildi", -1)
++        pr(ctx).edit().putBoolean("baskasiAldi", true).putBoolean("yaziliyor", false).putBoolean("uygulandi", false).commit() // önce: servis araya yeni resim basmasın
++        if (KilitParallax.acik(ctx)) KilitParallax.ayarla(ctx, false)
++        val wm = WallpaperManager.getInstance(ctx)
++        if (anaBizim) runCatching { wm.clear(WallpaperManager.FLAG_SYSTEM) }
++        if (kilitBizim && kimlik(ctx, WallpaperManager.FLAG_LOCK) >= 0) runCatching { wm.clear(WallpaperManager.FLAG_LOCK) }
++        synchronized(sahiplik) { kimlikKaydet(ctx); pr(ctx).edit().putBoolean("baskasiAldi", true).remove("anaBasildi").commit() }
++        alarmKur(ctx); SaatServisi.guncelle(ctx)
+     }
+     @androidx.annotation.RequiresApi(27) private fun renkYaz(r: android.app.WallpaperColors) = listOfNotNull(r.primaryColor, r.secondaryColor, r.tertiaryColor).joinToString(",") { it.toArgb().toString() }
+     /** Kilit kimliği değişmiş ama resim hâlâ bizimki mi? Bazı telefonlar kilit resmini kendisi yeniden kaydedip yeni kimlik verir. Resmi okumak izin ister;
+@@ -1540,7 +1556,7 @@ class MainActivity : AppCompatActivity() {
+         if (!Konum.secildi(this) && Konum.izinVar(this)) Konum.otomatikAyarla(this, true)
+         if (Konum.otomatik(this) && Konum.izinVar(this) && Konum.zamaniGeldi(this)) konumBul(false)
+         uyariDenetle()
+-        if (intent.action == Intent.ACTION_MAIN) { guncelKalsinSor(); otoHatirlat() }
++        if (intent.action == Intent.ACTION_MAIN) { guncelKalsinSor(); otoHatirlat(); soruIzni() }
+         // Saat isteniyor ama canlı duvar kâğıdımız kurulu değilse kilit ekranında saat görünmez: her açılışta bir kez hatırlat.
+         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
+         if (!canliSoruldu && !canli && !Degistirici.kilitResimli(this) && st.saatStili != Store.SAAT_YOK && !intent.hasExtra("tamEkranTema") && !intent.hasExtra("widgetTest") && !intent.hasExtra("secGorsel") && !intent.hasExtra("sayfa") && !intent.hasExtra("uiTema") && !intent.hasExtra("kilitSaati")) {
+@@ -1653,6 +1669,7 @@ class MainActivity : AppCompatActivity() {
+         if (sayfa in 15..16 && taslak == null) { val x = intent.getStringExtra("alarmDuzen")?.let { Alarmlar.bul(this, it) }; if (x != null) taslak = x else sayfa = 14 }
+         // Test: verilen alarmı açar ve verilen saniye sonra çaldırır
+         if (b == null) intent.getStringExtra("alarmAc")?.split(',')?.forEach { id -> Alarmlar.bul(this, id)?.let { Alarmlar.yaz(this, it.copy(acik = true)) } }
++        if (intent.getBooleanExtra("soruKapali", false)) NamazSor.ayarla(this, "sor", false) // test: öteki denemelerde soru araya girmesin
+         if (b == null && intent.hasExtra("soruDene")) NamazSor.dene(this, intent.getIntExtra("sn", 10) * 1000L, intent.getIntExtra("soruDene", NamazSor.SOR)) // test
+         if (b == null) intent.getStringExtra("alarmDene")?.let { id -> Alarmlar.bul(this, id)?.let { Alarmlar.tekKur(this, it, intent.getIntExtra("sn", 10) * 1000L) } }
+         // Test: dinî gün sayfası türle (ör. R), aylık takvim ay kaymasıyla ya da imsakiyeyle açılır
+@@ -2250,6 +2267,22 @@ class MainActivity : AppCompatActivity() {
+         runCatching { startActivity(Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))) }
+             .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+     }
++    /** Uygulamayı silmeden önce: uygulamanın resmi kilit ekranında kalmasın. */
++    private fun kilidiBirak() {
++        fun sonuc() { AlertDialog.Builder(this).setTitle("Kilit ekranı bırakıldı")
++            .setMessage("Uygulamanın resmi kaldırıldı, artık yenisi de konmayacak. Uygulamayı şimdi silebilirsiniz.\n\nKilit ekranında hâlâ bu uygulamanın resmi görünüyorsa aşağıdan kendi resminizi seçin.\n\nYeniden kullanmak isterseniz Görseller sayfasından bir görsel uygulayın.")
++            .setPositiveButton("Tamam", null).setNeutralButton("Duvar kâğıdı seç") { _, _ -> runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Duvar kâğıdı seç")) } }.show() }
++        if (Degistirici.birakildi(this)) return sonuc()
++        AlertDialog.Builder(this).setTitle("Kilit ekranını bırak")
++            .setMessage("Uygulamanın kilit ekranına koyduğu resim kaldırılır ve otomatik değişim durur. Ana ekranda da uygulamanın resmi varsa o da kaldırılır.\n\nÖnceki resminiz geri gelmez, çünkü Android uygulamalara eski resmi okuma izni vermiyor. Kilit ekranı, ana ekrandaki resmi ya da telefonun kendi resmini gösterir.\n\nUygulamayı silecekseniz bunu silmeden önce yapın.")
++            .setPositiveButton("Bırak") { _, _ -> arka.execute { val ok = runCatching { Degistirici.birak(applicationContext) }.isSuccess
++                runOnUiThread { if (!isFinishing && !isDestroyed) { yenile(); if (ok) sonuc() else Toast.makeText(this, "Kaldırılamadı", Toast.LENGTH_SHORT).show() } } } }
++            .setNegativeButton("Vazgeç", null).show()
++    }
++    /** Namaz sorusu açık gelir; bildirim izni yoksa bir kez istenir. Önünde başka pencere varken sorulmaz. */
++    private fun soruIzni() { val pr = getSharedPreferences("soru", MODE_PRIVATE)
++        if (Build.VERSION.SDK_INT < 33 || !NamazSor.acik(this) || pr.getBoolean("izinIstendi", false) || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
++        kaydir.postDelayed({ if (!isDestroyed && !duraklatildi && hasWindowFocus() && !pr.getBoolean("izinIstendi", false)) { pr.edit().putBoolean("izinIstendi", true).commit(); bildirimSoruldu = true; bildirimIzni.launch(android.Manifest.permission.POST_NOTIFICATIONS) } }, 1200) }
+     private fun uygula() = arka.execute {
+         if (st.hedef != Store.HEDEF_ANA) KilitParallax.sahiplen(this)
+         val ok = runCatching { Degistirici.uygula(this, false, true) }.isSuccess
+@@ -3222,8 +3255,9 @@ class MainActivity : AppCompatActivity() {
+         satir(g1, "🔄", "Otomatik değiştir", anahtar(st.aktif) { st.aktif = it; Degistirici.zamanla(this) })
+         satir(g1, "⏱️", "Sıklık", deger(SIKLIK_AD[SIKLIK.indexOf(st.aralikDk).let { if (it < 0) 2 else it }])) {
+             secDialog("Değişim sıklığı", SIKLIK_AD, SIKLIK.indexOf(st.aralikDk)) { st.aralikDk = SIKLIK[it]; Degistirici.zamanla(this); yenile() } }
+-        satir(g1, "📱", "Nereye uygulansın", deger(HEDEF_AD[st.hedef.coerceIn(0, 2)]), true) {
++        satir(g1, "📱", "Nereye uygulansın", deger(HEDEF_AD[st.hedef.coerceIn(0, 2)])) {
+             secDialog("Nereye uygulansın", HEDEF_AD, st.hedef) { st.hedef = it; yenile() } }
++        satir(g1, "🧹", "Kilit ekranını bırak", deger(if (Degistirici.birakildi(this)) "Bırakıldı" else ""), true) { kilidiBirak() }
+         ekle(g1, 0)
+         bolum("Kilit ekranı görünümü")
+         val lk = LinearLayout(this); temaKutu = lk
