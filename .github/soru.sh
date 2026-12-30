@@ -12,6 +12,7 @@ icer(){ case "$(bil)" in *"$2"*) echo "TAMAM $1";; *) echo "HATA $1: '$2' yok; o
 ustte(){ adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity" | grep -c SoruEkrani; }
 perde(){ adb shell cmd statusbar expand-notifications; sleep 3; }
 ev(){ adb shell cmd statusbar collapse; adb shell input keyevent 3; sleep 2; }
+adb shell cmd alarm set-time "$(TZ=Europe/Istanbul date -d 11:00 +%s)000"; sleep 3 # gece koşarsa eski sorular birikmesin
 yazx $K ""; yazx $S ""
 ac --ei uiTema 5 --ei sayfa 0
 # 1. Kısayollar
