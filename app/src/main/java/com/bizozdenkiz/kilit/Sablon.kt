@@ -45,6 +45,8 @@ class Sablon private constructor(private val ctx: Context, val no: Int, val d: J
     val gen = d.getInt("W").toFloat(); val boy = d.getInt("H").toFloat()
     /** Şablona basılı gelen sabit yazılar: görselden silinir (.github/yazi_sil.py), seçili yazı tipiyle çizilir. */
     val sabit: JSONArray by lazy { runCatching { JSONArray(ctx.assets.open("tema/sabit.json").bufferedReader().readText()).getJSONArray(no) }.getOrDefault(JSONArray()) }
+    /** Kaza düğmesi açıkken Kıble satırı dört düğmeli çizilir. */
+    val dortlu: DortluSatir? by lazy { runCatching { DortluSatir(JSONArray(ctx.assets.open("tema/dort.json").bufferedReader().readText()).getJSONObject(no)) }.getOrNull() }
     fun renk(ad: String) = Color.parseColor("#" + d.getString(ad))
     private val resimler = HashMap<String, Bitmap?>()
     fun resim(ek: String): Bitmap? = resimler.getOrPut(ek) { runCatching { varlikAc(ctx, "tema/t$no$ek").use { BitmapFactory.decodeStream(it) } }.getOrNull() }
@@ -62,13 +64,18 @@ private fun JSONArray.kutu() = RectF(f(0), f(1), f(2), f(3))
 
 /** Şablon ana ekranı: görselin üstüne canlı vakitler, geri sayım ve gezen vurgu çizilir. */
 @SuppressLint("ViewConstructor")
-class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, private val sure: String, private val dokun: (Int) -> Unit) : View(ctx) {
+class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, private val sure: String, private val kaza: Boolean, private val dokun: (Int) -> Unit) : View(ctx) {
+    private val dl = if (kaza) s.dortlu?.takeIf { s.resim("_dort.jpg") != null } else null
+    private val kilit = Kaza.kilitli(ctx); private val borc = if (dl != null && Kaza.sayiGoster(ctx)) Kaza.ozet(ctx).toplam else 0
+    private val boy get() = s.boy - (dl?.kis ?: 0f)
+    /** Satırın altındaki her şey, küçülen satır kadar yukarı kayar. */
+    private fun yk(y: Float) = if (dl != null && y >= dl.alt) y - dl.kis else y
     /** Durum çubuğu yüksekliği (px): şablon bu kadar aşağı kayar, üstü görselin ilk satırının yumuşatılmış devamıyla dolar. */
     var ust = 0; set(v) { if (field != v) { field = v; requestLayout(); invalidate() } }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { fontFeatureSettings = Yazi.ESIT_RAKAM }
     private val olcek get() = width / s.gen
     private fun kay(k: Float) = max(0f, ust / k - 26f)
-    override fun onMeasure(w: Int, h: Int) { val g = MeasureSpec.getSize(w); val k = g / s.gen; setMeasuredDimension(g, ((s.boy + kay(k)) * k).toInt()) }
+    override fun onMeasure(w: Int, h: Int) { val g = MeasureSpec.getSize(w); val k = g / s.gen; setMeasuredDimension(g, ((boy + kay(k)) * k).toInt()) }
 
     private fun yaz(c: Canvas, m: String, x: Float, y: Float, boy: Float, kalinlik: Int, hiza: String, renk: Int, enCok: Float): Float {
         p.shader = null; p.style = Paint.Style.FILL; p.typeface = Yazi.tf(context, kalinlik, boy); p.color = renk; p.textSize = boy
@@ -84,7 +91,12 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
         c.save(); c.scale(k, k)
         p.shader = null; p.colorFilter = null; p.color = Color.WHITE
         if (o > 0f) c.drawBitmap(tepe(b, (o * kb).toInt().coerceAtLeast(8)), null, RectF(0f, 0f, s.gen, o + 1f), p)
-        c.translate(0f, o); c.drawBitmap(b, null, RectF(0f, 0f, s.gen, s.boy), p)
+        c.translate(0f, o)
+        if (dl == null) c.drawBitmap(b, null, RectF(0f, 0f, s.gen, s.boy), p) else {
+            val u = (dl.ust * kb).toInt(); val a = (dl.alt * kb).toInt(); val dy = dl.alt - dl.kis
+            c.drawBitmap(b, Rect(0, 0, b.width, u + 1), RectF(0f, 0f, s.gen, (u + 1) / kb), p)
+            c.drawBitmap(b, Rect(0, a, b.width, b.height), RectF(0f, dy - .5f, s.gen, boy), p)
+            c.drawBitmap(s.resim("_dort.jpg")!!, null, RectF(0f, dl.ust, s.gen, dy), p) }
         val simdi = Calendar.getInstance(); val sn = Vakit.sonraki(context, simdi); val (oran, kalan) = WidgetCizim.sure(context, sn, simdi); val ks = kalan / 1000
         s.d.optJSONArray("halka")?.let { h -> // ilerleme yayı
             p.style = Paint.Style.STROKE; p.strokeWidth = 7f; p.strokeCap = Paint.Cap.ROUND; p.color = Color.parseColor("#" + h.getString(3))
@@ -99,10 +111,16 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
             val m = when (ad) { "baslik" -> "Huzur Vakti"; "konum" -> Vakit.yerAdi(context); "ad" -> sn.ad; "saat" -> sn.saat; "tum" -> "Tüm vakitler"; "sure" -> sure
                 else -> "%02d:%02d:%02d".format(ks / 3600, ks / 60 % 60, ks % 60) }
             val r = Color.parseColor("#" + y.getString("r"))
-            val g = yaz(c, m, y.f("x") + if (ad == "konum") 12f else 0f, y.f("y"), y.f("b"), y.getInt("w"), y.getString("h"), r, y.f("m"))
+            val g = yaz(c, m, y.f("x") + if (ad == "konum") 12f else 0f, yk(y.f("y")), y.f("b"), y.getInt("w"), y.getString("h"), r, y.f("m"))
             if (ad == "konum") igne(c, y.f("x") - g / 2f - 8f, y.f("y"), r)
         }
-        for (i in 0 until s.sabit.length()) { val y = s.sabit.getJSONArray(i); yaz(c, y.getString(5), y.f(7), y.f(8), y.f(9), 600, y.getString(6), Color.parseColor("#" + y.getString(10)), y.f(3) - y.f(1)) }
+        for (i in 0 until s.sabit.length()) { val y = s.sabit.getJSONArray(i); val ti = if (dl == null) -1 else DUGME.indexOf(y.getString(5))
+            if (ti >= 0) { yaz(c, y.getString(5), dl!!.x(ti, y.f(7)), dl.y(y.f(8)), DUGME_YAZI, 650, "c", Color.parseColor("#" + y.getString(10)), dl.kutu[ti].let { it[2] - it[0] } * .86f)
+                if (ti == 2) { val q = dl.kutu[3]; val x = (q[0] + q[2]) / 2; val ky = dl.y(y.f(8)); yaz(c, "Kaza Namazı", x, ky, DUGME_YAZI, 650, "c", Color.parseColor("#" + y.getString(10)), (q[2] - q[0]) * .86f)
+                    Kaza.simge(c, x, q[1] + (ky - DUGME_YAZI * .5f - q[1]) * .56f, (ky - DUGME_YAZI * .5f - q[1]) * .74f / 120f, KAZA_RENK[s.no], kilit)
+                    borc.let { n -> if (n > 0) { val m = if (n > 999) "999+" else "$n"; p.typeface = Yazi.tf(context, 700); p.textSize = 22f; val g = max(34f, p.measureText(m) + 18f); p.color = Kaza.KIRMIZI; c.drawRoundRect(RectF(q[2] - g - 6f, q[1] + 6f, q[2] - 6f, q[1] + 40f), 17f, 17f, p); yaz(c, m, q[2] - 6f - g / 2, q[1] + 23f, 22f, 700, "c", Color.WHITE, g) } } }
+                continue }
+            yaz(c, y.getString(5), y.f(7), yk(y.f(8)), y.f(9), 600, y.getString(6), Color.parseColor("#" + y.getString(10)), y.f(3) - y.f(1)) }
         // Altı vakit: sıradakinin kutusu vurgulu
         val vk = s.d.getJSONArray("vakit"); val ya = s.d.getJSONArray("yama").kutu(); val a3 = vk.getJSONObject(3).getJSONArray("h").kutu(); val hz = s.d.getString("hiza")
         val sb = vk.getJSONObject(sn.i).getJSONArray("h").kutu(); p.color = Color.WHITE
@@ -111,7 +129,7 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
             if (sec || i == 3) simge(c, "_i$i.webp", ik.f(0), ik.f(1), s.renk(if (sec) "iks" else "ik"), kb)
             yaz(c, Vakit.ADLAR[i], v.f("x"), v.f("ya"), s.d.f("bAd"), 600, hz, r, 130f); yaz(c, sn.gun.v[i], v.f("x"), v.f("ys"), s.d.f("bSaat"), 600, hz, r, 130f) }
         // Görselin altı sayfa zeminine karışır
-        p.shader = LinearGradient(0f, s.boy - 22f, 0f, s.boy, zemin and 0x00FFFFFF, zemin, Shader.TileMode.CLAMP); c.drawRect(0f, s.boy - 22f, s.gen, s.boy + 1f, p); p.shader = null
+        p.shader = LinearGradient(0f, boy - 22f, 0f, boy, zemin and 0x00FFFFFF, zemin, Shader.TileMode.CLAMP); c.drawRect(0f, boy - 22f, s.gen, boy + 1f, p); p.shader = null
         c.restore()
         contentDescription = "Sıradaki vakit ${sn.ad}, ${sn.saat}"
         postInvalidateDelayed(1000L - System.currentTimeMillis() % 1000L)
@@ -131,10 +149,13 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) { MotionEvent.ACTION_DOWN -> { bx = e.x; by = e.y }
             MotionEvent.ACTION_UP -> if (hypot(e.x - bx, e.y - by) < 24 * resources.displayMetrics.density) { val k = olcek; val x = e.x / k; val y = e.y / k - kay(k); val a = s.d.getJSONArray("dokun")
-                for (i in 0 until a.length()) if (a.getJSONArray(i).kutu().contains(x, y)) { playSoundEffect(android.view.SoundEffectConstants.CLICK); performClick(); dokun(i); break } } }
+                if (dl != null) for (i in 0..3) if (dl.kutu[i].let { RectF(it[0], it[1], it[2], it[3]) }.contains(x, y)) { playSoundEffect(android.view.SoundEffectConstants.CLICK); performClick(); dokun(if (i == 3) KAZA else i + 1); return true }
+                for (i in 0 until a.length()) if ((dl == null || i !in 1..3) && a.getJSONArray(i).kutu().let { RectF(it.left, yk(it.top), it.right, yk(it.bottom)) }.contains(x, y)) { playSoundEffect(android.view.SoundEffectConstants.CLICK); performClick(); dokun(i); break } } }
         return true
     }
     override fun performClick(): Boolean = super.performClick()
+    companion object { const val KAZA = 7; private const val DUGME_YAZI = 27.5f; private val DUGME = listOf("Kıble", "Zikirmatik", "Widget")
+        private val KAZA_RENK = intArrayOf(0xFF446B50.toInt(), 0xFF9A4A66.toInt(), 0xFF2A7388.toInt(), 0xFF66743C.toInt(), 0xFF5B5AA6.toInt()) }
 }
 
 /** Şablonun alt menüsü: görsel zemin, çizgi simgeler ve seçili sayfanın kemer biçimli vurgusu. */

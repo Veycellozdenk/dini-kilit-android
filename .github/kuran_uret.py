@@ -51,6 +51,8 @@ print('Kur\'an verisi hazır:', len(out) - 1, 'satır')
 import subprocess, sys
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'numpy', 'opencv-python-headless'], check=True)
 subprocess.run([sys.executable, '.github/yazi_sil.py'], check=True)
+# Kaza düğmesi açıkken kullanılan dört düğmeli satır
+subprocess.run([sys.executable, '.github/dortlu_satir.py'], check=True)
 # Hazır görseller APK'ya WebP olarak girer
 subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'pillow'], check=True)
 subprocess.run([sys.executable, '.github/webp_yap.py', 'app/src/main/assets/foto', 'app/src/main/assets/tema'], check=True)

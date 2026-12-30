@@ -37,7 +37,7 @@ private fun saydam(renk: Int, a: Int) = (renk and 0x00FFFFFF) or (a shl 24)
 /** Çizgi simgeler (emoji yerine). */
 object Simge {
     const val EV = 0; const val GORSEL = 1; const val KITAP = 2; const val VAKIT = 3; const val AYAR = 4; const val KIBLE = 5; const val ZIKIR = 6; const val WIDGET = 7
-    const val YAZI = 8; const val AY = 9; const val KARISTIR = 10
+    const val YAZI = 8; const val AY = 9; const val KARISTIR = 10; const val KAZA = 11
     fun ciz(c: Canvas, ad: Int, x: Float, y: Float, r: Float, renk: Int) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = renk; style = Paint.Style.STROKE; strokeWidth = r * .16f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         fun yol(vararg n: Float, kapa: Boolean = false) { val q = Path(); for (i in n.indices step 2) if (i == 0) q.moveTo(x + n[0] * r, y + n[1] * r) else q.lineTo(x + n[i] * r, y + n[i + 1] * r); if (kapa) q.close(); c.drawPath(q, p) }
@@ -55,6 +55,7 @@ object Simge {
             WIDGET -> { kutu(-.78f, -.78f, -.1f, -.1f, .14f); kutu(.12f, -.78f, .78f, -.1f, .14f); kutu(-.78f, .12f, -.1f, .78f, .14f); kutu(.12f, .12f, .78f, .78f, .14f) }
             YAZI -> { yol(-.7f, .72f, -.6f, .3f, .4f, -.7f, .7f, -.4f, -.3f, .6f, -.7f, .72f); yol(.2f, -.5f, .5f, -.2f) }
             AY -> { val h = Path().apply { addCircle(x - r * .06f, y, r * .76f, Path.Direction.CW) }; val k = Path().apply { addCircle(x + r * .34f, y - r * .22f, r * .62f, Path.Direction.CW) }; h.op(k, Path.Op.DIFFERENCE); c.drawPath(h, p) }
+            KAZA -> { kutu(-.78f, -.62f, .78f, .8f, .2f); yol(-.78f, -.2f, .78f, -.2f); yol(-.36f, -.84f, -.36f, -.46f); yol(.36f, -.84f, .36f, -.46f); yol(-.3f, .3f, -.06f, .53f, .36f, .05f) }
             KARISTIR -> { yol(-.8f, -.42f, -.4f, -.42f, .35f, .42f, .8f, .42f); yol(-.8f, .42f, -.4f, .42f, -.18f, .18f); yol(.12f, -.18f, .35f, -.42f, .8f, -.42f); yol(.58f, -.66f, .82f, -.42f, .58f, -.18f); yol(.58f, .18f, .82f, .42f, .58f, .66f) }
         }
     }
@@ -178,11 +179,11 @@ class YanaKaydir(ctx: Context, private val oldu: (Int) -> Unit) : FrameLayout(ct
 
 /**
  * Bir temanın ana sayfa gövdesi. Etkinlikten yalnız [veri] ve [git] ile haberleşir.
- * [git] hedefleri sayfa numaraları: 1 Görseller, 4 Vakitler, 6 Kur'an'a devam, 7 Kıble, 8 Zikirmatik, 9 Widget.
+ * [git] hedefleri sayfa numaraları: 1 Görseller, 4 Vakitler, 6 Kur'an'a devam, 7 Kıble, 8 Zikirmatik, 9 Widget, 17 Kaza namazı.
  */
 @SuppressLint("SetTextI18n")
 class TemaAna(private val ctx: Context, private val no: Int, private val veri: Veri, private val simdi: () -> Calendar = { Calendar.getInstance() }, private val git: (Int) -> Unit) {
-    class Veri(val kibleAci: Float, val zikir: String, val sure: String, val ayet: (Calendar, Int) -> Soz?, val foto: (ImageView) -> Unit, val ustBosluk: Int, val ekranBoy: Int, val ayetAc: (String) -> Unit, val yenile: () -> Unit)
+    class Veri(val kibleAci: Float, val zikir: String, val sure: String, val ayet: (Calendar, Int) -> Soz?, val foto: (ImageView) -> Unit, val ustBosluk: Int, val ekranBoy: Int, val ayetAc: (String) -> Unit, val yenile: () -> Unit, val kaza: String?)
     private val d = ctx.resources.displayMetrics.density
     private fun px(v: Number) = (v.toFloat() * d).roundToInt()
     private var sn = Vakit.sonraki(ctx, simdi())
@@ -234,6 +235,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
         kok.addView(tus(y, 4, "Vakitler: " + (0..5).joinToString { "${Vakit.ADLAR[it]} ${sn.gun.v[it]}" }), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = px(14) }); y.minimumHeight = px(210); tikler += { y.invalidate() }
         kok.addView(yatay().apply { listOf(Triple("Kıble $aci", 7, Simge.KIBLE), Triple("Zikir", 8, Simge.ZIKIR), Triple("Kur'an", 6, Simge.KITAP)).forEachIndexed { j, (ad, h, s) ->
             addView(tus(yatay().apply { gravity = Gravity.CENTER; background = sekil(0x4D1A0F3D, 24, 0x66FFFFFF); addView(Simge.gorunum(ctx, s, Color.WHITE), LinearLayout.LayoutParams(px(18), px(18)).apply { marginEnd = px(6) }); addView(yazi(ad, 14f, Color.WHITE, 600)) }, h, ad), LinearLayout.LayoutParams(0, px(48), if (j == 0) 1.25f else 1f).apply { if (j > 0) marginStart = px(8) }) } }, lp(ust = 14))
+        veri.kaza?.let { kz -> kok.addView(tus(yatay().apply { gravity = Gravity.CENTER; background = sekil(0x4D1A0F3D, 24, 0x66FFFFFF); addView(Simge.gorunum(ctx, Simge.KAZA, Color.WHITE), LinearLayout.LayoutParams(px(18), px(18)).apply { marginEnd = px(8) }); addView(yazi("Kaza namazı · $kz", 14f, Color.WHITE, 600)) }, 17), lp(h = px(48), ust = 8)) }
         return dikey().apply { addView(kok, lp()); ayetKutu(Color.WHITE, 0xFFCFC6F0.toInt(), 18f, true)?.let { addView(it, lp(ust = 6, yan = 24)) } }
     }
 
@@ -249,6 +251,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
             addView(dikey().apply { addView(yazi(Vakit.ADLAR[i], 14.5f, if (sec) T else gri, 550)); addView(yazi(sn.gun.v[i], 24f, if (sec) T else Color.WHITE, 650).apply { setPadding(0, px(4), 0, 0) }) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) } }.also { tus(it, 4) }, lp(ust = 16))
         addView(yatay().apply { listOf(Triple("Kıble", aci, 7), Triple("Zikir", veri.zikir, 8), Triple("Kur'an", veri.sure, 6)).forEachIndexed { j, (ad, dg, h) ->
             addView(tus(dikey(true).apply { gravity = Gravity.CENTER; setPadding(px(10), 0, px(10), 0); background = sekil(0xFF121214.toInt(), 36, 0xFF3A3A40.toInt()); addView(yazi(ad, 13f, gri, 500, true)); addView(yazi(dg, 16f, Color.WHITE, 650, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, px(4), 0, 0) }) }, h), LinearLayout.LayoutParams(0, px(68), 1f).apply { if (j > 0) marginStart = px(10) }) } }, lp(ust = 20))
+        veri.kaza?.let { kz -> addView(tus(yatay().apply { setPadding(px(22), 0, px(22), 0); background = sekil(0xFF121214.toInt(), 30, 0xFF3A3A40.toInt()); addView(yazi("Kaza namazı", 15f, Color.WHITE, 650), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(yazi("$kz  ›", 15f, T, 600)) }, 17), lp(h = px(56), ust = 10)) }
         ayetKutu(0xFFEDEDEF.toInt(), 0xFFA8A8AE.toInt(), 17f, true)?.let { addView(it, lp(ust = 26, yan = 6)) }
     }
 
@@ -269,7 +272,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
             cz.addView(yatay().apply { setPadding(px(36), 0, 0, 0); addView(yazi(Vakit.ADLAR[i], sp, rn, kl), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(yazi(sn.gun.v[i], sp, rn, kl)) }, LinearLayout.LayoutParams(MATCH_PARENT, px(56))) }
         tikler += { cz.invalidate() }; addView(tus(cz, 4), lp(ust = 14))
         addView(yazi(listOf(Vakit.yerAdi(ctx), hicri).filter { it.isNotBlank() }.joinToString("  ·  "), 15f, gri, 500), lp(ust = 16))
-        listOf(Triple("Kıble", aci, 7), Triple("Zikirmatik", veri.zikir, 8), Triple("Kur'an", veri.sure, 6)).forEachIndexed { j, (ad, dg, h) ->
+        (listOf(Triple("Kıble", aci, 7), Triple("Zikirmatik", veri.zikir, 8), Triple("Kur'an", veri.sure, 6)) + listOfNotNull(veri.kaza?.let { Triple("Kaza namazı", it, 17) })).forEachIndexed { j, (ad, dg, h) ->
             addView(View(ctx).apply { setBackgroundColor(0xFF242428.toInt()) }, lp(h = max(1, px(1)), ust = if (j == 0) 18 else 0))
             addView(tus(yatay().apply { addView(yazi(ad, 19f, Color.WHITE, 600), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(yazi("$dg  ›", 17f, gri, 500)) }, h), lp(h = px(58))) }
         ayetKutu(Color.WHITE, gri, 20f, false)?.let { addView(it, lp(ust = 20)) }
@@ -277,9 +280,9 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
 
     // ---------- 3 · Mozaik ----------
     private val KUTULAR = linkedMapOf("vakit" to listOf("3x2", "2x2", "4x2"), "kible" to listOf("1x1", "2x1"), "zikir" to listOf("1x1", "2x1"), "vakitler" to listOf("2x2", "4x1", "4x2"),
-        "kilit" to listOf("2x3", "2x2", "4x2"), "kuran" to listOf("2x1", "4x1"), "ayet" to listOf("4x1", "4x2", "2x2"), "widget" to listOf("1x1", "2x1"))
-    private val KUTU_AD = mapOf("vakit" to "Sıradaki vakit", "kible" to "Kıble", "zikir" to "Zikirmatik", "vakitler" to "Vakitler", "kilit" to "Kilit ekranım", "kuran" to "Kur'an", "ayet" to "Günün ayeti", "widget" to "Widget")
-    private val ILK = "vakit:3x2,kible:1x1,zikir:1x1,vakitler:2x2,kilit:2x3,kuran:2x1,ayet:4x1"
+        "kilit" to listOf("2x3", "2x2", "4x2"), "kuran" to listOf("2x1", "4x1"), "ayet" to listOf("4x1", "4x2", "2x2"), "widget" to listOf("1x1", "2x1"), "kaza" to listOf("4x1", "2x1", "1x1"))
+    private val KUTU_AD = mapOf("vakit" to "Sıradaki vakit", "kible" to "Kıble", "zikir" to "Zikirmatik", "vakitler" to "Vakitler", "kilit" to "Kilit ekranım", "kuran" to "Kur'an", "ayet" to "Günün ayeti", "widget" to "Widget", "kaza" to "Kaza namazı")
+    private val ILK = "vakit:3x2,kible:1x1,zikir:1x1,vakitler:2x2,kilit:2x3,kuran:2x1,kaza:4x1,ayet:4x1"
     private val mz get() = ctx.getSharedPreferences("mozaik", Context.MODE_PRIVATE)
     private fun oku(): MutableList<Pair<String, String>> { fun coz(s: String) = s.split(',').mapNotNull { val a = it.split(':'); if (a.size == 2 && KUTULAR[a[0]]?.contains(a[1]) == true) a[0] to a[1] else null }.distinctBy { it.first }.toMutableList()
         return coz(mz.getString("duzen", ILK)!!).ifEmpty { coz(ILK) } }
@@ -299,6 +302,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
                 "kible" -> { hedef = 7; kucuk(Simge.KIBLE, if (en == 1) aci else "$aci ${YON[Math.round(veri.kibleAci / 45f) % 8]}", "Kıble") }
                 "zikir" -> { hedef = 8; kucuk(Simge.ZIKIR, veri.zikir, if (en == 1) "Zikir" else "Zikirmatik") }
                 "kuran" -> { hedef = 6; kucuk(Simge.KITAP, veri.sure + if (en > 2) " Sûresi" else "", if (en > 2) "Kur'an okumaya devam et" else "Kur'an") }
+                "kaza" -> { hedef = 17; kucuk(Simge.KAZA, veri.kaza ?: "", if (en == 1) "Kaza" else "Kaza namazı") }
                 "widget" -> { hedef = 9; kucuk(Simge.WIDGET, if (en == 1) "Ekle" else "Ana ekrana ekle", "Widget") }
                 "vakitler" -> if (en == 2) { ic.setPadding(px(14), px(8), px(14), px(8)); for (i in 0 until 6) { val sec = i == sn.i; val rn = if (sec) mor else koyu; ic.addView(yatay().apply { addView(yazi(Vakit.ADLAR[i], 15.5f, rn, if (sec) 800 else 500), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(yazi(sn.gun.v[i], 15.5f, rn, if (sec) 800 else 600)) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)) } }
                     else { ic.setPadding(px(8), px(8), px(8), px(8)); val sat = if (boy == 1) 1 else 2; for (s in 0 until sat) ic.addView(yatay().apply { for (i in s * 6 / sat until (s + 1) * 6 / sat) { val sec = i == sn.i
@@ -312,7 +316,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
             kok.addView(yatay().apply { addView(dikey().apply { addView(yazi(if (duzenle) "Kutuları düzenle" else if (simdi().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) "Hayırlı cumalar" else "Huzur Vakti", 26f, koyu, 800)); addView(tus(yazi(if (duzenle) "Yeri, boyu ve hangilerinin görüneceği" else "${Vakit.yerAdi(ctx)} · $hicri", 14f, soluk, 500).apply { setPadding(0, px(5), 0, 0) }, 4)) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                 addView(yazi(if (duzenle) "Bitti" else "Düzenle", 15f, if (duzenle) Color.WHITE else mor, 700, true).apply { background = sekil(if (duzenle) mor else 0xF2FFFFFF.toInt(), 22); setPadding(px(18), 0, px(18), 0); setOnClickListener { duzenle = !duzenle; duzenleniyor = duzenle; ciz() } }, LinearLayout.LayoutParams(WRAP_CONTENT, px(44))) })
             val m = MozaikKap(ctx, 4, px(10), 1.06f).apply { clipChildren = false }; kok.addView(m, lp(ust = 16))
-            l.forEachIndexed { i, (id, b) -> val (en, boy) = b.split('x').map { it.toInt() }; val f = kutu(id, en, boy) as FrameLayout
+            l.forEachIndexed { i, (id, b) -> if (id == "kaza" && veri.kaza == null) return@forEachIndexed; val (en, boy) = b.split('x').map { it.toInt() }; val f = kutu(id, en, boy) as FrameLayout
                 if (duzenle) { fun s(y: List<Pair<String, String>>) { kaydet(y); ciz() }
                     val pn = dikey(true).apply { gravity = Gravity.CENTER; background = sekil(0x8C1D1B3A.toInt(), 24); isClickable = true }; val ad = KUTU_AD[id]
                     val dg = listOf<Triple<String, String, () -> Unit>>(Triple("‹", "$ad: öne al", { if (i > 0) s(l.toMutableList().apply { add(i - 1, removeAt(i)) }) }), Triple("›", "$ad: sona al", { if (i < l.size - 1) s(l.toMutableList().apply { add(i + 1, removeAt(i)) }) }),
@@ -320,7 +324,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
                     for (r in dg.chunked(if (en == 1 || boy > 1 && en == 2) 2 else 4)) pn.addView(LinearLayout(ctx).apply { r.forEach { (y, a, t) -> addView(yazi(y, 20f, koyu, 700, true).apply { contentDescription = a; background = sekil(0xF2FFFFFF.toInt(), 18); setOnClickListener { t() } }, LinearLayout.LayoutParams(px(37), px(37)).apply { setMargins(px(1.5f), px(1.5f), px(1.5f), px(1.5f)) }) } }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
                     f.addView(pn, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
                 m.koy(f, en, boy) }
-            if (duzenle) { val gizli = KUTULAR.keys.filter { k -> l.none { it.first == k } }
+            if (duzenle) { val gizli = KUTULAR.keys.filter { k -> l.none { it.first == k } && (k != "kaza" || veri.kaza != null) }
                 if (gizli.isNotEmpty()) { kok.addView(yazi("Eklenebilecek kutular", 16f, koyu, 700), lp(ust = 20)); gizli.chunked(2).forEach { r -> kok.addView(LinearLayout(ctx).apply { r.forEachIndexed { j, id -> addView(yazi("+ ${KUTU_AD[id]}", 15f, mor, 700, true).apply { background = sekil(0xF2FFFFFF.toInt(), 22); setOnClickListener { kaydet(l + (id to KUTULAR[id]!![0])); ciz() } }, LinearLayout.LayoutParams(0, px(48), 1f).apply { if (j > 0) marginStart = px(10) }) }; if (r.size == 1) addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f)) }, lp(ust = 10)) } }
                 kok.addView(yazi("İlk düzene dön", 15f, soluk, 650, true).apply { minHeight = px(48); setOnClickListener { mz.edit().remove("duzen").apply(); ciz() } }, lp(ust = 12)) } }
         ciz(); return kok
