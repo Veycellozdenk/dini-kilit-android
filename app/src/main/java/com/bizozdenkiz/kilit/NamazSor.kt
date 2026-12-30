@@ -96,7 +96,9 @@ object NamazSor {
         n.setVisibility(if (gizli) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
         if (gizli) n.setPublicVersion(Notification.Builder(ctx, kanal).setSmallIcon(R.drawable.ic_ezan).setColor(0xFF1F6B4F.toInt()).setContentTitle("Huzur Vakti").setContentText("Yeni hatırlatma").build())
         dugmeler(ctx, o).forEach { (c, ad) -> n.addAction(Notification.Action.Builder(null, ad, PendingIntent.getBroadcast(ctx, kod + c, cevapNiyeti(ctx, o, c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()) }
-        if (tam && !gizli && tamEkran(ctx)) n.setFullScreenIntent(PendingIntent.getActivity(ctx, kod + 9, koy(Intent(ctx, SoruEkrani::class.java), o).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
+        // Ekran açıkken eklenirse, telefon bundan hemen sonra kapatıldığında Android ekranı yeniden yakıyor
+        val kapali = !ctx.getSystemService(android.os.PowerManager::class.java).isInteractive
+        if (tam && kapali && !gizli && tamEkran(ctx)) n.setFullScreenIntent(PendingIntent.getActivity(ctx, kod + 9, koy(Intent(ctx, SoruEkrani::class.java), o).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
         nm.notify(etiket(o.gun), 60 + o.i, n.build())
     } }
     private fun kanallar(nm: NotificationManager) {
