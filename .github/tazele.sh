@@ -34,3 +34,4 @@ adb shell wm dismiss-keyguard; sleep 1; ac --ez yabanciKilit true --ei sayfa 0; 
 adb shell wm dismiss-keyguard; sleep 1; ac --ez uygula true; sleep 10; durum "G2 Simdi uygula sonrasi"
 adb logcat -d | grep ' Konum' | tail -20
 cokme tazele
+[ -f .github/kisa ] || bash .github/konum.sh

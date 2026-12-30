@@ -10,92 +10,167 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Address
 import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
+import androidx.work.*
 import java.util.Calendar
 import java.util.Locale
-import java.util.concurrent.CountDownLatch
+import java.util.Optional
+import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+
+/** Diyanet'in ilçe listesi ve ilçelerin orta noktaları (assets/ilceler.tsv, .github/ilce_uret.py üretir). İl/ilçe bulmak için internet gerekmez. */
+object Ilceler {
+    /** [ad] görünen ilçe adı; [diyanetId] vakitleri kullanılan kayıt. Bazı merkez ilçeler Diyanet listesinde ayrı yer almaz, ilin kaydını kullanır ([ayri] false). */
+    class Ilce(val il: String, val ad: String, val enlem: Double, val boylam: Double, val diyanetIl: String, val diyanetAd: String, val diyanetId: String) {
+        val ayri get() = normal(ad) == normal(il) || diyanetAd != diyanetIl
+    }
+    private val TR = Locale("tr", "TR")
+    @Volatile private var liste: List<Ilce>? = null
+    /** Dosya: "#İl, merkez kaydı" satırı, altında o ilin ilçeleri (ad, enlem, boylam, Diyanet kaydı ve farklıysa Diyanet'teki adı). */
+    fun hepsi(ctx: Context): List<Ilce> = liste ?: ArrayList<Ilce>(1000).apply {
+        var il = ""; var merkez = ""
+        ctx.assets.open("ilceler.tsv").bufferedReader(Charsets.UTF_8).forEachLine { s -> val a = s.split('\t')
+            if (s.startsWith("#")) { il = a[0].drop(1); merkez = a[1]; add(Ilce(il, il, Double.NaN, Double.NaN, il.uppercase(TR), il.uppercase(TR), merkez)) }
+            else if (a.size >= 3) { val ayri = a.size > 3; val iu = il.uppercase(TR)
+                add(Ilce(il, a[0], a[1].toDouble(), a[2].toDouble(), iu, if (ayri) a.getOrNull(4) ?: a[0].uppercase(TR) else iu, if (ayri) a[3] else merkez)) } }
+    }.also { liste = it }
+
+    fun normal(s: String?): String = java.text.Normalizer.normalize((s ?: "").lowercase(TR).replace('ı', 'i'), java.text.Normalizer.Form.NFD).filter { it in 'a'..'z' }
+    private fun sirala(x: List<Pair<String, String>>): List<Pair<String, String>> { val c = java.text.Collator.getInstance(TR); return x.sortedWith { a, b -> c.compare(a.first, b.first) } }
+
+    fun iller(ctx: Context): List<String> = sirala(hepsi(ctx).map { it.diyanetIl }.distinct().map { it to it }).map { it.first }
+    /** İlin Diyanet kayıtları: ad ve numara. */
+    fun ilceler(ctx: Context, il: String): List<Pair<String, String>> = sirala(hepsi(ctx).filter { it.diyanetIl == il }.groupBy { it.diyanetId }
+        .map { (id, g) -> (if (g[0].diyanetAd == il) il else g[0].ad) to id })
+
+    fun uzaklik(i: Ilce, enlem: Double, boylam: Double): Float = if (i.enlem.isNaN()) Float.MAX_VALUE else FloatArray(1).also { Location.distanceBetween(enlem, boylam, i.enlem, i.boylam, it) }[0]
+    fun enYakin(ctx: Context, enlem: Double, boylam: Double, il: String? = null): Ilce? =
+        hepsi(ctx).filter { !it.enlem.isNaN() && (il == null || normal(it.il) == normal(il)) }.minByOrNull { uzaklik(it, enlem, boylam) }
+    /** Adres çözümleyicisinin il ve ilçe adından kayıt; il tutup ilçe adı tutmazsa o ilin en yakın ilçesi. */
+    fun adresten(ctx: Context, il: String?, ilceAdaylari: List<String>, enlem: Double, boylam: Double): Ilce? {
+        val ilde = hepsi(ctx).filter { !it.enlem.isNaN() && normal(it.il) == normal(il) }; if (ilde.isEmpty()) return null
+        return ilceAdaylari.firstNotNullOfOrNull { a -> val n = normal(a); if (n.isEmpty()) null else ilde.firstOrNull { normal(it.ad) == n || normal(it.diyanetAd) == n } } ?: enYakin(ctx, enlem, boylam, il)
+    }
+}
 
 /**
- * Otomatik konum: telefonun konumundan il/ilçe bulunur, Diyanet listesindeki ilçe seçilir.
- * Önce telefonun adres çözümleyicisi (Geocoder) denenir; yoksa ya da eşleşmezse en yakın il merkezi (assets/iller.tsv koordinatları) alınır.
+ * Otomatik konum: telefonun konumundan il/ilçe bulunur, o ilçenin Diyanet kaydı seçilir.
+ * İlçe önce telefonun adres çözümleyicisinden (Geocoder) alınır; cevap gelmezse orta noktası en yakın ilçe geçici olarak kullanılır ve kısa süre sonra yeniden denenir.
  */
 object Konum {
     private fun p(ctx: Context) = ctx.getSharedPreferences("vakit", Context.MODE_PRIVATE)
     fun otomatik(ctx: Context) = p(ctx).getBoolean("otoKonum", false)
-    fun otomatikAyarla(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("otoKonum", v).remove("otoYer").putLong("otoSon", 0L).apply()
+    /** Kullanıcı otomatik konumu hiç açıp kapatmadıysa ve ilçeyi elle seçmediyse false. */
+    fun secildi(ctx: Context) = p(ctx).contains("otoKonum")
+    fun otomatikAyarla(ctx: Context, v: Boolean) {
+        p(ctx).edit().putBoolean("otoKonum", v).putBoolean("otoHatirlatildi", true).remove("otoYer").remove("otoHata").remove("otoDurum").putLong("otoSon", 0L).apply(); zamanla(ctx) }
+    /** İzin verilmedi: karar silinir, izin sonradan telefon ayarlarından verilirse otomatik konum kendiliğinden açılır. */
+    fun izinYok(ctx: Context) { p(ctx).edit().remove("otoKonum").putString("otoHata", IZIN).apply(); zamanla(ctx) }
+    /** Eski sürümden kalan durum: "Her zaman izin ver" seçili ama uygulamadaki düğme kapalı. Bir kez sorulur. */
+    fun hatirlatilmali(ctx: Context) = secildi(ctx) && !otomatik(ctx) && arkaIzin(ctx) && !p(ctx).getBoolean("otoHatirlatildi", false)
+
+    const val KAPALI = "kapali"; const val IZIN = "izin"; const val YOK = "yok"; const val DISARI = "disari"
+    fun hata(ctx: Context): String? = p(ctx).getString("otoHata", null)
+    /** Son aramanın sonucu, saatiyle (Vakitler sayfasında görünür). */
+    fun durum(ctx: Context): String? = p(ctx).getString("otoDurum", null)?.let { d ->
+        "Son arama " + java.text.SimpleDateFormat("d MMMM HH:mm", Locale("tr")).format(java.util.Date(p(ctx).getLong("otoZaman", 0L))) + ": " + d }
+
     /** Uygulama kapalıyken (ekran açılınca) konum okunabilir mi? Android 10+ ayrı "Her zaman izin ver" ister. */
     fun arkaIzin(ctx: Context) = izinVar(ctx) && (Build.VERSION.SDK_INT < 29 || ctx.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED)
-    /** Servis ve saatlik işten çağrılır; ilçe değiştiyse true. */
+    /** Servis ve arka plan işinden çağrılır; ilçe değiştiyse true. */
     fun arkadaTazele(ctx: Context): Boolean {
         if (!otomatik(ctx) || !arkaIzin(ctx) || !zamaniGeldi(ctx)) return false
-        val eski = Vakit.ilceId(ctx); bul(ctx); return eski != Vakit.ilceId(ctx)
+        val eski = Vakit.ilceId(ctx) + Vakit.yerAdi(ctx); bul(ctx); return eski != Vakit.ilceId(ctx) + Vakit.yerAdi(ctx)
     }
+    /** Kilit resmi servisi çalışmasa da (yalnız widget kullanılıyor, otomatik değişim kapalı) konum yarım saatte bir yoklanır. */
+    fun zamanla(ctx: Context) { runCatching {
+        val w = WorkManager.getInstance(ctx)
+        if (otomatik(ctx)) w.enqueueUniquePeriodicWork("konum", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<KonumIsi>(30, TimeUnit.MINUTES).build())
+        else w.cancelUniqueWork("konum")
+    } }
     fun izinVar(ctx: Context) = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    /** Son otomatik denemeden bu yana yeterli süre geçtiyse true (uygulama her açıldığında konum sorulmasın). */
-    fun zamaniGeldi(ctx: Context) = System.currentTimeMillis() - p(ctx).getLong("otoSon", 0L) > 10 * 60_000L
+    fun acik(ctx: Context): Boolean = (ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager)?.let { lm ->
+        if (Build.VERSION.SDK_INT >= 28) lm.isLocationEnabled else runCatching { lm.getProviders(true).any { it != LocationManager.PASSIVE_PROVIDER } }.getOrDefault(false) } ?: false
+    /** Son otomatik denemeden bu yana yeterli süre geçtiyse true (uygulama her açıldığında konum sorulmasın). Konum kapalıydı ve açıldıysa beklenmez. */
+    fun zamaniGeldi(ctx: Context) = (hata(ctx) == KAPALI && acik(ctx)) || abs(System.currentTimeMillis() - p(ctx).getLong("otoSon", 0L)) > 10 * 60_000L
 
     @SuppressLint("MissingPermission")
     private fun konumAl(ctx: Context): Location? {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
         val saglayicilar = runCatching { lm.getProviders(true) }.getOrDefault(emptyList())
-        // Güncel konum (Android 11+), en çok 12 sn beklenir; olmazsa telefonun bildiği son konum.
+        // Güncel konum (Android 11+): bütün sağlayıcılara aynı anda sorulur, ilk gelen alınır. Tek tek beklenince ağ konumu kapalı telefonda süre boşa gidiyordu.
         if (Build.VERSION.SDK_INT >= 30) {
-            for (pr in listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).filter { it in saglayicilar }) {
-                var sonuc: Location? = null; val l = CountDownLatch(1)
-                runCatching { lm.getCurrentLocation(pr, null, ctx.mainExecutor) { sonuc = it; l.countDown() } }.onFailure { l.countDown() }
-                l.await(12, TimeUnit.SECONDS)
-                if (sonuc != null) return sonuc
-            }
+            val sira = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).filter { it in saglayicilar }
+            val gelen = LinkedBlockingQueue<Optional<Location>>(); val iptal = CancellationSignal()
+            sira.forEach { pr -> runCatching { lm.getCurrentLocation(pr, iptal, ctx.mainExecutor) { gelen.add(Optional.ofNullable(it)) } }.onFailure { gelen.add(Optional.empty()) } }
+            val son = SystemClock.elapsedRealtime() + 25_000L; var kalan = sira.size; var sonuc: Location? = null
+            while (kalan > 0 && sonuc == null) { val x = gelen.poll(son - SystemClock.elapsedRealtime(), TimeUnit.MILLISECONDS) ?: break; kalan--; sonuc = x.orElse(null) }
+            runCatching { iptal.cancel() }
+            if (sonuc != null) return sonuc
         }
-        return saglayicilar.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+        // Telefonun bildiği son konum: yeni ise alınır. Hiç ilçe bulunamadıysa bir günlük konum da kabul edilir.
+        val sinir = if (p(ctx).contains("otoYer")) 30 * 60_000L else 24 * 3600_000L
+        return saglayicilar.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+            .filter { SystemClock.elapsedRealtime() - it.elapsedRealtimeNanos / 1_000_000L < sinir }.maxByOrNull { it.elapsedRealtimeNanos }
     }
-
-    private fun normal(s: String?): String = (s ?: "").lowercase(Locale("tr")).replace('ı', 'i').replace('ş', 's').replace('ğ', 'g')
-        .replace('ü', 'u').replace('ö', 'o').replace('ç', 'c').replace("i\u0307", "i").replace(Regex("[^a-z]"), "")
-
-    /** En yakın il (iller.tsv: plaka, ad, enlem, boylam). */
-    private fun enYakinIl(ctx: Context, lat: Double, lon: Double): String? = runCatching {
-        ctx.assets.open("iller.tsv").bufferedReader(Charsets.UTF_8).readLines().mapNotNull { s -> s.split('\t').takeIf { it.size >= 4 } }
-            .minByOrNull { a -> val d = FloatArray(1); Location.distanceBetween(lat, lon, a[2].toDouble(), a[3].toDouble(), d); d[0] }?.get(1)
-    }.getOrNull()
+    /** Adres çözümleyicisi ağ yavaşken uzun sürebilir: en çok 8 saniye beklenir. */
+    @Suppress("DEPRECATION")
+    private fun adresAl(ctx: Context, loc: Location): Address? {
+        if (!Geocoder.isPresent()) return null
+        val gelen = LinkedBlockingQueue<Optional<Address>>()
+        Thread { gelen.add(Optional.ofNullable(runCatching { Geocoder(ctx, Locale("tr", "TR")).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull() }.getOrNull())) }.start()
+        return gelen.poll(8, TimeUnit.SECONDS)?.orElse(null)
+    }
 
     /** Konumu bulup ilçeyi kaydeder ve vakitleri indirir (arka planda çağrılmalı). Sonuç: kullanıcıya gösterilecek kısa yazı. */
-    @Suppress("DEPRECATION")
     @Synchronized fun bul(ctx: Context): String {
-        p(ctx).edit().putLong("otoSon", System.currentTimeMillis()).apply()
-        if (!izinVar(ctx)) return "Konum izni verilmedi"
+        val simdi = System.currentTimeMillis()
+        fun son(hata: String?, yazi: String, tekrarDk: Int = 10): String {
+            p(ctx).edit().putLong("otoSon", simdi - (10 - tekrarDk) * 60_000L).putLong("otoZaman", simdi).putString("otoDurum", yazi).putString("otoHata", hata).apply(); return yazi }
+        p(ctx).edit().putLong("otoSon", simdi).apply()
+        if (!izinVar(ctx)) return son(IZIN, "konum izni verilmedi")
+        if (!acik(ctx)) return son(KAPALI, "telefonun konumu kapalı", 1)
         val loc = konumAl(ctx)
         android.util.Log.i("Konum", "alinan: ${loc?.provider} ${loc?.latitude},${loc?.longitude} arka=${arkaIzin(ctx)}")
-        if (loc == null) { p(ctx).edit().putLong("otoSon", System.currentTimeMillis() - 9 * 60_000L).apply() // bir dakika sonra yeniden denenir
-            return "Konum alınamadı (konum kapalı olabilir)" }
+        if (loc == null) return son(YOK, "telefon konum bildirmedi, birazdan yeniden denenecek", 1)
         // Son bulunan yerden 2 km'den az uzaklaşıldıysa ilçe aynıdır: internet kullanılmaz.
         val yer = p(ctx).getString("otoYer", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
-        if (yer?.size == 2) { val d = FloatArray(1); Location.distanceBetween(yer[0], yer[1], loc.latitude, loc.longitude, d); if (d[0] < 2000f) return "Konum: ${Vakit.yerAdi(ctx)}" }
-        val adres = runCatching { if (Geocoder.isPresent()) Geocoder(ctx, Locale("tr", "TR")).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull() else null }.getOrNull()
+        if (yer?.size == 2) { val d = FloatArray(1); Location.distanceBetween(yer[0], yer[1], loc.latitude, loc.longitude, d); if (d[0] < 2000f) return son(null, "${Vakit.yerAdi(ctx)} bulundu") }
+        val adres = adresAl(ctx, loc)
         android.util.Log.i("Konum", "konum ${loc.latitude},${loc.longitude} il=${adres?.adminArea} ilce=${adres?.subAdminArea} yer=${adres?.locality}")
-        val iller = runCatching { Vakit.sehirler() }.getOrNull() ?: return "İnternete bağlanılamadı"
-        val ilAday = listOfNotNull(adres?.adminArea, enYakinIl(ctx, loc.latitude, loc.longitude))
-        val il = ilAday.firstNotNullOfOrNull { a -> iller.firstOrNull { normal(it.first) == normal(a) } } ?: return "İl bulunamadı"
-        val ilceler = runCatching { Vakit.ilceler(il.second) }.getOrNull() ?: return "İnternete bağlanılamadı"
-        val ilceAd = listOf(adres?.subAdminArea, adres?.locality, adres?.subLocality).filterNotNull()
-        val ilce = ilceAd.firstNotNullOfOrNull { a -> ilceler.firstOrNull { normal(it.first) == normal(a) } }
-            ?: ilceler.firstOrNull { normal(it.first) == normal(il.first) } ?: ilceler.first()
-        val eski = Vakit.ilceId(ctx)
+        val yakin = Ilceler.enYakin(ctx, loc.latitude, loc.longitude)
+        val disarida = if (adres?.countryCode != null) adres.countryCode != "TR" else yakin == null || Ilceler.uzaklik(yakin, loc.latitude, loc.longitude) > 60_000f
+        if (disarida) return son(DISARI, "Türkiye dışında görünüyorsunuz, ${Vakit.yerAdi(ctx)} vakitleri kaldı")
+        val adresten = if (adres == null) null else Ilceler.adresten(ctx, adres.adminArea, listOfNotNull(adres.subAdminArea, adres.locality, adres.subLocality), loc.latitude, loc.longitude)
+        val ilce = adresten ?: yakin ?: return son(YOK, "ilçe bulunamadı", 1)
         if (!otomatik(ctx)) return "Konum: ${Vakit.yerAdi(ctx)}" // bu sırada ilçe elle seçildi
-        if (eski != ilce.second) Vakit.yerKaydet(ctx, il.first, ilce.second, ilce.first)
-        p(ctx).edit().putString("otoYer", "${loc.latitude},${loc.longitude}").apply()
-        if (eski != ilce.second || System.currentTimeMillis() - Vakit.sonCekim(ctx) > 3 * 24 * 3600_000L) Vakit.cek(ctx)
+        val idDegisti = Vakit.ilceId(ctx) != ilce.diyanetId
+        Vakit.yerKaydet(ctx, ilce)
+        // Adres cevap vermediyse ilçe geçicidir: yer kaydedilmez, iki dakika sonra yeniden sorulur.
+        p(ctx).edit().apply { if (adresten != null) putString("otoYer", "${loc.latitude},${loc.longitude}") else remove("otoYer") }.apply()
+        val sonuc = son(null, "${Vakit.yerAdi(ctx)} bulundu" + if (adresten == null) " (yaklaşık)" else "", if (adresten != null) 10 else 2)
+        if (idDegisti || System.currentTimeMillis() - Vakit.sonCekim(ctx) > 3 * 24 * 3600_000L) Vakit.cek(ctx)
         Widgetlar.guncelle(ctx)
-        return "Konum: ${Vakit.yerAdi(ctx)}"
+        return sonuc
     }
+}
+
+/** Yarım saatte bir konum yoklaması; ilçe değiştiyse kilit resmi yeni vakitlerle basılır. */
+class KonumIsi(ctx: Context, w: WorkerParameters) : Worker(ctx, w) {
+    override fun doWork(): Result { val c = applicationContext
+        runCatching { if (Konum.arkadaTazele(c) && Degistirici.kilitResimli(c) && Store(c).hedef != Store.HEDEF_ANA && !Degistirici.baskasiAldi(c)) Degistirici.kilideBas(c, true) }
+        return Result.success() }
 }
 
 /** Ana ekran widget'ları: vakit widget'ı (altı başlangıç boyutu, hepsi boyutlanabilir; çizim WidgetCizim) ve ayet/hadis. */

@@ -25,7 +25,6 @@ import java.util.TimeZone
 object Vakit {
     val ADLAR = arrayOf("İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı")
     private const val API = "https://ezanvakti.emushaf.net"
-    private const val TR = "2" // Türkiye ülke kimliği
 
     class Gun(val tarih: String, val v: Array<String>, val hicri: String, val resmi: Boolean)
     class Sonraki(val i: Int, val ad: String, val saat: String, val kalanDk: Int, val gun: Gun)
@@ -36,10 +35,16 @@ object Vakit {
     fun sehirAdi(ctx: Context) = p(ctx).getString("sehirAd", "İSTANBUL")!!
     fun sonCekim(ctx: Context) = p(ctx).getLong("sonCekim", 0L)
 
-    fun yerKaydet(ctx: Context, sehirAd: String, ilceId: String, ilceAd: String) {
-        val ad = if (ilceAd.equals(sehirAd, true)) baslikHarf(sehirAd) else "${baslikHarf(ilceAd)}, ${baslikHarf(sehirAd)}"
-        p(ctx).edit().putString("ilceId", ilceId).putString("yerAd", ad).putString("sehirAd", sehirAd).remove("veri").putLong("sonCekim", 0L).apply()
-        onbellek = null
+    fun yerKaydet(ctx: Context, sehirAd: String, ilceId: String, ilceAd: String) = kaydet(ctx, sehirAd, ilceId, if (ilceAd.equals(sehirAd, true)) baslikHarf(sehirAd) else "${baslikHarf(ilceAd)}, ${baslikHarf(sehirAd)}", null)
+    /** Otomatik bulunan ilçe: gerçek adıyla görünür. Diyanet listesinde ayrı yer almıyorsa ilin vakitleri kullanılır ve bu not edilir. */
+    fun yerKaydet(ctx: Context, i: Ilceler.Ilce) = kaydet(ctx, i.diyanetIl, i.diyanetId, if (i.ad == i.il) i.il else "${i.ad}, ${i.il}",
+        if (i.ayri) null else "Diyanet listesinde ${i.ad} ayrı yer almaz; ${i.il} vakitleri gösterilir.")
+    fun yerNotu(ctx: Context): String? = p(ctx).getString("yerNot", null)
+    private fun kaydet(ctx: Context, sehirAd: String, ilceId: String, ad: String, not: String?) {
+        val ayni = ilceId == ilceId(ctx)
+        // Aynı Diyanet kaydı içinde yalnız ad değişirse inmiş vakitler korunur
+        p(ctx).edit().putString("ilceId", ilceId).putString("yerAd", ad).putString("yerNot", not).putString("sehirAd", sehirAd).apply { if (!ayni) { remove("veri"); putLong("sonCekim", 0L) } }.apply()
+        if (!ayni) onbellek = null
         Alarmlar.kur(ctx)
     }
 
@@ -140,7 +145,4 @@ object Vakit {
         val eski = System.currentTimeMillis() - sonCekim(ctx) > 3 * 24 * 3600_000L
         if (eski || kayitli(ctx)[tarihAnahtar(k)] == null) cek(ctx)
     }
-
-    fun sehirler(): List<Pair<String, String>> = JSONArray(getir("/sehirler/$TR")).let { a -> List(a.length()) { a.getJSONObject(it).let { o -> o.getString("SehirAdi") to o.getString("SehirID") } } }
-    fun ilceler(sehirId: String): List<Pair<String, String>> = JSONArray(getir("/ilceler/$sehirId")).let { a -> List(a.length()) { a.getJSONObject(it).let { o -> o.getString("IlceAdi") to o.getString("IlceID") } } }
 }

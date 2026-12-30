@@ -1003,7 +1003,7 @@ object Degistirici {
     }
 
     fun zamanla(ctx: Context) {
-        runCatching { alarmKur(ctx) }
+        runCatching { alarmKur(ctx) }; Konum.zamanla(ctx)
         val st = Store(ctx)
         val wmgr = WorkManager.getInstance(ctx)
         if (!st.aktif) { wmgr.cancelUniqueWork(IS); return }
@@ -1530,9 +1530,11 @@ class MainActivity : AppCompatActivity() {
         if (st.parallaxAcik) egimSensoru(this, sm)?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
         // Geri dönüldüğünde geri sayım ve kıble pusulası yeniden başlar
         if (duraklatildi && (sayfa == 0 || sayfa == 7 || sayfa == 9)) { duraklatildi = false; yenile() }
+        // İzin telefonun ayarlarından verildiyse (uygulamada hiç seçim yapılmadan) otomatik konum kendiliğinden açılır
+        if (!Konum.secildi(this) && Konum.izinVar(this)) Konum.otomatikAyarla(this, true)
         if (Konum.otomatik(this) && Konum.izinVar(this) && Konum.zamaniGeldi(this)) konumBul(false)
         uyariDenetle()
-        if (intent.action == Intent.ACTION_MAIN) guncelKalsinSor()
+        if (intent.action == Intent.ACTION_MAIN) { guncelKalsinSor(); otoHatirlat() }
         // Saat isteniyor ama canlı duvar kâğıdımız kurulu değilse kilit ekranında saat görünmez: her açılışta bir kez hatırlat.
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
         if (!canliSoruldu && !canli && !Degistirici.kilitResimli(this) && st.saatStili != Store.SAAT_YOK && !intent.hasExtra("tamEkranTema") && !intent.hasExtra("widgetTest") && !intent.hasExtra("secGorsel") && !intent.hasExtra("sayfa") && !intent.hasExtra("uiTema") && !intent.hasExtra("kilitSaati")) {
@@ -1548,7 +1550,10 @@ class MainActivity : AppCompatActivity() {
     private var duraklatildi = false
     override fun onPause() { duraklatildi = true; sm?.unregisterListener(dinleyici); kibleDurdur(); dinletDur(); sayac.removeCallbacksAndMessages(null); runCatching { Widgetlar.guncelle(applicationContext) }; super.onPause() }
     private val konumIzni = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
-        if (r.values.any { it }) { konumBul(true); arkaKonumIste() } else { akisBitti(); Konum.otomatikAyarla(this, false); Toast.makeText(this, "Konum izni verilmedi; konumu elle seçebilirsiniz", Toast.LENGTH_LONG).show(); yenile() } }
+        if (r.values.any { it }) { konumBul(true); arkaKonumIste() } else { akisBitti(); Konum.izinYok(this); yenile()
+            if (shouldShowRequestPermissionRationale(android.Manifest.permission.ACCESS_COARSE_LOCATION)) Toast.makeText(this, "Konum izni verilmedi; konumu elle seçebilirsiniz", Toast.LENGTH_LONG).show()
+            else AlertDialog.Builder(this).setTitle("Konum izni kapalı").setMessage("Telefon izin penceresini artık göstermiyor. Açılacak ekranda İzinler > Konum bölümünden \"Her zaman izin ver\" seçin; geri dönünce konum kendiliğinden bulunur.")
+                .setPositiveButton("Ayarları aç") { _, _ -> runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) } }.setNegativeButton("Sonra", null).show() } }
     private val arkaKonumIzni = registerForActivityResult(ActivityResultContracts.RequestPermission()) { if (sayfa == 4) yenile(); akisBitti() }
     /** İzin pencereleri üst üste açılmasın: pil sorusu konum soruları bitince gelir. */
     private var pilSirada = false
@@ -1579,12 +1584,29 @@ class MainActivity : AppCompatActivity() {
                 if (konum) { Konum.otomatikAyarla(this, true); if (Konum.izinVar(this)) { konumBul(true); arkaKonumIste() } else konumIzni.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION)) } else akisBitti() }
             .setNegativeButton("Sonra") { _, _ -> bitti() }.setOnCancelListener { bitti() }.show()
     }
+    /** Konum izni verilmiş ama uygulamadaki düğme kapalı kalmışsa bir kez sorulur. */
+    private fun otoHatirlat() {
+        if (soruAcik || !Konum.hatirlatilmali(this)) return
+        soruAcik = true
+        AlertDialog.Builder(this).setTitle("Otomatik konum kapalı")
+            .setMessage("Telefonda konum izni verilmiş, ancak uygulamadaki \"Konumu otomatik bul\" kapalı. Bu yüzden vakitler ${Vakit.yerAdi(this)} için gösteriliyor.\n\nAçılsın mı?")
+            .setPositiveButton("Aç") { _, _ -> soruAcik = false; Konum.otomatikAyarla(this, true); konumBul(true) }
+            .setNegativeButton("Elle seçili kalsın") { _, _ -> soruAcik = false; Konum.otomatikAyarla(this, false) }.setOnCancelListener { soruAcik = false }.show()
+    }
+    private val konumIs = Executors.newSingleThreadExecutor() // başka işler (vakit indirme, resim çizme) konumu bekletmesin
     /** Otomatik konumu bulur; elle istendiyse sonucu gösterir. */
     private fun konumBul(goster: Boolean) {
         if (goster) Toast.makeText(this, "Konum bulunuyor…", Toast.LENGTH_SHORT).show()
-        arka.execute { val m = runCatching { Konum.bul(applicationContext) }.getOrDefault("Konum alınamadı")
-            runOnUiThread { if (goster) Toast.makeText(this, m, Toast.LENGTH_LONG).show(); if (sayfa == 0 || sayfa == 4) yenile(); yeniden() } }
+        konumIs.execute { val eski = Vakit.ilceId(this) + Vakit.yerAdi(this)
+            val m = runCatching { Konum.bul(applicationContext) }.getOrDefault("Konum alınamadı")
+            val degisti = eski != Vakit.ilceId(this) + Vakit.yerAdi(this)
+            runOnUiThread { if (isFinishing || isDestroyed) return@runOnUiThread
+                if (goster && Konum.hata(this) == Konum.KAPALI) konumAc() else if (goster) Toast.makeText(this, m.replaceFirstChar { it.titlecase(Locale("tr")) }, Toast.LENGTH_LONG).show()
+                if (sayfa == 4 || (degisti && sayfa == 0)) yenile(); if (degisti) yeniden() } }
     }
+    private fun konumAc() { AlertDialog.Builder(this).setTitle("Telefonun konumu kapalı")
+        .setMessage("İzin verilmiş olsa da telefonun konum özelliği kapalıyken yeriniz bulunamaz. Açılacak ekranda konumu açın; geri dönünce ilçeniz kendiliğinden bulunur.")
+        .setPositiveButton("Konumu aç") { _, _ -> runCatching { startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS)) } }.setNegativeButton("Sonra", null).show() }
     private var temaKutu: LinearLayout? = null
     private var sozKategori = "Tümü"
     private val arka = Executors.newSingleThreadExecutor()
@@ -2538,8 +2560,11 @@ class MainActivity : AppCompatActivity() {
         satir(ok, "🛰️", "Konumu otomatik bul", anahtar(Konum.otomatik(this)) { v -> Konum.otomatikAyarla(this, v)
             if (v) { if (Konum.izinVar(this)) konumBul(true) else konumIzni.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION)) } }, true)
         if (Konum.otomatik(this) && Konum.izinVar(this) && !Konum.arkaIzin(this)) satir(ok, "🔓", "Ekran açılınca da konumu yenile", deger("İzin ver  ›"), true) { arkaKonumIste() }
+        if (Konum.otomatik(this) && Konum.izinVar(this)) satir(ok, "🎯", "Konumu şimdi bul", deger(""), true) { konumBul(true) }
         ekle(ok, 10)
-        ekle(yazi(if (Konum.otomatik(this)) "Açıkken telefonun konumundan il ve ilçe bulunur, elle seçmeye gerek kalmaz. " + (if (Konum.arkaIzin(this)) "Ekran açıldıkça da yenilenir (en çok 10 dakikada bir)." else "Şu an yalnız uygulama açılınca yenilenir. Ekran açıldıkça da yenilensin istiyorsanız konum iznini \"Her zaman izin ver\" yapın.") else "Kapalıyken yukarıdaki Konum düğmesinden il ve ilçeyi elle seçersiniz.", 12f, t.soluk).apply { setPadding(px(4), 0, px(4), 0) }, 6)
+        val durum = listOfNotNull(if (Konum.otomatik(this)) Konum.durum(this) else null, Vakit.yerNotu(this))
+        if (durum.isNotEmpty()) ekle(yazi(durum.joinToString("\n"), 13f, t.yazi).apply { setPadding(px(4), 0, px(4), 0) }, 8)
+        ekle(yazi((if (Konum.otomatik(this)) "Açıkken telefonun konumundan il ve ilçe bulunur, elle seçmeye gerek kalmaz. " + (if (Konum.arkaIzin(this)) "Ekran açıldıkça da yenilenir (en çok 10 dakikada bir)." else "Şu an yalnız uygulama açılınca yenilenir. Ekran açıldıkça da yenilensin istiyorsanız konum iznini \"Her zaman izin ver\" yapın.") else "Kapalıyken yukarıdaki Konum düğmesinden il ve ilçeyi elle seçersiniz.") + "\nİlçe orta noktaları: OCHA / Harita Genel Komutanlığı (CC BY-IGO).", 12f, t.soluk).apply { setPadding(px(4), 0, px(4), 0) }, 6)
         yatay(hap("📅 Aylık takvim", false) { ayKayma = 0; imsakiye = false; sayfa = 13; kur() }, hap("🌙 Dinî günler", false) { sayfa = 11; kur() })
         DiniGunler.ramazan(this)?.let { (b, _) -> val g = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), b)
             if (g <= 60) yatay(hap(if (g > 0) "Ramazan imsakiyesi · $g gün kaldı" else "Ramazan imsakiyesi", g <= 0) { imsakiye = true; sayfa = 13; kur() }) }
@@ -2960,15 +2985,14 @@ class MainActivity : AppCompatActivity() {
 
     /** İl, sonra ilçe seçimi (Diyanet listesi). */
     private fun konumSec() {
-        Toast.makeText(this, "İller alınıyor…", Toast.LENGTH_SHORT).show()
         arka.execute {
-            val iller = runCatching { Vakit.sehirler() }.getOrNull()
+            val iller = runCatching { Ilceler.iller(this) }.getOrNull()
             runOnUiThread {
-                if (iller.isNullOrEmpty()) { Toast.makeText(this, "İnternete bağlanılamadı", Toast.LENGTH_LONG).show(); return@runOnUiThread }
-                AlertDialog.Builder(this).setTitle("İl seçin").setItems(iller.map { Vakit.baslikHarf(it.first) }.toTypedArray()) { _, i ->
-                    val (ilAd, ilId) = iller[i]
+                if (iller.isNullOrEmpty()) { Toast.makeText(this, "İl listesi açılamadı", Toast.LENGTH_LONG).show(); return@runOnUiThread }
+                AlertDialog.Builder(this).setTitle("İl seçin").setItems(iller.map { Vakit.baslikHarf(it) }.toTypedArray()) { _, i ->
+                    val ilAd = iller[i]
                     arka.execute {
-                        val ilceler = runCatching { Vakit.ilceler(ilId) }.getOrNull()
+                        val ilceler = runCatching { Ilceler.ilceler(this, ilAd) }.getOrNull()
                         runOnUiThread {
                             if (ilceler.isNullOrEmpty()) { Toast.makeText(this, "İlçeler alınamadı", Toast.LENGTH_LONG).show(); return@runOnUiThread }
                             // İl merkezi (ilçe adı il adıyla aynı olan) en üstte
