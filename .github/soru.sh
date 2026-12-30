@@ -5,7 +5,7 @@ adb root >/dev/null 2>&1; sleep 3; adb shell wm size 1220x2712; adb shell wm den
 adb shell cmd alarm set-timezone Europe/Istanbul 2>/dev/null; adb shell settings put global auto_time 0; adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null; adb shell cmd deviceidle whitelist +$P >/dev/null; adb logcat -c
 S=$PR/soru.xml; K=$PR/kaza.xml
 yazx(){ adb shell am force-stop $P; printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>$2</map>" > /tmp/x.xml; adb push /tmp/x.xml /data/local/tmp/x.xml >/dev/null; adb shell "cp /data/local/tmp/x.xml $1; chown \$(stat -c %u:%g $PR/kilit.xml) $1; chmod 660 $1; restorecon $1" 2>/dev/null; }
-gun(){ adb shell cat $K 2>/dev/null | tr -d '\r' | grep -oE "g$(adb shell date +%Y%m%d | tr -d '\r')\">[0-9,]+" | cut -d'>' -f2; }
+gun(){ local t; t=$(adb shell date +%Y%m%d | tr -d '\r'); adb shell cat $K 2>/dev/null | tr -d '\r' | grep -oE "g$t\">[0-9,]+" | cut -d'>' -f2; }
 bek(){ [ "$2" = "$3" ] && echo "TAMAM $1 ($2)" || echo "HATA $1: beklenen $3, olan $2"; }
 bil(){ adb shell dumpsys notification --noredact | tr -d '\r' | grep -A60 "pkg=$P" | grep -oE "android.title=(String )?\([^)]*\)" | sort -u | tr '\n' ' '; }
 icer(){ case "$(bil)" in *"$2"*) echo "TAMAM $1";; *) echo "HATA $1: '$2' yok; olan: $(bil)";; esac; }
