@@ -2,7 +2,7 @@
 P=com.bizozdenkiz.dinikilit; A=$P/com.bizozdenkiz.kilit.MainActivity; PR=/data/data/$P/shared_prefs
 kapat(){ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null; }
 cek(){ adb exec-out screencap -p > "$1.png"; echo "resim $1"; }
-ac(){ adb shell am start -S -f 0x10008000 -n $A "$@" >/dev/null; sleep 6; }
+ac(){ adb shell am start -S -f 0x10008000 -n $A ${SORUK---ez soruKapali true} "$@" >/dev/null; sleep 6; }
 dok(){ bash .github/dokun.sh "$1" | head -3 | sed "s/^/[$1] /"; sleep "${2:-2}"; }
 var(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -qiE "(text|content-desc)=\"$1\""; }
 kay(){ adb shell input swipe 600 1900 600 "${1:-900}" 500; sleep 1.5; }

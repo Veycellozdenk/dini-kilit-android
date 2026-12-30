@@ -3,7 +3,7 @@
 . .github/ortak.sh
 adb root >/dev/null 2>&1; sleep 3; adb shell wm size 1220x2712; adb shell wm density 480; adb shell settings put global hide_error_dialogs 1; adb shell settings put secure immersive_mode_confirmations confirmed; adb shell settings put system screen_off_timeout 600000
 adb shell cmd alarm set-timezone Europe/Istanbul 2>/dev/null; adb shell settings put global auto_time 0; adb shell pm grant $P android.permission.POST_NOTIFICATIONS 2>/dev/null; adb shell cmd deviceidle whitelist +$P >/dev/null; adb logcat -c
-S=$PR/soru.xml; K=$PR/kaza.xml
+SORUK=""; S=$PR/soru.xml; K=$PR/kaza.xml
 yazx(){ adb shell am force-stop $P; printf '%s' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map>$2</map>" > /tmp/x.xml; adb push /tmp/x.xml /data/local/tmp/x.xml >/dev/null; adb shell "cp /data/local/tmp/x.xml $1; chown \$(stat -c %u:%g $PR/kilit.xml) $1; chmod 660 $1; restorecon $1" 2>/dev/null; }
 gun(){ local t; t=$(adb shell date +%Y%m%d | tr -d '\r'); adb shell cat $K 2>/dev/null | tr -d '\r' | grep -oE "g$t\">[0-9,]+" | cut -d'>' -f2; }
 bek(){ [ "$2" = "$3" ] && echo "TAMAM $1 ($2)" || echo "HATA $1: beklenen $3, olan $2"; }
@@ -21,7 +21,7 @@ ev; adb shell input swipe 610 2200 610 600 300; sleep 3; for _ in 1 2 3; do b=$(
 [ -n "$b" ] && { adb shell input swipe $b $b 1500; sleep 2; cek so_kisayol; var "Kıble" && echo "TAMAM simge menüsü" || echo "HATA simge menüsünde Kıble yok"; } || echo "HATA simge bulunamadı"; ev
 # 2. Ayarlar
 ac --ei sayfa 3; for _ in 1 2 3 4 5 6; do [ -n "$(merkez "Vakit bildirimi ve namaz sorusu")" ] && break; kay 1200; done; cek so_ayar; ara "Vakit bildirimi ve namaz sorusu" 3; cek so_kapali
-b=$(merkez "Vakit girince bildirim gönder"); adb shell input tap 1050 ${b#* }; sleep 2; b=$(merkez '"Namazı kıldınız mı\?" diye sor'); adb shell input tap 1050 ${b#* }; sleep 3; cek so_acik; kay 900; cek so_acik2; kay 900; cek so_acik3
+b=$(merkez "Vakit girince bildirim gönder"); adb shell input tap 1050 ${b#* }; sleep 2; sleep 1; cek so_acik; kay 900; cek so_acik2; kay 900; cek so_acik3
 adb shell cat $S | tr -d '\r' | grep -E 'boolean|"an"'
 ac --ei sayfa 3; for _ in 1 2 3 4 5 6 7 8; do [ -n "$(merkez "Basılı tutunca açılan kısayollar")" ] && break; kay 1200; done; ara "Basılı tutunca açılan kısayollar" 2; cek so_kisayol_sec
 # 3. Vakit bildirimi, ekran açık, uygulama kapalı
@@ -39,5 +39,5 @@ kapa; uy kapaninca; bek "bildirimden sonra ekran kapalı kaldı" "$(adb shell du
 # 8. Bölüm kilitliyse tam ekran açılmaz
 yazx $K '<boolean name="kilit" value="true" />'; ac --ei sayfa 0 --ei soruDene 1 --ei sn 12; ev; kapa; sleep 14; bek "kilitliyken tam ekran yok" "$(ustte)" 0; yak; sleep 2; cek so_gizli; icer "kilitliyken bildirim var" "Yatsı namazını kıldınız mı?"
 # 9. Kapatınca alarm kalmaz
-yazx $S ""; yazx $K ""; ac --ei sayfa 0; bek "kapalıyken alarm yok" "$(adb shell dumpsys alarm | grep -E "^ +(RTC|ELAPSED).*" -A3 | grep -c SORU_CAL)" 0
+yazx $S '<boolean name="sor" value="false" />'; yazx $K ""; ac --ei sayfa 0; bek "kapalıyken alarm yok" "$(adb shell dumpsys alarm | grep -E "^ +(RTC|ELAPSED).*" -A3 | grep -c SORU_CAL)" 0
 cokme soru; adb logcat -d | grep -A12 "FATAL EXCEPTION" | head -40

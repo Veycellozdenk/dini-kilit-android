@@ -895,7 +895,7 @@ object Degistirici {
     private fun kimlik(ctx: Context, bayrak: Int) = runCatching { WallpaperManager.getInstance(ctx).getWallpaperId(bayrak) }.getOrDefault(-1)
     private fun canliBizde(ctx: Context) = runCatching { WallpaperManager.getInstance(ctx).wallpaperInfo?.packageName == ctx.packageName }.getOrDefault(false)
     /** Bu anahtarlar resmin görünümünü değiştirmez; değişince duvar kâğıdı yeniden basılmaz (yoksa her basım bir yenisini tetikler). */
-    val KAYIT_ANAHTARLARI = KilitParallax.KAYIT + setOf("bizimAna", "bizimKilit", "bizimCanli", "baskasiAldi", "yaziliyor", "uygulandi", "sonDegisim", "sonBasim", "sonElle", "bizimRenk", "alinma", "izinSoruldu", "sablonGecis", "kilitOrtu", "kilitOrtuDevir", "xiaomiIzinGosterildi")
+    val KAYIT_ANAHTARLARI = KilitParallax.KAYIT + setOf("bizimAna", "bizimKilit", "bizimCanli", "baskasiAldi", "yaziliyor", "uygulandi", "sonDegisim", "sonBasim", "sonElle", "bizimRenk", "alinma", "izinSoruldu", "sablonGecis", "kilitOrtu", "kilitOrtuDevir", "xiaomiIzinGosterildi", "anaBasildi")
     private val sahiplik = Any()
     @Volatile private var basimda = 0
     /** Resmi basarken kimlik hemen, kaydı ise basım bitince değişir. Arada bakan "başka uygulama aldı" sanmasın; süreç yarıda kapatılırsa kalan işaretten anlaşılsın. */
@@ -903,7 +903,23 @@ object Degistirici {
         synchronized(sahiplik) { basimda++; pr(ctx).edit().putBoolean("yaziliyor", true).apply {
             if (Build.VERSION.SDK_INT >= 27 && bayrak and WallpaperManager.FLAG_LOCK != 0) putString("bizimRenk", runCatching { renkYaz(android.app.WallpaperColors.fromBitmap(bmp)) }.getOrNull()) }.commit() }
         try { WallpaperManager.getInstance(ctx).setBitmap(bmp, null, true, bayrak); pr(ctx).edit().putLong("sonBasim", System.currentTimeMillis()).apply() }
-        finally { synchronized(sahiplik) { basimda--; kimlikKaydet(ctx, bayrak and WallpaperManager.FLAG_SYSTEM != 0) } }
+        finally { synchronized(sahiplik) { basimda--; kimlikKaydet(ctx, bayrak and WallpaperManager.FLAG_SYSTEM != 0)
+            if (bayrak and WallpaperManager.FLAG_SYSTEM != 0) pr(ctx).edit().putInt("anaBasildi", kimlik(ctx, WallpaperManager.FLAG_SYSTEM)).commit() } }
+    }
+    fun birakildi(ctx: Context) = !Store(ctx).uygulandi && beklemede(ctx)
+    /** Uygulamanın koyduğu resimleri kaldırır ve kullanıcı yeniden uygulayana kadar duvar kâğıdına dokunmaz. Başkasının koyduğu resim silinmez.
+     *  Eski resim geri getirilemez (Android okumaya izin vermiyor): kilit, ana ekran resmini ya da telefonun varsayılanını gösterir. Uygulama silinirken Android haber vermediği için bu, silmeden önce yapılır. */
+    @Synchronized fun birak(ctx: Context) {
+        val kilitBizim = pr(ctx).contains("bizimKilit") && !baskasiAldi(ctx)
+        val ana = kimlik(ctx, WallpaperManager.FLAG_SYSTEM)
+        val anaBizim = canliBizde(ctx) || ana >= 0 && ana == pr(ctx).getInt("anaBasildi", -1)
+        pr(ctx).edit().putBoolean("baskasiAldi", true).putBoolean("yaziliyor", false).putBoolean("uygulandi", false).commit() // önce: servis araya yeni resim basmasın
+        if (KilitParallax.acik(ctx)) KilitParallax.ayarla(ctx, false)
+        val wm = WallpaperManager.getInstance(ctx)
+        if (anaBizim) runCatching { wm.clear(WallpaperManager.FLAG_SYSTEM) }
+        if (kilitBizim && kimlik(ctx, WallpaperManager.FLAG_LOCK) >= 0) runCatching { wm.clear(WallpaperManager.FLAG_LOCK) }
+        synchronized(sahiplik) { kimlikKaydet(ctx); pr(ctx).edit().putBoolean("baskasiAldi", true).remove("anaBasildi").commit() }
+        alarmKur(ctx); SaatServisi.guncelle(ctx)
     }
     @androidx.annotation.RequiresApi(27) private fun renkYaz(r: android.app.WallpaperColors) = listOfNotNull(r.primaryColor, r.secondaryColor, r.tertiaryColor).joinToString(",") { it.toArgb().toString() }
     /** Kilit kimliği değişmiş ama resim hâlâ bizimki mi? Bazı telefonlar kilit resmini kendisi yeniden kaydedip yeni kimlik verir. Resmi okumak izin ister;
@@ -1540,7 +1556,7 @@ class MainActivity : AppCompatActivity() {
         if (!Konum.secildi(this) && Konum.izinVar(this)) Konum.otomatikAyarla(this, true)
         if (Konum.otomatik(this) && Konum.izinVar(this) && Konum.zamaniGeldi(this)) konumBul(false)
         uyariDenetle()
-        if (intent.action == Intent.ACTION_MAIN) { guncelKalsinSor(); otoHatirlat() }
+        if (intent.action == Intent.ACTION_MAIN) { guncelKalsinSor(); otoHatirlat(); soruIzni() }
         // Saat isteniyor ama canlı duvar kâğıdımız kurulu değilse kilit ekranında saat görünmez: her açılışta bir kez hatırlat.
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
         if (!canliSoruldu && !canli && !Degistirici.kilitResimli(this) && st.saatStili != Store.SAAT_YOK && !intent.hasExtra("tamEkranTema") && !intent.hasExtra("widgetTest") && !intent.hasExtra("secGorsel") && !intent.hasExtra("sayfa") && !intent.hasExtra("uiTema") && !intent.hasExtra("kilitSaati")) {
@@ -1653,6 +1669,7 @@ class MainActivity : AppCompatActivity() {
         if (sayfa in 15..16 && taslak == null) { val x = intent.getStringExtra("alarmDuzen")?.let { Alarmlar.bul(this, it) }; if (x != null) taslak = x else sayfa = 14 }
         // Test: verilen alarmı açar ve verilen saniye sonra çaldırır
         if (b == null) intent.getStringExtra("alarmAc")?.split(',')?.forEach { id -> Alarmlar.bul(this, id)?.let { Alarmlar.yaz(this, it.copy(acik = true)) } }
+        if (intent.getBooleanExtra("soruKapali", false)) NamazSor.ayarla(this, "sor", false) // test: öteki denemelerde soru araya girmesin
         if (b == null && intent.hasExtra("soruDene")) NamazSor.dene(this, intent.getIntExtra("sn", 10) * 1000L, intent.getIntExtra("soruDene", NamazSor.SOR)) // test
         if (b == null) intent.getStringExtra("alarmDene")?.let { id -> Alarmlar.bul(this, id)?.let { Alarmlar.tekKur(this, it, intent.getIntExtra("sn", 10) * 1000L) } }
         // Test: dinî gün sayfası türle (ör. R), aylık takvim ay kaymasıyla ya da imsakiyeyle açılır
@@ -2250,6 +2267,22 @@ class MainActivity : AppCompatActivity() {
         runCatching { startActivity(Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))) }
             .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
     }
+    /** Uygulamayı silmeden önce: uygulamanın resmi kilit ekranında kalmasın. */
+    private fun kilidiBirak() {
+        fun sonuc() { AlertDialog.Builder(this).setTitle("Kilit ekranı bırakıldı")
+            .setMessage("Uygulamanın resmi kaldırıldı, artık yenisi de konmayacak. Uygulamayı şimdi silebilirsiniz.\n\nKilit ekranında hâlâ bu uygulamanın resmi görünüyorsa aşağıdan kendi resminizi seçin.\n\nYeniden kullanmak isterseniz Görseller sayfasından bir görsel uygulayın.")
+            .setPositiveButton("Tamam", null).setNeutralButton("Duvar kâğıdı seç") { _, _ -> runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Duvar kâğıdı seç")) } }.show() }
+        if (Degistirici.birakildi(this)) return sonuc()
+        AlertDialog.Builder(this).setTitle("Kilit ekranını bırak")
+            .setMessage("Uygulamanın kilit ekranına koyduğu resim kaldırılır ve otomatik değişim durur. Ana ekranda da uygulamanın resmi varsa o da kaldırılır.\n\nÖnceki resminiz geri gelmez, çünkü Android uygulamalara eski resmi okuma izni vermiyor. Kilit ekranı, ana ekrandaki resmi ya da telefonun kendi resmini gösterir.\n\nUygulamayı silecekseniz bunu silmeden önce yapın.")
+            .setPositiveButton("Bırak") { _, _ -> arka.execute { val ok = runCatching { Degistirici.birak(applicationContext) }.isSuccess
+                runOnUiThread { if (!isFinishing && !isDestroyed) { yenile(); if (ok) sonuc() else Toast.makeText(this, "Kaldırılamadı", Toast.LENGTH_SHORT).show() } } } }
+            .setNegativeButton("Vazgeç", null).show()
+    }
+    /** Namaz sorusu açık gelir; bildirim izni yoksa bir kez istenir. Önünde başka pencere varken sorulmaz. */
+    private fun soruIzni() { val pr = getSharedPreferences("soru", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT < 33 || !NamazSor.acik(this) || pr.getBoolean("izinIstendi", false) || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        kaydir.postDelayed({ if (!isDestroyed && !duraklatildi && hasWindowFocus() && !pr.getBoolean("izinIstendi", false)) { pr.edit().putBoolean("izinIstendi", true).commit(); bildirimSoruldu = true; bildirimIzni.launch(android.Manifest.permission.POST_NOTIFICATIONS) } }, 1200) }
     private fun uygula() = arka.execute {
         if (st.hedef != Store.HEDEF_ANA) KilitParallax.sahiplen(this)
         val ok = runCatching { Degistirici.uygula(this, false, true) }.isSuccess
@@ -3222,8 +3255,9 @@ class MainActivity : AppCompatActivity() {
         satir(g1, "🔄", "Otomatik değiştir", anahtar(st.aktif) { st.aktif = it; Degistirici.zamanla(this) })
         satir(g1, "⏱️", "Sıklık", deger(SIKLIK_AD[SIKLIK.indexOf(st.aralikDk).let { if (it < 0) 2 else it }])) {
             secDialog("Değişim sıklığı", SIKLIK_AD, SIKLIK.indexOf(st.aralikDk)) { st.aralikDk = SIKLIK[it]; Degistirici.zamanla(this); yenile() } }
-        satir(g1, "📱", "Nereye uygulansın", deger(HEDEF_AD[st.hedef.coerceIn(0, 2)]), true) {
+        satir(g1, "📱", "Nereye uygulansın", deger(HEDEF_AD[st.hedef.coerceIn(0, 2)])) {
             secDialog("Nereye uygulansın", HEDEF_AD, st.hedef) { st.hedef = it; yenile() } }
+        satir(g1, "🧹", "Kilit ekranını bırak", deger(if (Degistirici.birakildi(this)) "Bırakıldı" else ""), true) { kilidiBirak() }
         ekle(g1, 0)
         bolum("Kilit ekranı görünümü")
         val lk = LinearLayout(this); temaKutu = lk

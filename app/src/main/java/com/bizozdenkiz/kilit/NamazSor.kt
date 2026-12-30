@@ -32,7 +32,7 @@ object NamazSor {
     fun ayar(ctx: Context, ad: String, ilk: Boolean) = p(ctx).getBoolean(ad, ilk)
     fun ayarla(ctx: Context, ad: String, v: Boolean) { p(ctx).edit().putBoolean(ad, v).commit(); yenidenBasla(ctx) }
     fun vakitBildir(ctx: Context) = ayar(ctx, "vakit", false)
-    fun acik(ctx: Context) = ayar(ctx, "sor", false)
+    fun acik(ctx: Context) = ayar(ctx, "sor", true)
     fun sonSor(ctx: Context) = ayar(ctx, "sonSor", true)
     fun tamEkran(ctx: Context) = ayar(ctx, "tamEkran", true)
     fun gecikme(ctx: Context) = p(ctx).getInt("gecikme", 30)
