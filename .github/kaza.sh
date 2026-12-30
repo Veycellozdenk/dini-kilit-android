@@ -22,9 +22,11 @@ ac --ei uiTema 5 --ei sayfa 3; ara "Kaza namazı takvimi" 0 >/dev/null; ac --ei 
 b=$(merkez "Kaza bölümüne kilit.*"); adb shell input tap 1050 ${b#* }; sleep 3; var "Telefonda ekran kilidi yok" && echo "TAMAM ekran kilidi uyarısı" || echo "HATA uyarı yok"; dok "Sonra" 2
 adb shell locksettings set-pin 1357; sleep 2; b=$(merkez "Kaza bölümüne kilit.*"); adb shell input tap 1050 ${b#* }; sleep 3; bek kilit '"true"' "kilit açıldı"; cek kz_ayar_kilitli
 ac --ei uiTema 5 --ei sayfa 0; cek kz_ana_kilitli; adb shell input tap 1055 1390; sleep 5; cek kz_pin; var "kaza namazı borcu" && echo "HATA kayıtlar kilitsiz göründü" || echo "TAMAM kayıtlar gizli"
-adb shell input keyevent 4; sleep 3; var "Bu bölüm kilitli" && echo "TAMAM vazgeçince kilitli" || echo "HATA kilitli sayfa yok"; cek kz_kilitli
+adb shell input keyevent 4; sleep 3; var "Bu bölüm kilitli" || { adb shell input keyevent 4; sleep 3; } # ilk geri yalnız klavyeyi kapatabilir
+var "Bu bölüm kilitli" && echo "TAMAM vazgeçince kilitli" || echo "HATA kilitli sayfa yok"; cek kz_kilitli
 dok "Kilidi aç" 4; pin 5; var "kaza namazı borcu" && echo "TAMAM PIN ile açıldı" || echo "HATA PIN ile açılmadı"; cek kz_acildi
 adb shell input keyevent 3; sleep 3; adb shell am start -n $A >/dev/null; sleep 5; var "kaza namazı borcu" && echo "HATA dönüşte kilitlenmedi" || echo "TAMAM dönüşte yeniden kilitli"; cek kz_donus
 pin 5; var "kaza namazı borcu" && echo "TAMAM dönüşte PIN" || echo "HATA dönüşte PIN"
+yaz "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><boolean name=\"sayiGoster\" value=\"true\" /><int name=\"eski0\" value=\"42\" /></map>"; ac --ei uiTema 5 --ei sayfa 0; cek kz_ana_sayili; ac --ei uiTema 10 --ei sayfa 0; kay 900; cek kz_ana10_alt
 adb shell am force-stop $P; adb shell locksettings clear --old 1357; yaz "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map />"
 cokme kaza; adb logcat -d | grep -A12 "FATAL EXCEPTION" | head -40
