@@ -5,8 +5,9 @@ vk(){ adb shell cat $PR/vakit.xml | tr -d '\r' | grep -oE "name=\"$1\"(>[^<]*| v
 hal(){ echo "$1 | $(vk otoKonum) | $(vk yerAd) | $(vk ilceId) | $(vk otoHata) | $(vk otoDurum) | $(vk yerNot)"; }
 # Kayıt $2 desenine uyana kadar en çok $3 sn bekler
 bekle(){ for _ in $(seq $(( ${3:-60} / 3 ))); do vk "$1" | grep -qE "$2" && { echo "GECTI $1 ~ $2"; return; }; sleep 3; done; echo "HATA beklenen $1 ~ $2, olan: $(vk "$1")"; }
-# Kayıt dosyasını yerinde düzenler (sahibi ve etiketi değişmez); süreç önce öldürülmeli
-duz(){ adb shell "sed -E '$2' $PR/$1.xml > /data/local/tmp/x.xml && cat /data/local/tmp/x.xml > $PR/$1.xml"; }
+# Kayıt dosyasını düzenler (bilgisayarda: telefonun sed'i Türkçe metinde çöküyor). Süreç aynı komutta öldürülür ki eski kaydı geri yazamasın.
+duz(){ adb shell cat $PR/$1.xml | tr -d '\r' | sed -E "$2" > /tmp/k.xml; grep -q '</map>' /tmp/k.xml || { echo "HATA kayit okunamadi: $1"; return; }
+  adb push /tmp/k.xml /data/local/tmp/x.xml >/dev/null; adb shell "kill -9 \$(pidof $P) 2>/dev/null; cat /data/local/tmp/x.xml > $PR/$1.xml; rm -f $PR/$1.xml.bak"; }
 oldur(){ adb shell "kill -9 \$(pidof $P)" 2>/dev/null; sleep 1; }
 sagla(){ adb shell appops set com.android.shell android:mock_location allow; for s in fused network gps; do kon remove-test-provider $s; done; for s in "$@"; do kon add-test-provider $s; kon set-test-provider-enabled $s true; done; }
 ver(){ for _ in $(seq ${3:-10}); do kon set-test-provider-location $1 --location "$2" --accuracy 20 >/dev/null; sleep 2; done; }
