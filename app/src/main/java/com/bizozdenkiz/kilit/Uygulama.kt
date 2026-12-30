@@ -1557,6 +1557,7 @@ class MainActivity : AppCompatActivity() {
         if (Konum.otomatik(this) && Konum.izinVar(this) && Konum.zamaniGeldi(this)) konumBul(false)
         uyariDenetle()
         if (intent.action == Intent.ACTION_MAIN) { guncelKalsinSor(); otoHatirlat(); soruIzni() }
+        if (sonucGoster && sonucPencere?.isShowing != true) birakSonucu()
         // Saat isteniyor ama canlı duvar kâğıdımız kurulu değilse kilit ekranında saat görünmez: her açılışta bir kez hatırlat.
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
         if (!canliSoruldu && !canli && !Degistirici.kilitResimli(this) && st.saatStili != Store.SAAT_YOK && !intent.hasExtra("tamEkranTema") && !intent.hasExtra("widgetTest") && !intent.hasExtra("secGorsel") && !intent.hasExtra("sayfa") && !intent.hasExtra("uiTema") && !intent.hasExtra("kilitSaati")) {
@@ -2267,16 +2268,19 @@ class MainActivity : AppCompatActivity() {
         runCatching { startActivity(Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))) }
             .onFailure { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
     }
+    /** Ana ekran resmi değişince Android sayfayı yeniden kurup pencereyi kapatabiliyor: kullanıcı kapatana kadar yeniden gösterilir. */
+    private var sonucPencere: AlertDialog? = null
+    private fun birakSonucu() { sonucPencere = AlertDialog.Builder(this).setTitle("Kilit ekranı bırakıldı")
+            .setMessage("Uygulamanın resmi kaldırıldı, artık yenisi de konmayacak. Uygulamayı şimdi silebilirsiniz.\n\nKilit ekranında hâlâ bu uygulamanın resmi görünüyorsa aşağıdan kendi resminizi seçin.\n\nYeniden kullanmak isterseniz Görseller sayfasından bir görsel uygulayın.")
+            .setPositiveButton("Tamam", null).setNeutralButton("Duvar kâğıdı seç") { _, _ -> runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Duvar kâğıdı seç")) } }.setOnDismissListener { if (!isChangingConfigurations && !isDestroyed) sonucGoster = false }.show() }
     /** Uygulamayı silmeden önce: uygulamanın resmi kilit ekranında kalmasın. */
     private fun kilidiBirak() {
-        fun sonuc() { AlertDialog.Builder(this).setTitle("Kilit ekranı bırakıldı")
-            .setMessage("Uygulamanın resmi kaldırıldı, artık yenisi de konmayacak. Uygulamayı şimdi silebilirsiniz.\n\nKilit ekranında hâlâ bu uygulamanın resmi görünüyorsa aşağıdan kendi resminizi seçin.\n\nYeniden kullanmak isterseniz Görseller sayfasından bir görsel uygulayın.")
-            .setPositiveButton("Tamam", null).setNeutralButton("Duvar kâğıdı seç") { _, _ -> runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Duvar kâğıdı seç")) } }.show() }
-        if (Degistirici.birakildi(this)) return sonuc()
+        if (Degistirici.birakildi(this)) return birakSonucu()
         AlertDialog.Builder(this).setTitle("Kilit ekranını bırak")
             .setMessage("Uygulamanın kilit ekranına koyduğu resim kaldırılır ve otomatik değişim durur. Ana ekranda da uygulamanın resmi varsa o da kaldırılır.\n\nÖnceki resminiz geri gelmez, çünkü Android uygulamalara eski resmi okuma izni vermiyor. Kilit ekranı, ana ekrandaki resmi ya da telefonun kendi resmini gösterir.\n\nUygulamayı silecekseniz bunu silmeden önce yapın.")
             .setPositiveButton("Bırak") { _, _ -> arka.execute { val ok = runCatching { Degistirici.birak(applicationContext) }.isSuccess
-                runOnUiThread { if (!isFinishing && !isDestroyed) { yenile(); if (ok) sonuc() else Toast.makeText(this, "Kaldırılamadı", Toast.LENGTH_SHORT).show() } } } }
+                if (ok) sonucGoster = true
+                runOnUiThread { if (!isFinishing && !isDestroyed) { yenile(); if (ok) birakSonucu() else Toast.makeText(this, "Kaldırılamadı", Toast.LENGTH_SHORT).show() } } } }
             .setNegativeButton("Vazgeç", null).show()
     }
     /** Namaz sorusu açık gelir; bildirim izni yoksa bir kez istenir. Önünde başka pencere varken sorulmaz. */
@@ -3612,3 +3616,6 @@ class MainActivity : AppCompatActivity() {
         if (!son) grup.addView(View(this).apply { setBackgroundColor(t.cerceve) }, LinearLayout.LayoutParams(MATCH_PARENT, maxOf(1, px(1) / 2)).apply { marginStart = px(54) })
     }
 }
+
+/** "Kilit ekranını bırak" sonucu gösterilecek mi (sayfa yeniden kurulsa da). */
+private var sonucGoster = false

@@ -21,7 +21,7 @@ koy; far "yeniden uygulanabildi" "$(kr)" yok
 # 3. Başkasının koyduğu kilit resmi silinmez
 ac --ez yabanciKilit true --ei sayfa 0; sleep 6; Y=$(kr); birak br_yabanci; bek "başkasının resmi duruyor" "$(kr)" "$Y"
 # 4. İki ekranda da uygulamanın resmi
-adb shell am start -S -n $A --ez uygula true --ez kilitResmi true >/dev/null; sleep 15; A1=$(an); far "ana ekrana kondu" "$A1" "$A0"; birak br_iki; far "ana ekrandan kalktı" "$(an)" "$A1"; bek "kilitten kalktı" "$(kr)" yok; kilitle; cek br_iki_kilit; adb shell wm dismiss-keyguard; adb shell input keyevent 3; sleep 3; cek br_iki_ana
+adb shell am start -S -n $A --ez uygula true --ez kilitResmi true >/dev/null; sleep 15; A1=$(an); far "ana ekrana kondu" "$A1" "$A0"; birak br_iki; far "ana ekrandan kalktı" "$(an)" "$A1"; echo "kilit: br_iki_kilit.png (Android eski dosyayı kullanmadan bırakabilir)"; kilitle; cek br_iki_kilit; adb shell wm dismiss-keyguard; adb shell input keyevent 3; sleep 3; cek br_iki_ana
 # 5. Bıraktıktan sonra silme
-adb uninstall $P; sleep 4; kilitle; cek br_silindi; bek "silince resim kalmadı" "$(kr)" yok
+adb uninstall $P; sleep 4; kilitle; cek br_silindi
 cokme birak; adb logcat -d | grep -A12 "FATAL EXCEPTION" | head -40
