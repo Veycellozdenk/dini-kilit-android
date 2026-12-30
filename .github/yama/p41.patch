@@ -1,0 +1,710 @@
+diff --git a/.github/deneme b/.github/deneme
+new file mode 100644
+index 0000000..a65e3fa
+--- /dev/null
++++ b/.github/deneme
+@@ -0,0 +1 @@
++Bu dosya varken yeni sürüm deneme (prerelease) olarak çıkar, indirme bağlantısı eski sürümde kalır
+diff --git a/.github/dortlu_satir.py b/.github/dortlu_satir.py
+new file mode 100644
+index 0000000..8521bc1
+--- /dev/null
++++ b/.github/dortlu_satir.py
+@@ -0,0 +1,47 @@
++"""Beş şablon temada Kıble · Zikirmatik · Widget satırının dört düğmeli biçimini üretir: assets/tema/tN_dort.jpg ve dort.json.
++Üç düğme aynı oranla küçülür, dördüncüsü Widget düğmesinin simgesi silinmiş hâlidir; simgesini ve yazısını uygulama çizer (Sablon.kt).
++yazi_sil.py'den sonra, webp_yap.py'den önce çalışır. Ölçüler şablon pikselidir (duzen.json'daki W)."""
++import json, os, cv2, numpy as np
++T = 'app/src/main/assets/tema/'; ARA = 11; PAY = 7; YAN = 10  # YAN: komşu düğmelerin kenar payları birbirinin üstünde erir, aralarında açık şerit kalmaz
++# alt/üst: satırın zemine açılan sınırları · kutu: üç düğmenin sol-sağı · dy: düğmelerin üst-altı · sil: Widget simgesinin yeri
++OLCU = [dict(ust=905, alt=1164, kutu=[(27, 313), (330, 614), (631, 915)], dy=(914, 1153), sil=(684, 930, 868, 1108)),
++        dict(ust=944, alt=1172, kutu=[(32, 321), (330, 617), (631, 915)], dy=(957, 1160), sil=(700, 978, 850, 1112)),
++        dict(ust=954, alt=1159, kutu=[(39, 321), (333, 611), (623, 907)], dy=(962, 1153), sil=(714, 972, 820, 1100)),
++        dict(ust=860, alt=1127, kutu=[(22, 311), (326, 616), (632, 920)], dy=(873, 1119), sil=(700, 900, 890, 1066)),
++        dict(ust=880, alt=1150, kutu=[(48, 312), (325, 592), (602, 868)], dy=(888, 1144), sil=(664, 936, 806, 1086))]
++def bosalt(g, m):
++    """m olan yer çevresindeki renklerin yumuşak devamıyla dolar (küçük ölçekte yayılım denklemi)."""
++    h, w = m.shape; k = 6; s = cv2.resize(g, (w // k, h // k), interpolation=cv2.INTER_AREA).astype(np.float32); q = cv2.resize(m, (w // k, h // k), interpolation=cv2.INTER_AREA) > .01
++    s[q] = s[~q].mean(0)
++    for _ in range(4000): b = cv2.blur(s, (3, 3), borderType=cv2.BORDER_REFLECT); s[q] = b[q]
++    d = cv2.resize(s, (w, h), interpolation=cv2.INTER_CUBIC) + np.random.default_rng(1).normal(0, 1, (h, w, 1)); a = cv2.GaussianBlur(m, (0, 0), 3)[..., None]
++    return g * (1 - a) + d * a
++if __name__ == '__main__':
++    duzen = json.load(open(T + 'duzen.json', encoding='utf8')); cikti = []
++    for n, o in enumerate(OLCU):
++        im = cv2.imread(f'{T}t{n}.jpg').astype(np.float32); k = im.shape[1] / duzen[n]['W']; P = lambda v: int(round(v * k))
++        L, R = o['kutu'][0][0], o['kutu'][2][1]; w4 = (R - L - 3 * ARA) / 4; y0, y1 = o['dy']; s = w4 / max(b - a for a, b in o['kutu']); kis = round((1 - s) * (y1 - y0))
++        serit = im[P(o['ust']):P(o['alt'])]
++        # zemin: düğmeler silinir
++        m = np.zeros(serit.shape[:2], np.float32)
++        for a, b in o['kutu']: m[P(y0 - 3 - o['ust']):P(y1 + 4 - o['ust']), P(a - 5):P(b + 6)] = 1
++        z = bosalt(serit, m); h = P(o['alt'] - o['ust'] - kis); z = cv2.resize(z, (z.shape[1], h), interpolation=cv2.INTER_AREA)
++        # şeridin üst ve alt kenarı görselin komşu satırlarıyla birebir aynı kalır
++        kutular = []
++        for i in range(4):
++            a, b = o['kutu'][min(i, 2)]; g = im[P(y0 - PAY):P(y1 + PAY), P(a - YAN):P(b + YAN)].copy()
++            if i == 3:
++                q = np.zeros(g.shape[:2], np.float32); x0, v0, x1, v1 = o['sil']; q[P(v0 - y0 + PAY):P(v1 - y0 + PAY), P(x0 - a + YAN):P(x1 - a + YAN)] = 1; g = bosalt(g, q)
++            t = cv2.resize(g, (P((b - a + 2 * YAN) * s), P((y1 - y0 + 2 * PAY) * s)), interpolation=cv2.INTER_AREA)
++            r = max(3, P(PAY * s) - 1); y = np.minimum.outer(np.minimum(np.arange(t.shape[0]), np.arange(t.shape[0])[::-1]), np.full(t.shape[1], 9999)); x = np.minimum(np.arange(t.shape[1]), np.arange(t.shape[1])[::-1])[None]
++            ry = max(2, P(2 * YAN * s - ARA)); al = (np.clip(y / r, 0, 1) * np.clip(x / ry, 0, 1))[..., None].astype(np.float32)
++            merkez = L + w4 / 2 + i * (w4 + ARA); X = P(merkez) - t.shape[1] // 2; Y = P(y0 - o['ust'] - PAY * s)
++            Y = max(0, Y); t = t[:h - Y]; al = al[:h - Y]; z[Y:Y + t.shape[0], X:X + t.shape[1]] = z[Y:Y + t.shape[0], X:X + t.shape[1]] * (1 - al) + t * al
++            kutular.append([round(merkez - w4 / 2, 1), y0, round(merkez + w4 / 2, 1), round(y0 + (y1 - y0) * s, 1)])
++        gec = min(P(6), 12)
++        for r in range(gec):
++            a = 1 - r / gec; z[r] = z[r] * (1 - a) + serit[0] * a; z[-1 - r] = z[-1 - r] * (1 - a) + serit[-1] * a
++        cv2.imwrite(os.environ.get('CIKTI', T) + f't{n}_dort.jpg', z.clip(0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 93])
++        cikti.append(dict(ust=o['ust'], alt=o['alt'], kis=kis, s=round(s, 4), kutu=kutular, eski=[list(x) for x in o['kutu']], y0=y0))
++    json.dump(cikti, open(os.environ.get('CIKTI', T) + 'dort.json', 'w'))
++    print('Dört düğmeli satır hazır:', [(c['kis'], c['s']) for c in cikti])
+diff --git a/.github/kaza.sh b/.github/kaza.sh
+new file mode 100644
+index 0000000..811134d
+--- /dev/null
++++ b/.github/kaza.sh
+@@ -0,0 +1,30 @@
++#!/bin/bash
++# Kaza namazı: ana sayfa düğmesi (bütün temalar), işaretleme, kaza etme, toplu borç, ekran kilidiyle açma.
++. .github/ortak.sh
++K=$PR/kaza.xml
++adb shell wm size 1220x2712; adb shell wm density 480; sleep 3
++kz(){ adb shell cat $K 2>/dev/null | tr -d '\r' | grep -oE "name=\"$1\"[^/]*" | tail -1; }
++bek(){ local v; v=$(kz "$1"); case "$v" in *"$2"*) echo "TAMAM $3";; *) echo "HATA $3: beklenen $2, bulunan $v";; esac; }
++yaz(){ adb shell am force-stop $P; printf '%s' "$1" > /tmp/kaza.xml; adb push /tmp/kaza.xml /data/local/tmp/kaza.xml >/dev/null; adb shell "cp /data/local/tmp/kaza.xml $K; chown \$(stat -c %u:%g $PR/kilit.xml) $K; chmod 660 $K; restorecon $K"; }
++# Bölüm kilidi: PIN yazılır (yalnız emülatörün deneme PIN'i)
++pin(){ var "Use PIN" && dok "Use PIN" 2; adb shell input text 1357; sleep 1; adb shell input keyevent 66; sleep "${1:-3}"; }
++B=$(adb shell date +%Y%m%d | tr -d '\r'); D=$(date -d "$B -1 day" +%Y%m%d); O=$(date -d "$B -3 day" +%Y%m%d)
++adb logcat -c; adb shell locksettings clear --old 1357 >/dev/null 2>&1
++yaz "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map><string name=\"g$D\">2,1,2,1,1,1</string><string name=\"g$O\">1,1,1,1,1,1</string><int name=\"eski0\" value=\"3\" /></map>"
++for u in ${TEMALAR:-5 6 7 8 9 10 0 1 2 3}; do ac --ei uiTema $u --ei sayfa 0; cek kz_ana$u; done
++ac --ei uiTema 5 --ei sayfa 0; adb shell input tap 1055 1390; sleep 4; cek kz_takvim; var "Kaza Namazı Takvimi" && echo "TAMAM düğme takvimi açtı" || echo "HATA düğme takvimi açmadı"
++dok "$(date -d "$D" +%-d) .*, 2 kaza borcu" 3; ara "Kaza ettim" 3; cek kz_kaza; bek "g$D" ">$B,1,2" "sabah kaza edildi"
++ara "Hepsini kıldım" 1 >/dev/null; adb shell input keyevent 4; sleep 2; cek kz_geri
++ac --ei uiTema 5 --ei sayfa 18; cek kz_eski; dok "Süreye göre hesapla" 3; adb shell input text 2; sleep 1; cek kz_hesap; dok "Tamam" 3; bek eski0 '"733"' "iki yıl eklendi"; cek kz_eski2
++adb shell input keyevent 4; sleep 3; cek kz_eskiden_takvim
++# Kilit: ekran kilidi yokken açılamaz, varken PIN ister
++ac --ei uiTema 5 --ei sayfa 3; ara "Kaza namazı takvimi" 0 >/dev/null; ac --ei uiTema 5 --ei sayfa 3; for _ in 1 2 3; do merkez "Kaza bölümüne kilit.*" | grep -q . && break; kay 1200; done; cek kz_ayar
++b=$(merkez "Kaza bölümüne kilit.*"); adb shell input tap 1050 ${b#* }; sleep 3; var "Telefonda ekran kilidi yok" && echo "TAMAM ekran kilidi uyarısı" || echo "HATA uyarı yok"; dok "Sonra" 2
++adb shell locksettings set-pin 1357; sleep 2; b=$(merkez "Kaza bölümüne kilit.*"); adb shell input tap 1050 ${b#* }; sleep 3; bek kilit '"true"' "kilit açıldı"; cek kz_ayar_kilitli
++ac --ei uiTema 5 --ei sayfa 0; cek kz_ana_kilitli; adb shell input tap 1055 1390; sleep 5; cek kz_pin; var "kaza namazı borcu" && echo "HATA kayıtlar kilitsiz göründü" || echo "TAMAM kayıtlar gizli"
++adb shell input keyevent 4; sleep 3; var "Bu bölüm kilitli" && echo "TAMAM vazgeçince kilitli" || echo "HATA kilitli sayfa yok"; cek kz_kilitli
++dok "Kilidi aç" 4; pin 5; var "kaza namazı borcu" && echo "TAMAM PIN ile açıldı" || echo "HATA PIN ile açılmadı"; cek kz_acildi
++adb shell input keyevent 3; sleep 3; adb shell am start -n $A >/dev/null; sleep 5; var "kaza namazı borcu" && echo "HATA dönüşte kilitlenmedi" || echo "TAMAM dönüşte yeniden kilitli"; cek kz_donus
++pin 5; var "kaza namazı borcu" && echo "TAMAM dönüşte PIN" || echo "HATA dönüşte PIN"
++adb shell am force-stop $P; adb shell locksettings clear --old 1357; yaz "<?xml version='1.0' encoding='utf-8' standalone='yes' ?><map />"
++cokme kaza; adb logcat -d | grep -A12 "FATAL EXCEPTION" | head -40
+diff --git a/.github/kisa b/.github/kisa
+new file mode 100644
+index 0000000..d00491f
+--- /dev/null
++++ b/.github/kisa
+@@ -0,0 +1 @@
++1
+diff --git a/.github/kuran_uret.py b/.github/kuran_uret.py
+index 77e1eb8..760f9e5 100644
+--- a/.github/kuran_uret.py
++++ b/.github/kuran_uret.py
+@@ -51,6 +51,8 @@ print('Kur\'an verisi hazır:', len(out) - 1, 'satır')
+ import subprocess, sys
+ subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'numpy', 'opencv-python-headless'], check=True)
+ subprocess.run([sys.executable, '.github/yazi_sil.py'], check=True)
++# Kaza düğmesi açıkken kullanılan dört düğmeli satır
++subprocess.run([sys.executable, '.github/dortlu_satir.py'], check=True)
+ # Hazır görseller APK'ya WebP olarak girer
+ subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'pillow'], check=True)
+ subprocess.run([sys.executable, '.github/webp_yap.py', 'app/src/main/assets/foto', 'app/src/main/assets/tema'], check=True)
+diff --git a/.github/yalniz b/.github/yalniz
+new file mode 100644
+index 0000000..c5898e5
+--- /dev/null
++++ b/.github/yalniz
+@@ -0,0 +1 @@
++kaza.sh
+\ No newline at end of file
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index d667a6f..7241c13 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -3,6 +3,8 @@
+     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+     <uses-permission android:name="android.permission.INTERNET" />
+     <uses-permission android:name="android.permission.VIBRATE" />
++    <!-- Kaza namazı bölümünün kilidi -->
++    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+     <!-- Ezan ve hatırlatmalar -->
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Kaza.kt b/app/src/main/java/com/bizozdenkiz/kilit/Kaza.kt
+new file mode 100644
+index 0000000..b1262d2
+--- /dev/null
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Kaza.kt
+@@ -0,0 +1,127 @@
++package com.bizozdenkiz.kilit
++
++import android.annotation.SuppressLint
++import android.app.Activity
++import android.app.KeyguardManager
++import android.content.Context
++import android.graphics.*
++import android.os.Build
++import android.os.CancellationSignal
++import android.view.View
++import org.json.JSONObject
++import java.time.LocalDate
++import kotlin.math.min
++
++/**
++ * Kaza namazı kayıtları (prefs "kaza"). Bir günün anahtarı "g20261229", değeri altı vaktin virgüllü durumu:
++ * 0 işaretsiz, 1 kılındı, 2 kaza borcu, 8 haneli tarih = o gün kaza edildi. "eski0".."eski5" geçmiş yılların toplu borcu,
++ * "yap20261230" o gün toplu borçtan kılınan kaza sayısı.
++ */
++object Kaza {
++    val ADLAR = arrayOf("Sabah", "Öğle", "İkindi", "Akşam", "Yatsı", "Vitir")
++    /** Vakit.gun().v içindeki yeri: sabah imsakla, vitir yatsıyla girer. */
++    val VAKIT = intArrayOf(0, 2, 3, 4, 5, 5)
++    const val BOS = 0; const val KILINDI = 1; const val BORC = 2
++    private fun p(ctx: Context) = ctx.getSharedPreferences("kaza", Context.MODE_PRIVATE)
++    private fun no(d: LocalDate) = d.year * 10000 + d.monthValue * 100 + d.dayOfMonth
++    fun tarih(n: Int): LocalDate? = runCatching { LocalDate.of(n / 10000, n / 100 % 100, n % 100) }.getOrNull()
++    private fun coz(s: String?) = IntArray(6).also { a -> s?.split(',')?.forEachIndexed { i, x -> if (i < 6) a[i] = x.toIntOrNull() ?: 0 } }
++
++    fun gun(ctx: Context, d: LocalDate) = coz(p(ctx).getString("g${no(d)}", null))
++    fun yaz(ctx: Context, d: LocalDate, i: Int, durum: Int) { val a = gun(ctx, d); a[i] = durum; yaz(ctx, d, a) }
++    fun yaz(ctx: Context, d: LocalDate, a: IntArray) = p(ctx).edit().apply { if (a.all { it == BOS }) remove("g${no(d)}") else putString("g${no(d)}", a.joinToString(",")) }.apply()
++    /** Borç bugün kaza edildi. */
++    fun kazaEt(ctx: Context, d: LocalDate, i: Int) = yaz(ctx, d, i, no(LocalDate.now()))
++
++    fun vitir(ctx: Context) = p(ctx).getBoolean("vitir", true)
++    fun say(ctx: Context) = if (vitir(ctx)) 6 else 5
++    fun eski(ctx: Context, i: Int) = p(ctx).getInt("eski$i", 0)
++    fun eskiYaz(ctx: Context, i: Int, n: Int) = p(ctx).edit().putInt("eski$i", n.coerceIn(0, EN_COK)).apply()
++    fun eskiKazaEt(ctx: Context, i: Int) { if (eski(ctx, i) < 1) return; val k = "yap${no(LocalDate.now())}"; p(ctx).edit().putInt("eski$i", eski(ctx, i) - 1).putInt(k, p(ctx).getInt(k, 0) + 1).apply() }
++    const val EN_COK = 99999
++
++    /** Bütün kayıtların özeti: vakit başına kalan borç, gün gün borç listesi (yeniden eskiye), bugün kılınan kaza. */
++    class Ozet(val kalan: IntArray, val borclar: List<Pair<LocalDate, Int>>, val bugun: Int) { val toplam get() = kalan.sum() }
++    fun ozet(ctx: Context): Ozet {
++        val n = say(ctx); val kalan = IntArray(6); val l = ArrayList<Pair<LocalDate, Int>>(); val bu = no(LocalDate.now()); var yap = p(ctx).getInt("yap$bu", 0)
++        for ((k, v) in p(ctx).all) if (k.startsWith("g") && v is String) { val d = k.drop(1).toIntOrNull()?.let { tarih(it) } ?: continue; val a = coz(v)
++            for (i in 0 until n) if (a[i] == BORC) { kalan[i]++; l += d to i } else if (a[i] == bu) yap++ }
++        for (i in 0 until n) kalan[i] += eski(ctx, i)
++        return Ozet(kalan, l.sortedWith(compareByDescending<Pair<LocalDate, Int>> { it.first }.thenBy { it.second }), yap) }
++
++    // ---------- Ayarlar ----------
++    fun ayar(ctx: Context, ad: String, ilk: Boolean) = p(ctx).getBoolean(ad, ilk)
++    fun ayarla(ctx: Context, ad: String, v: Boolean) = p(ctx).edit().putBoolean(ad, v).apply()
++    fun dugme(ctx: Context) = ayar(ctx, "dugme", true)
++    fun sayiGoster(ctx: Context) = ayar(ctx, "sayiGoster", false)
++    fun kilitli(ctx: Context) = ayar(ctx, "kilit", false)
++    fun cikinca(ctx: Context) = ayar(ctx, "cikinca", true)
++    /** Bu açılışta kilit geçildi mi; uygulama kapanınca kendiliğinden sıfırlanır. */
++    @Volatile var acildi = false
++    fun gizli(ctx: Context) = kilitli(ctx) && !acildi
++    /** Ana sayfa düğmesinde görünecek kısa bilgi; düğme kapalıysa null. */
++    fun kisa(ctx: Context): String? = if (!dugme(ctx)) null else if (sayiGoster(ctx)) ozet(ctx).toplam.let { if (it == 0) "Borç yok" else "$it borç" } else if (kilitli(ctx)) "Kilitli" else "Takvim"
++
++    // ---------- Parmak izi / ekran kilidi ----------
++    const val ISTEK = 7117
++    fun ekranKilidiVar(ctx: Context) = ctx.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
++    /** Telefonun kendi doğrulama penceresi. Android 9 ve öncesinde sonuç onActivityResult([ISTEK]) ile gelir. */
++    @SuppressLint("MissingPermission")
++    @Suppress("DEPRECATION")
++    fun dogrula(a: Activity, alt: String, oldu: () -> Unit) {
++        if (Build.VERSION.SDK_INT < 29) { a.getSystemService(KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent("Kaza namazı takvimi", alt)?.let { a.startActivityForResult(it, ISTEK) }; return }
++        val b = android.hardware.biometrics.BiometricPrompt.Builder(a).setTitle("Kaza namazı takvimi").setDescription(alt)
++        if (Build.VERSION.SDK_INT >= 30) b.setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
++        else b.setDeviceCredentialAllowed(true)
++        b.build().authenticate(CancellationSignal(), a.mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
++            override fun onAuthenticationSucceeded(r: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) { oldu() } })
++    }
++
++    // ---------- Çizimler ----------
++    val YESIL = 0xFF4F7A55.toInt(); val KIRMIZI = 0xFFC0553A.toInt()
++    private fun ton(r: Int, k: Float) = Color.rgb((Color.red(r) + (if (k > 0) 255 - Color.red(r) else Color.red(r)) * k).toInt(), (Color.green(r) + (if (k > 0) 255 - Color.green(r) else Color.green(r)) * k).toInt(), (Color.blue(r) + (if (k > 0) 255 - Color.blue(r) else Color.blue(r)) * k).toInt())
++    /** Takvim simgesi, tasarım kutusu 116x115; [k] ölçek. Kilitliyse köşede kilit rozeti. */
++    fun simge(c: Canvas, x: Float, y: Float, k: Float, ana: Int, kilit: Boolean) {
++        val p = Paint(Paint.ANTI_ALIAS_FLAG); c.save(); c.translate(x, y); c.scale(k, k)
++        val altin = LinearGradient(-58f, 0f, 58f, 0f, intArrayOf(0xFFA9761F.toInt(), 0xFFF0D08A.toInt(), 0xFFA9761F.toInt()), null, Shader.TileMode.CLAMP)
++        val koyu = LinearGradient(-58f, -49f, 58f, 0f, ton(ana, .28f), ton(ana, -.18f), Shader.TileMode.CLAMP); val kagit = LinearGradient(-58f, -49f, 58f, 55f, 0xFFFDF8EE.toInt(), 0xFFEADFCB.toInt(), Shader.TileMode.CLAMP)
++        fun golge(r: Float, dy: Float) { p.shader = null; for (i in 5 downTo 1) { p.color = Color.argb(13, 30, 40, 34); c.drawRoundRect(RectF(-58f - i, -49f + dy + i, 58f + i, 59f + dy + i * 1.4f), r + i, r + i, p) } }
++        golge(20f, 1f)
++        p.color = Color.WHITE; p.shader = altin; c.drawRoundRect(RectF(-58f, -45f, 58f, 59f), 20f, 20f, p); p.shader = kagit; c.drawRoundRect(RectF(-58f, -49f, 58f, 55f), 20f, 20f, p)
++        p.shader = koyu; c.drawPath(Path().apply { addRoundRect(RectF(-58f, -49f, 58f, -20f), floatArrayOf(20f, 20f, 20f, 20f, 0f, 0f, 0f, 0f), Path.Direction.CW) }, p)
++        p.shader = altin; c.drawRect(-58f, -21f, 58f, -18.5f, p); for (h in intArrayOf(-28, 28)) c.drawRoundRect(RectF(h - 5f, -60f, h + 5f, -37f), 5f, 5f, p); p.shader = null
++        for (s in 0..1) for (j in 0..3) { val a = -37f + j * 24.6f; val b = -1f + s * 26f; val borc = s == 0 && j == 2; p.color = if (borc) KIRMIZI else ton(ana, .12f); c.drawCircle(a, b, 9f, p)
++            if (!borc) { p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f; p.strokeCap = Paint.Cap.ROUND; p.color = 0xFFFDF8EE.toInt(); c.drawPath(Path().apply { moveTo(a - 4f, b); lineTo(a - 1f, b + 3.4f); lineTo(a + 4.2f, b - 2.8f) }, p); p.style = Paint.Style.FILL } }
++        if (kilit) { p.color = Color.WHITE; p.shader = LinearGradient(35f, 0f, 85f, 0f, intArrayOf(0xFFA9761F.toInt(), 0xFFF0D08A.toInt(), 0xFFA9761F.toInt()), null, Shader.TileMode.CLAMP); c.drawCircle(56f, 40f, 25f, p); p.shader = null; p.color = ton(ana, -.1f); c.drawCircle(56f, 40f, 22f, p); kilitSekli(c, 56f, 40f, 1f, 0xFFFDF8EE.toInt(), ton(ana, -.1f)) }
++        c.restore() }
++    /** Kapalı asma kilit; k=1 iken yaklaşık 20x27. */
++    fun kilitSekli(c: Canvas, x: Float, y: Float, k: Float, renk: Int, delik: Int) { val p = Paint(Paint.ANTI_ALIAS_FLAG); c.save(); c.translate(x, y); c.scale(k, k); p.color = renk
++        c.drawRoundRect(RectF(-10f, -3f, 10f, 12f), 4f, 4f, p); p.style = Paint.Style.STROKE; p.strokeWidth = 3.4f; c.drawPath(Path().apply { moveTo(-6f, -3f); lineTo(-6f, -7f); arcTo(RectF(-6f, -13f, 6f, -1f), 180f, 180f); lineTo(6f, -3f) }, p); p.style = Paint.Style.FILL; p.color = delik; c.drawCircle(0f, 4f, 2.4f, p); c.restore() }
++
++    /** Takvimde bir gün: altı parçalı halka (saat yönünde sabahtan vitire), ortada gün sayısı, altında ✓ ya da borç sayısı. */
++    class GunView(ctx: Context, private val gun: Int, private val a: IntArray, private val n: Int, private val bugun: Boolean, private val gelecek: Boolean, private val secili: Boolean, private val yazi: Int, private val bos: Int, private val vurgu: Int, private val koyuZemin: Boolean) : View(ctx) {
++        private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val d = resources.displayMetrics.density
++        private val ye = if (koyuZemin) 0xFF7FC08A.toInt() else YESIL; private val kr = if (koyuZemin) 0xFFFF8F70.toInt() else KIRMIZI
++        override fun onDraw(c: Canvas) {
++            val w = width.toFloat(); if (gelecek) c.saveLayerAlpha(0f, 0f, w, height.toFloat(), 115)
++            if (secili) { p.style = Paint.Style.FILL; p.color = (vurgu and 0x00FFFFFF) or 0x26000000; val r = RectF(d, d, w - d, height - d); c.drawRoundRect(r, 14 * d, 14 * d, p); p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d; p.color = vurgu; c.drawRoundRect(r, 14 * d, 14 * d, p) }
++            val r = min(w * .5f - 5 * d, 16 * d); val x = w / 2; val y = 5 * d + r; val adim = 360f / n; p.style = Paint.Style.STROKE; p.strokeWidth = 3.4f * d; p.strokeCap = Paint.Cap.ROUND
++            for (i in 0 until n) { p.color = when (a[i]) { BOS -> bos; BORC -> kr; else -> ye }; c.drawArc(RectF(x - r, y - r, x + r, y + r), -90f + i * adim + 9f, adim - 18f, false, p) }
++            p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER; p.color = yazi; p.typeface = Yazi.tf(context, if (bugun) 800 else 600); p.textSize = 13.5f * d; c.drawText("$gun", x, y + 4.8f * d, p)
++            val b = (0 until n).count { a[it] == BORC }; val ay = y + r + 14 * d; p.textSize = 10.8f * d; p.typeface = Yazi.tf(context, 650)
++            if (b > 0) { p.color = kr; c.drawText("$b kaza", x, ay, p) }
++            else if ((0 until n).all { a[it] != BOS }) { p.color = ye; p.style = Paint.Style.STROKE; p.strokeWidth = 2 * d; c.drawPath(Path().apply { moveTo(x - 4 * d, ay - 4 * d); lineTo(x - d, ay - d); lineTo(x + 4.5f * d, ay - 7 * d) }, p); p.style = Paint.Style.FILL }
++            else if (bugun) c.drawText("Bugün", x, ay, p)
++            if (gelecek) c.restore() }
++    }
++}
++
++/** Şablon temalarda dört düğmeli satırın ölçüleri (.github/dortlu_satir.py üretir). */
++class DortluSatir(j: JSONObject) {
++    val ust = j.getDouble("ust").toFloat(); val alt = j.getDouble("alt").toFloat(); val kis = j.getDouble("kis").toFloat(); val s = j.getDouble("s").toFloat(); val y0 = j.getDouble("y0").toFloat()
++    val kutu = oku(j.getJSONArray("kutu")); val eski = oku(j.getJSONArray("eski"))
++    private fun oku(a: org.json.JSONArray) = List(a.length()) { i -> a.getJSONArray(i).let { b -> FloatArray(b.length()) { x -> b.getDouble(x).toFloat() } } }
++    /** Eski üç düğmeden [i]. üzerindeki nokta yeni yerine taşınır. */
++    fun x(i: Int, x: Float) = (kutu[i][0] + kutu[i][2]) / 2 + (x - (eski[i][0] + eski[i][1]) / 2) * s
++    fun y(y: Float) = y0 + (y - y0) * s
++}
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt b/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt
+index e25899b..69429ba 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Sablon.kt
+@@ -45,6 +45,8 @@ class Sablon private constructor(private val ctx: Context, val no: Int, val d: J
+     val gen = d.getInt("W").toFloat(); val boy = d.getInt("H").toFloat()
+     /** Şablona basılı gelen sabit yazılar: görselden silinir (.github/yazi_sil.py), seçili yazı tipiyle çizilir. */
+     val sabit: JSONArray by lazy { runCatching { JSONArray(ctx.assets.open("tema/sabit.json").bufferedReader().readText()).getJSONArray(no) }.getOrDefault(JSONArray()) }
++    /** Kaza düğmesi açıkken Kıble satırı dört düğmeli çizilir. */
++    val dortlu: DortluSatir? by lazy { runCatching { DortluSatir(JSONArray(ctx.assets.open("tema/dort.json").bufferedReader().readText()).getJSONObject(no)) }.getOrNull() }
+     fun renk(ad: String) = Color.parseColor("#" + d.getString(ad))
+     private val resimler = HashMap<String, Bitmap?>()
+     fun resim(ek: String): Bitmap? = resimler.getOrPut(ek) { runCatching { varlikAc(ctx, "tema/t$no$ek").use { BitmapFactory.decodeStream(it) } }.getOrNull() }
+@@ -62,13 +64,18 @@ private fun JSONArray.kutu() = RectF(f(0), f(1), f(2), f(3))
+ 
+ /** Şablon ana ekranı: görselin üstüne canlı vakitler, geri sayım ve gezen vurgu çizilir. */
+ @SuppressLint("ViewConstructor")
+-class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, private val sure: String, private val dokun: (Int) -> Unit) : View(ctx) {
++class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, private val sure: String, private val kaza: Boolean, private val dokun: (Int) -> Unit) : View(ctx) {
++    private val dl = if (kaza) s.dortlu?.takeIf { s.resim("_dort.jpg") != null } else null
++    private val kilit = Kaza.kilitli(ctx); private val borc = if (dl != null && Kaza.sayiGoster(ctx)) Kaza.ozet(ctx).toplam else 0
++    private val boy get() = s.boy - (dl?.kis ?: 0f)
++    /** Satırın altındaki her şey, küçülen satır kadar yukarı kayar. */
++    private fun yk(y: Float) = if (dl != null && y >= dl.alt) y - dl.kis else y
+     /** Durum çubuğu yüksekliği (px): şablon bu kadar aşağı kayar, üstü görselin ilk satırının yumuşatılmış devamıyla dolar. */
+     var ust = 0; set(v) { if (field != v) { field = v; requestLayout(); invalidate() } }
+     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { fontFeatureSettings = Yazi.ESIT_RAKAM }
+     private val olcek get() = width / s.gen
+     private fun kay(k: Float) = max(0f, ust / k - 26f)
+-    override fun onMeasure(w: Int, h: Int) { val g = MeasureSpec.getSize(w); val k = g / s.gen; setMeasuredDimension(g, ((s.boy + kay(k)) * k).toInt()) }
++    override fun onMeasure(w: Int, h: Int) { val g = MeasureSpec.getSize(w); val k = g / s.gen; setMeasuredDimension(g, ((boy + kay(k)) * k).toInt()) }
+ 
+     private fun yaz(c: Canvas, m: String, x: Float, y: Float, boy: Float, kalinlik: Int, hiza: String, renk: Int, enCok: Float): Float {
+         p.shader = null; p.style = Paint.Style.FILL; p.typeface = Yazi.tf(context, kalinlik, boy); p.color = renk; p.textSize = boy
+@@ -84,7 +91,12 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
+         c.save(); c.scale(k, k)
+         p.shader = null; p.colorFilter = null; p.color = Color.WHITE
+         if (o > 0f) c.drawBitmap(tepe(b, (o * kb).toInt().coerceAtLeast(8)), null, RectF(0f, 0f, s.gen, o + 1f), p)
+-        c.translate(0f, o); c.drawBitmap(b, null, RectF(0f, 0f, s.gen, s.boy), p)
++        c.translate(0f, o)
++        if (dl == null) c.drawBitmap(b, null, RectF(0f, 0f, s.gen, s.boy), p) else {
++            val u = (dl.ust * kb).toInt(); val a = (dl.alt * kb).toInt(); val dy = dl.alt - dl.kis
++            c.drawBitmap(b, Rect(0, 0, b.width, u + 1), RectF(0f, 0f, s.gen, (u + 1) / kb), p)
++            c.drawBitmap(b, Rect(0, a, b.width, b.height), RectF(0f, dy - .5f, s.gen, boy), p)
++            c.drawBitmap(s.resim("_dort.jpg")!!, null, RectF(0f, dl.ust, s.gen, dy), p) }
+         val simdi = Calendar.getInstance(); val sn = Vakit.sonraki(context, simdi); val (oran, kalan) = WidgetCizim.sure(context, sn, simdi); val ks = kalan / 1000
+         s.d.optJSONArray("halka")?.let { h -> // ilerleme yayı
+             p.style = Paint.Style.STROKE; p.strokeWidth = 7f; p.strokeCap = Paint.Cap.ROUND; p.color = Color.parseColor("#" + h.getString(3))
+@@ -99,10 +111,16 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
+             val m = when (ad) { "baslik" -> "Huzur Vakti"; "konum" -> Vakit.yerAdi(context); "ad" -> sn.ad; "saat" -> sn.saat; "tum" -> "Tüm vakitler"; "sure" -> sure
+                 else -> "%02d:%02d:%02d".format(ks / 3600, ks / 60 % 60, ks % 60) }
+             val r = Color.parseColor("#" + y.getString("r"))
+-            val g = yaz(c, m, y.f("x") + if (ad == "konum") 12f else 0f, y.f("y"), y.f("b"), y.getInt("w"), y.getString("h"), r, y.f("m"))
++            val g = yaz(c, m, y.f("x") + if (ad == "konum") 12f else 0f, yk(y.f("y")), y.f("b"), y.getInt("w"), y.getString("h"), r, y.f("m"))
+             if (ad == "konum") igne(c, y.f("x") - g / 2f - 8f, y.f("y"), r)
+         }
+-        for (i in 0 until s.sabit.length()) { val y = s.sabit.getJSONArray(i); yaz(c, y.getString(5), y.f(7), y.f(8), y.f(9), 600, y.getString(6), Color.parseColor("#" + y.getString(10)), y.f(3) - y.f(1)) }
++        for (i in 0 until s.sabit.length()) { val y = s.sabit.getJSONArray(i); val ti = if (dl == null) -1 else DUGME.indexOf(y.getString(5))
++            if (ti >= 0) { yaz(c, y.getString(5), dl!!.x(ti, y.f(7)), dl.y(y.f(8)), DUGME_YAZI, 650, "c", Color.parseColor("#" + y.getString(10)), dl.kutu[ti].let { it[2] - it[0] } * .86f)
++                if (ti == 2) { val q = dl.kutu[3]; val x = (q[0] + q[2]) / 2; val ky = dl.y(y.f(8)); yaz(c, "Kaza Namazı", x, ky, DUGME_YAZI, 650, "c", Color.parseColor("#" + y.getString(10)), (q[2] - q[0]) * .86f)
++                    Kaza.simge(c, x, q[1] + (ky - DUGME_YAZI * .5f - q[1]) * .56f, (ky - DUGME_YAZI * .5f - q[1]) * .74f / 120f, KAZA_RENK[s.no], kilit)
++                    borc.let { n -> if (n > 0) { val m = if (n > 999) "999+" else "$n"; p.typeface = Yazi.tf(context, 700); p.textSize = 22f; val g = max(34f, p.measureText(m) + 18f); p.color = Kaza.KIRMIZI; c.drawRoundRect(RectF(q[2] - g - 6f, q[1] + 6f, q[2] - 6f, q[1] + 40f), 17f, 17f, p); yaz(c, m, q[2] - 6f - g / 2, q[1] + 23f, 22f, 700, "c", Color.WHITE, g) } } }
++                continue }
++            yaz(c, y.getString(5), y.f(7), yk(y.f(8)), y.f(9), 600, y.getString(6), Color.parseColor("#" + y.getString(10)), y.f(3) - y.f(1)) }
+         // Altı vakit: sıradakinin kutusu vurgulu
+         val vk = s.d.getJSONArray("vakit"); val ya = s.d.getJSONArray("yama").kutu(); val a3 = vk.getJSONObject(3).getJSONArray("h").kutu(); val hz = s.d.getString("hiza")
+         val sb = vk.getJSONObject(sn.i).getJSONArray("h").kutu(); p.color = Color.WHITE
+@@ -111,7 +129,7 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
+             if (sec || i == 3) simge(c, "_i$i.webp", ik.f(0), ik.f(1), s.renk(if (sec) "iks" else "ik"), kb)
+             yaz(c, Vakit.ADLAR[i], v.f("x"), v.f("ya"), s.d.f("bAd"), 600, hz, r, 130f); yaz(c, sn.gun.v[i], v.f("x"), v.f("ys"), s.d.f("bSaat"), 600, hz, r, 130f) }
+         // Görselin altı sayfa zeminine karışır
+-        p.shader = LinearGradient(0f, s.boy - 22f, 0f, s.boy, zemin and 0x00FFFFFF, zemin, Shader.TileMode.CLAMP); c.drawRect(0f, s.boy - 22f, s.gen, s.boy + 1f, p); p.shader = null
++        p.shader = LinearGradient(0f, boy - 22f, 0f, boy, zemin and 0x00FFFFFF, zemin, Shader.TileMode.CLAMP); c.drawRect(0f, boy - 22f, s.gen, boy + 1f, p); p.shader = null
+         c.restore()
+         contentDescription = "Sıradaki vakit ${sn.ad}, ${sn.saat}"
+         postInvalidateDelayed(1000L - System.currentTimeMillis() % 1000L)
+@@ -131,10 +149,13 @@ class SablonView(ctx: Context, private val s: Sablon, private val zemin: Int, pr
+     override fun onTouchEvent(e: MotionEvent): Boolean {
+         when (e.actionMasked) { MotionEvent.ACTION_DOWN -> { bx = e.x; by = e.y }
+             MotionEvent.ACTION_UP -> if (hypot(e.x - bx, e.y - by) < 24 * resources.displayMetrics.density) { val k = olcek; val x = e.x / k; val y = e.y / k - kay(k); val a = s.d.getJSONArray("dokun")
+-                for (i in 0 until a.length()) if (a.getJSONArray(i).kutu().contains(x, y)) { playSoundEffect(android.view.SoundEffectConstants.CLICK); performClick(); dokun(i); break } } }
++                if (dl != null) for (i in 0..3) if (dl.kutu[i].let { RectF(it[0], it[1], it[2], it[3]) }.contains(x, y)) { playSoundEffect(android.view.SoundEffectConstants.CLICK); performClick(); dokun(if (i == 3) KAZA else i + 1); return true }
++                for (i in 0 until a.length()) if ((dl == null || i !in 1..3) && a.getJSONArray(i).kutu().let { RectF(it.left, yk(it.top), it.right, yk(it.bottom)) }.contains(x, y)) { playSoundEffect(android.view.SoundEffectConstants.CLICK); performClick(); dokun(i); break } } }
+         return true
+     }
+     override fun performClick(): Boolean = super.performClick()
++    companion object { const val KAZA = 7; private const val DUGME_YAZI = 27.5f; private val DUGME = listOf("Kıble", "Zikirmatik", "Widget")
++        private val KAZA_RENK = intArrayOf(0xFF446B50.toInt(), 0xFF9A4A66.toInt(), 0xFF2A7388.toInt(), 0xFF66743C.toInt(), 0xFF5B5AA6.toInt()) }
+ }
+ 
+ /** Şablonun alt menüsü: görsel zemin, çizgi simgeler ve seçili sayfanın kemer biçimli vurgusu. */
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Temalar.kt b/app/src/main/java/com/bizozdenkiz/kilit/Temalar.kt
+index 42752c8..29d82e3 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Temalar.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Temalar.kt
+@@ -37,7 +37,7 @@ private fun saydam(renk: Int, a: Int) = (renk and 0x00FFFFFF) or (a shl 24)
+ /** Çizgi simgeler (emoji yerine). */
+ object Simge {
+     const val EV = 0; const val GORSEL = 1; const val KITAP = 2; const val VAKIT = 3; const val AYAR = 4; const val KIBLE = 5; const val ZIKIR = 6; const val WIDGET = 7
+-    const val YAZI = 8; const val AY = 9; const val KARISTIR = 10
++    const val YAZI = 8; const val AY = 9; const val KARISTIR = 10; const val KAZA = 11
+     fun ciz(c: Canvas, ad: Int, x: Float, y: Float, r: Float, renk: Int) {
+         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = renk; style = Paint.Style.STROKE; strokeWidth = r * .16f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+         fun yol(vararg n: Float, kapa: Boolean = false) { val q = Path(); for (i in n.indices step 2) if (i == 0) q.moveTo(x + n[0] * r, y + n[1] * r) else q.lineTo(x + n[i] * r, y + n[i + 1] * r); if (kapa) q.close(); c.drawPath(q, p) }
+@@ -55,6 +55,7 @@ object Simge {
+             WIDGET -> { kutu(-.78f, -.78f, -.1f, -.1f, .14f); kutu(.12f, -.78f, .78f, -.1f, .14f); kutu(-.78f, .12f, -.1f, .78f, .14f); kutu(.12f, .12f, .78f, .78f, .14f) }
+             YAZI -> { yol(-.7f, .72f, -.6f, .3f, .4f, -.7f, .7f, -.4f, -.3f, .6f, -.7f, .72f); yol(.2f, -.5f, .5f, -.2f) }
+             AY -> { val h = Path().apply { addCircle(x - r * .06f, y, r * .76f, Path.Direction.CW) }; val k = Path().apply { addCircle(x + r * .34f, y - r * .22f, r * .62f, Path.Direction.CW) }; h.op(k, Path.Op.DIFFERENCE); c.drawPath(h, p) }
++            KAZA -> { kutu(-.78f, -.62f, .78f, .8f, .2f); yol(-.78f, -.2f, .78f, -.2f); yol(-.36f, -.84f, -.36f, -.46f); yol(.36f, -.84f, .36f, -.46f); yol(-.3f, .3f, -.06f, .53f, .36f, .05f) }
+             KARISTIR -> { yol(-.8f, -.42f, -.4f, -.42f, .35f, .42f, .8f, .42f); yol(-.8f, .42f, -.4f, .42f, -.18f, .18f); yol(.12f, -.18f, .35f, -.42f, .8f, -.42f); yol(.58f, -.66f, .82f, -.42f, .58f, -.18f); yol(.58f, .18f, .82f, .42f, .58f, .66f) }
+         }
+     }
+@@ -178,11 +179,11 @@ class YanaKaydir(ctx: Context, private val oldu: (Int) -> Unit) : FrameLayout(ct
+ 
+ /**
+  * Bir temanın ana sayfa gövdesi. Etkinlikten yalnız [veri] ve [git] ile haberleşir.
+- * [git] hedefleri sayfa numaraları: 1 Görseller, 4 Vakitler, 6 Kur'an'a devam, 7 Kıble, 8 Zikirmatik, 9 Widget.
++ * [git] hedefleri sayfa numaraları: 1 Görseller, 4 Vakitler, 6 Kur'an'a devam, 7 Kıble, 8 Zikirmatik, 9 Widget, 17 Kaza namazı.
+  */
+ @SuppressLint("SetTextI18n")
+ class TemaAna(private val ctx: Context, private val no: Int, private val veri: Veri, private val simdi: () -> Calendar = { Calendar.getInstance() }, private val git: (Int) -> Unit) {
+-    class Veri(val kibleAci: Float, val zikir: String, val sure: String, val ayet: (Calendar, Int) -> Soz?, val foto: (ImageView) -> Unit, val ustBosluk: Int, val ekranBoy: Int, val ayetAc: (String) -> Unit, val yenile: () -> Unit)
++    class Veri(val kibleAci: Float, val zikir: String, val sure: String, val ayet: (Calendar, Int) -> Soz?, val foto: (ImageView) -> Unit, val ustBosluk: Int, val ekranBoy: Int, val ayetAc: (String) -> Unit, val yenile: () -> Unit, val kaza: String?)
+     private val d = ctx.resources.displayMetrics.density
+     private fun px(v: Number) = (v.toFloat() * d).roundToInt()
+     private var sn = Vakit.sonraki(ctx, simdi())
+@@ -234,6 +235,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
+         kok.addView(tus(y, 4, "Vakitler: " + (0..5).joinToString { "${Vakit.ADLAR[it]} ${sn.gun.v[it]}" }), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { topMargin = px(14) }); y.minimumHeight = px(210); tikler += { y.invalidate() }
+         kok.addView(yatay().apply { listOf(Triple("Kıble $aci", 7, Simge.KIBLE), Triple("Zikir", 8, Simge.ZIKIR), Triple("Kur'an", 6, Simge.KITAP)).forEachIndexed { j, (ad, h, s) ->
+             addView(tus(yatay().apply { gravity = Gravity.CENTER; background = sekil(0x4D1A0F3D, 24, 0x66FFFFFF); addView(Simge.gorunum(ctx, s, Color.WHITE), LinearLayout.LayoutParams(px(18), px(18)).apply { marginEnd = px(6) }); addView(yazi(ad, 14f, Color.WHITE, 600)) }, h, ad), LinearLayout.LayoutParams(0, px(48), if (j == 0) 1.25f else 1f).apply { if (j > 0) marginStart = px(8) }) } }, lp(ust = 14))
++        veri.kaza?.let { kz -> kok.addView(tus(yatay().apply { gravity = Gravity.CENTER; background = sekil(0x4D1A0F3D, 24, 0x66FFFFFF); addView(Simge.gorunum(ctx, Simge.KAZA, Color.WHITE), LinearLayout.LayoutParams(px(18), px(18)).apply { marginEnd = px(8) }); addView(yazi("Kaza namazı · $kz", 14f, Color.WHITE, 600)) }, 17), lp(h = px(48), ust = 8)) }
+         return dikey().apply { addView(kok, lp()); ayetKutu(Color.WHITE, 0xFFCFC6F0.toInt(), 18f, true)?.let { addView(it, lp(ust = 6, yan = 24)) } }
+     }
+ 
+@@ -249,6 +251,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
+             addView(dikey().apply { addView(yazi(Vakit.ADLAR[i], 14.5f, if (sec) T else gri, 550)); addView(yazi(sn.gun.v[i], 24f, if (sec) T else Color.WHITE, 650).apply { setPadding(0, px(4), 0, 0) }) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) } }.also { tus(it, 4) }, lp(ust = 16))
+         addView(yatay().apply { listOf(Triple("Kıble", aci, 7), Triple("Zikir", veri.zikir, 8), Triple("Kur'an", veri.sure, 6)).forEachIndexed { j, (ad, dg, h) ->
+             addView(tus(dikey(true).apply { gravity = Gravity.CENTER; setPadding(px(10), 0, px(10), 0); background = sekil(0xFF121214.toInt(), 36, 0xFF3A3A40.toInt()); addView(yazi(ad, 13f, gri, 500, true)); addView(yazi(dg, 16f, Color.WHITE, 650, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, px(4), 0, 0) }) }, h), LinearLayout.LayoutParams(0, px(68), 1f).apply { if (j > 0) marginStart = px(10) }) } }, lp(ust = 20))
++        veri.kaza?.let { kz -> addView(tus(yatay().apply { setPadding(px(22), 0, px(22), 0); background = sekil(0xFF121214.toInt(), 30, 0xFF3A3A40.toInt()); addView(yazi("Kaza namazı", 15f, Color.WHITE, 650), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(yazi("$kz  ›", 15f, T, 600)) }, 17), lp(h = px(56), ust = 10)) }
+         ayetKutu(0xFFEDEDEF.toInt(), 0xFFA8A8AE.toInt(), 17f, true)?.let { addView(it, lp(ust = 26, yan = 6)) }
+     }
+ 
+@@ -269,7 +272,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
+             cz.addView(yatay().apply { setPadding(px(36), 0, 0, 0); addView(yazi(Vakit.ADLAR[i], sp, rn, kl), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(yazi(sn.gun.v[i], sp, rn, kl)) }, LinearLayout.LayoutParams(MATCH_PARENT, px(56))) }
+         tikler += { cz.invalidate() }; addView(tus(cz, 4), lp(ust = 14))
+         addView(yazi(listOf(Vakit.yerAdi(ctx), hicri).filter { it.isNotBlank() }.joinToString("  ·  "), 15f, gri, 500), lp(ust = 16))
+-        listOf(Triple("Kıble", aci, 7), Triple("Zikirmatik", veri.zikir, 8), Triple("Kur'an", veri.sure, 6)).forEachIndexed { j, (ad, dg, h) ->
++        (listOf(Triple("Kıble", aci, 7), Triple("Zikirmatik", veri.zikir, 8), Triple("Kur'an", veri.sure, 6)) + listOfNotNull(veri.kaza?.let { Triple("Kaza namazı", it, 17) })).forEachIndexed { j, (ad, dg, h) ->
+             addView(View(ctx).apply { setBackgroundColor(0xFF242428.toInt()) }, lp(h = max(1, px(1)), ust = if (j == 0) 18 else 0))
+             addView(tus(yatay().apply { addView(yazi(ad, 19f, Color.WHITE, 600), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(yazi("$dg  ›", 17f, gri, 500)) }, h), lp(h = px(58))) }
+         ayetKutu(Color.WHITE, gri, 20f, false)?.let { addView(it, lp(ust = 20)) }
+@@ -277,9 +280,9 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
+ 
+     // ---------- 3 · Mozaik ----------
+     private val KUTULAR = linkedMapOf("vakit" to listOf("3x2", "2x2", "4x2"), "kible" to listOf("1x1", "2x1"), "zikir" to listOf("1x1", "2x1"), "vakitler" to listOf("2x2", "4x1", "4x2"),
+-        "kilit" to listOf("2x3", "2x2", "4x2"), "kuran" to listOf("2x1", "4x1"), "ayet" to listOf("4x1", "4x2", "2x2"), "widget" to listOf("1x1", "2x1"))
+-    private val KUTU_AD = mapOf("vakit" to "Sıradaki vakit", "kible" to "Kıble", "zikir" to "Zikirmatik", "vakitler" to "Vakitler", "kilit" to "Kilit ekranım", "kuran" to "Kur'an", "ayet" to "Günün ayeti", "widget" to "Widget")
+-    private val ILK = "vakit:3x2,kible:1x1,zikir:1x1,vakitler:2x2,kilit:2x3,kuran:2x1,ayet:4x1"
++        "kilit" to listOf("2x3", "2x2", "4x2"), "kuran" to listOf("2x1", "4x1"), "ayet" to listOf("4x1", "4x2", "2x2"), "widget" to listOf("1x1", "2x1"), "kaza" to listOf("4x1", "2x1", "1x1"))
++    private val KUTU_AD = mapOf("vakit" to "Sıradaki vakit", "kible" to "Kıble", "zikir" to "Zikirmatik", "vakitler" to "Vakitler", "kilit" to "Kilit ekranım", "kuran" to "Kur'an", "ayet" to "Günün ayeti", "widget" to "Widget", "kaza" to "Kaza namazı")
++    private val ILK = "vakit:3x2,kible:1x1,zikir:1x1,vakitler:2x2,kilit:2x3,kuran:2x1,kaza:4x1,ayet:4x1"
+     private val mz get() = ctx.getSharedPreferences("mozaik", Context.MODE_PRIVATE)
+     private fun oku(): MutableList<Pair<String, String>> { fun coz(s: String) = s.split(',').mapNotNull { val a = it.split(':'); if (a.size == 2 && KUTULAR[a[0]]?.contains(a[1]) == true) a[0] to a[1] else null }.distinctBy { it.first }.toMutableList()
+         return coz(mz.getString("duzen", ILK)!!).ifEmpty { coz(ILK) } }
+@@ -299,6 +302,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
+                 "kible" -> { hedef = 7; kucuk(Simge.KIBLE, if (en == 1) aci else "$aci ${YON[Math.round(veri.kibleAci / 45f) % 8]}", "Kıble") }
+                 "zikir" -> { hedef = 8; kucuk(Simge.ZIKIR, veri.zikir, if (en == 1) "Zikir" else "Zikirmatik") }
+                 "kuran" -> { hedef = 6; kucuk(Simge.KITAP, veri.sure + if (en > 2) " Sûresi" else "", if (en > 2) "Kur'an okumaya devam et" else "Kur'an") }
++                "kaza" -> { hedef = 17; kucuk(Simge.KAZA, veri.kaza ?: "", if (en == 1) "Kaza" else "Kaza namazı") }
+                 "widget" -> { hedef = 9; kucuk(Simge.WIDGET, if (en == 1) "Ekle" else "Ana ekrana ekle", "Widget") }
+                 "vakitler" -> if (en == 2) { ic.setPadding(px(14), px(8), px(14), px(8)); for (i in 0 until 6) { val sec = i == sn.i; val rn = if (sec) mor else koyu; ic.addView(yatay().apply { addView(yazi(Vakit.ADLAR[i], 15.5f, rn, if (sec) 800 else 500), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(yazi(sn.gun.v[i], 15.5f, rn, if (sec) 800 else 600)) }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f)) } }
+                     else { ic.setPadding(px(8), px(8), px(8), px(8)); val sat = if (boy == 1) 1 else 2; for (s in 0 until sat) ic.addView(yatay().apply { for (i in s * 6 / sat until (s + 1) * 6 / sat) { val sec = i == sn.i
+@@ -312,7 +316,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
+             kok.addView(yatay().apply { addView(dikey().apply { addView(yazi(if (duzenle) "Kutuları düzenle" else if (simdi().get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) "Hayırlı cumalar" else "Huzur Vakti", 26f, koyu, 800)); addView(tus(yazi(if (duzenle) "Yeri, boyu ve hangilerinin görüneceği" else "${Vakit.yerAdi(ctx)} · $hicri", 14f, soluk, 500).apply { setPadding(0, px(5), 0, 0) }, 4)) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                 addView(yazi(if (duzenle) "Bitti" else "Düzenle", 15f, if (duzenle) Color.WHITE else mor, 700, true).apply { background = sekil(if (duzenle) mor else 0xF2FFFFFF.toInt(), 22); setPadding(px(18), 0, px(18), 0); setOnClickListener { duzenle = !duzenle; duzenleniyor = duzenle; ciz() } }, LinearLayout.LayoutParams(WRAP_CONTENT, px(44))) })
+             val m = MozaikKap(ctx, 4, px(10), 1.06f).apply { clipChildren = false }; kok.addView(m, lp(ust = 16))
+-            l.forEachIndexed { i, (id, b) -> val (en, boy) = b.split('x').map { it.toInt() }; val f = kutu(id, en, boy) as FrameLayout
++            l.forEachIndexed { i, (id, b) -> if (id == "kaza" && veri.kaza == null) return@forEachIndexed; val (en, boy) = b.split('x').map { it.toInt() }; val f = kutu(id, en, boy) as FrameLayout
+                 if (duzenle) { fun s(y: List<Pair<String, String>>) { kaydet(y); ciz() }
+                     val pn = dikey(true).apply { gravity = Gravity.CENTER; background = sekil(0x8C1D1B3A.toInt(), 24); isClickable = true }; val ad = KUTU_AD[id]
+                     val dg = listOf<Triple<String, String, () -> Unit>>(Triple("‹", "$ad: öne al", { if (i > 0) s(l.toMutableList().apply { add(i - 1, removeAt(i)) }) }), Triple("›", "$ad: sona al", { if (i < l.size - 1) s(l.toMutableList().apply { add(i + 1, removeAt(i)) }) }),
+@@ -320,7 +324,7 @@ class TemaAna(private val ctx: Context, private val no: Int, private val veri: V
+                     for (r in dg.chunked(if (en == 1 || boy > 1 && en == 2) 2 else 4)) pn.addView(LinearLayout(ctx).apply { r.forEach { (y, a, t) -> addView(yazi(y, 20f, koyu, 700, true).apply { contentDescription = a; background = sekil(0xF2FFFFFF.toInt(), 18); setOnClickListener { t() } }, LinearLayout.LayoutParams(px(37), px(37)).apply { setMargins(px(1.5f), px(1.5f), px(1.5f), px(1.5f)) }) } }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+                     f.addView(pn, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
+                 m.koy(f, en, boy) }
+-            if (duzenle) { val gizli = KUTULAR.keys.filter { k -> l.none { it.first == k } }
++            if (duzenle) { val gizli = KUTULAR.keys.filter { k -> l.none { it.first == k } && (k != "kaza" || veri.kaza != null) }
+                 if (gizli.isNotEmpty()) { kok.addView(yazi("Eklenebilecek kutular", 16f, koyu, 700), lp(ust = 20)); gizli.chunked(2).forEach { r -> kok.addView(LinearLayout(ctx).apply { r.forEachIndexed { j, id -> addView(yazi("+ ${KUTU_AD[id]}", 15f, mor, 700, true).apply { background = sekil(0xF2FFFFFF.toInt(), 22); setOnClickListener { kaydet(l + (id to KUTULAR[id]!![0])); ciz() } }, LinearLayout.LayoutParams(0, px(48), 1f).apply { if (j > 0) marginStart = px(10) }) }; if (r.size == 1) addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f)) }, lp(ust = 10)) } }
+                 kok.addView(yazi("İlk düzene dön", 15f, soluk, 650, true).apply { minHeight = px(48); setOnClickListener { mz.edit().remove("duzen").apply(); ciz() } }, lp(ust = 12)) } }
+         ciz(); return kok
+diff --git a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+index a27a24a..89b9230 100644
+--- a/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
++++ b/app/src/main/java/com/bizozdenkiz/kilit/Uygulama.kt
+@@ -1530,6 +1530,7 @@ class MainActivity : AppCompatActivity() {
+         if (st.parallaxAcik) egimSensoru(this, sm)?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
+         // Geri dönüldüğünde geri sayım ve kıble pusulası yeniden başlar
+         if (duraklatildi && (sayfa == 0 || sayfa == 7 || sayfa == 9)) { duraklatildi = false; yenile() }
++        if (duraklatildi && sayfa in 17..18) { duraklatildi = false; if (Kaza.gizli(this) && !kazaSoruldu) yenile() }
+         // İzin telefonun ayarlarından verildiyse (uygulamada hiç seçim yapılmadan) otomatik konum kendiliğinden açılır
+         if (!Konum.secildi(this) && Konum.izinVar(this)) Konum.otomatikAyarla(this, true)
+         if (Konum.otomatik(this) && Konum.izinVar(this) && Konum.zamaniGeldi(this)) konumBul(false)
+@@ -1642,7 +1643,7 @@ class MainActivity : AppCompatActivity() {
+             val f = java.io.File(filesDir, "test_" + ad.substringAfterLast('/')); varlikAc(this, ad).use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+             val l = st.gorseller(); val u = Uri.fromFile(f).toString(); if (l.none { it.uri == u }) l.add(Gorsel("u${System.nanoTime()}", "Benim fotoğrafım", u, -1)); st.kaydetGorseller(l); st.gIndex = l.indexOfFirst { it.uri == u } } }
+         // Duvar kâğıdı değişince Android renkleri yeniler ve ekranı baştan kurar: kullanıcı bulunduğu sayfada ve yerde kalır.
+-        b?.let { sayfa = it.getInt("sayfa", sayfa); kuranSure = it.getInt("kuranSure", kuranSure); kuranBas = it.getInt("kuranBas", kuranBas); ilkKaydir = it.getInt("kaydir", 0); gunSec = it.getInt("gunSec", 0); ayKayma = it.getInt("ayKayma", 0); imsakiye = it.getBoolean("imsakiye"); it.getString("taslak")?.let { j -> taslak = runCatching { Alarm.oku(JSONObject(j)) }.getOrNull() } }
++        b?.let { sayfa = it.getInt("sayfa", sayfa); kuranSure = it.getInt("kuranSure", kuranSure); kuranBas = it.getInt("kuranBas", kuranBas); ilkKaydir = it.getInt("kaydir", 0); gunSec = it.getInt("gunSec", 0); kazaGeri = it.getInt("kazaGeri", 0); runCatching { kazaGun = java.time.LocalDate.parse(it.getString("kazaGun")); kazaAy = java.time.LocalDate.parse(it.getString("kazaAy")) }; ayKayma = it.getInt("ayKayma", 0); imsakiye = it.getBoolean("imsakiye"); it.getString("taslak")?.let { j -> taslak = runCatching { Alarm.oku(JSONObject(j)) }.getOrNull() } }
+         if (sayfa in 15..16 && taslak == null) { val x = intent.getStringExtra("alarmDuzen")?.let { Alarmlar.bul(this, it) }; if (x != null) taslak = x else sayfa = 14 }
+         // Test: verilen alarmı açar ve verilen saniye sonra çaldırır
+         if (b == null) intent.getStringExtra("alarmAc")?.split(',')?.forEach { id -> Alarmlar.bul(this, id)?.let { Alarmlar.yaz(this, it.copy(acik = true)) } }
+@@ -1691,7 +1692,7 @@ class MainActivity : AppCompatActivity() {
+     }
+ 
+     private var ilkKaydir = 0
+-    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("sayfa", sayfa); o.putInt("kuranSure", kuranSure); o.putInt("kuranBas", kuranBas); o.putInt("gunSec", gunSec); o.putInt("ayKayma", ayKayma); o.putBoolean("imsakiye", imsakiye); taslak?.let { o.putString("taslak", it.json().toString()) }; if (::kaydir.isInitialized) o.putInt("kaydir", kaydir.scrollY) }
++    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putInt("sayfa", sayfa); o.putInt("kuranSure", kuranSure); o.putInt("kuranBas", kuranBas); o.putInt("gunSec", gunSec); o.putInt("kazaGeri", kazaGeri); o.putString("kazaGun", kazaGun.toString()); o.putString("kazaAy", kazaAy.toString()); o.putInt("ayKayma", ayKayma); o.putBoolean("imsakiye", imsakiye); taslak?.let { o.putString("taslak", it.json().toString()) }; if (::kaydir.isInitialized) o.putInt("kaydir", kaydir.scrollY) }
+     /** Bütün ekranı seçili arayüz temasıyla yeniden kurar. */
+     private fun kur() {
+         TemaAna.sifirla()
+@@ -1703,6 +1704,8 @@ class MainActivity : AppCompatActivity() {
+         // Geri/ana ekran/son uygulamalar tuşlu telefonlar: kenara oturan menünün zemini tuşların arkasını zaten doldurur; yüzen menüde sistemin perdesi kalır ki kayan yazılar tuşlara karışmasın
+         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = yuzenMenu
+         WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = t.acik && !(zumrut && sayfa in yesilTepe); isAppearanceLightNavigationBars = t.acik }
++        // Kilitli kaza sayfası son uygulamalar listesindeki küçük resimde görünmez
++        val kazaOrt = sayfa in 17..18 && Kaza.kilitli(this); if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!kazaOrt) else window.setFlags(if (kazaOrt) android.view.WindowManager.LayoutParams.FLAG_SECURE else 0, android.view.WindowManager.LayoutParams.FLAG_SECURE)
+         val gl = st.gorseller(); val sl = st.sozler()
+         if (st.gIndex !in gl.indices) st.gIndex = st.sec(gl, { it.acik }, false, -1)
+         if (st.sIndex !in sl.indices) st.sIndex = st.sec(sl, { it.acik }, false, -1)
+@@ -1729,7 +1732,7 @@ class MainActivity : AppCompatActivity() {
+         sayfaCiz()
+     }
+     private val geriKuran = object : androidx.activity.OnBackPressedCallback(true) {
+-        override fun handleOnBackPressed() { when (sayfa) { 6 -> { sayfa = 5; kur() }; 5 -> { sayfa = 2; kur() }; 7, 8, 9 -> { sayfa = 0; kur() }; 10 -> { sayfa = 3; kur() }; 14 -> { sayfa = 4; kur() }; 15 -> { sayfa = 14; kur() }; 16 -> { sayfa = 15; kur() }; 11, 13 -> { sayfa = 4; kur() }; 12 -> { sayfa = 11; kur() }
++        override fun handleOnBackPressed() { when (sayfa) { 6 -> { sayfa = 5; kur() }; 5 -> { sayfa = 2; kur() }; 7, 8, 9 -> { sayfa = 0; kur() }; 10 -> { sayfa = 3; kur() }; 14 -> { sayfa = 4; kur() }; 15 -> { sayfa = 14; kur() }; 16 -> { sayfa = 15; kur() }; 17 -> git(kazaGeri); 18 -> git(17); 11, 13 -> { sayfa = 4; kur() }; 12 -> { sayfa = 11; kur() }
+             else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true } } }
+     }
+ 
+@@ -1738,13 +1741,13 @@ class MainActivity : AppCompatActivity() {
+     private fun sayfaCiz() {
+         onizleme = null; onizlemeUst = null; temaKutu = null
+         sayac.removeCallbacksAndMessages(null); kibleDurdur(); dinletDur(); zumUst = null
+-        when (sayfa) { 1 -> gorselSayfa(); 2 -> sozSayfa(); 3 -> ayarSayfa(); 4 -> vakitSayfa(); 5 -> kuranSayfa(); 6 -> sureSayfa(); 7 -> kibleSayfa(); 8 -> zikirSayfa(); 9 -> widgetSayfa(); 10 -> kartSayfa(); 11 -> diniGunler(); 12 -> diniGun(); 13 -> aylikTakvim(); 14 -> alarmSayfa(); 15 -> alarmDuzenle(); 16 -> sesSayfa(); else -> anaSayfa() }
++        when (sayfa) { 1 -> gorselSayfa(); 2 -> sozSayfa(); 3 -> ayarSayfa(); 4 -> vakitSayfa(); 5 -> kuranSayfa(); 6 -> sureSayfa(); 7 -> kibleSayfa(); 8 -> zikirSayfa(); 9 -> widgetSayfa(); 10 -> kartSayfa(); 11 -> diniGunler(); 12 -> diniGun(); 13 -> aylikTakvim(); 14 -> alarmSayfa(); 15 -> alarmDuzenle(); 16 -> sesSayfa(); 17 -> kazaSayfa(); 18 -> kazaEski(); else -> anaSayfa() }
+     }
+ 
+     // ---------- Alt menü ----------
+     private fun menuOlustur(): View {
+         if (zumrut) return zumMenu()
+-        val hedef = intArrayOf(0, 1, 2, 4, 3); val sec = when (sayfa) { 1 -> 1; 2, 5, 6 -> 2; 4, in 11..16 -> 3; 3, 10 -> 4; else -> 0 }
++        val hedef = intArrayOf(0, 1, 2, 4, 3); val sec = when (sayfa) { 1 -> 1; 2, 5, 6 -> 2; 4, in 11..16 -> 3; 3, 10 -> 4; 17, 18 -> if (kazaGeri == 3) 4 else 0; else -> 0 }
+         if (ozelTema) return TemaAna.menu(this, st.uiTema, sec) { i -> if (sayfa != hedef[i]) { sayfa = hedef[i]; secimModu = false; isaretli.clear(); kur() } }
+         sablon?.let { sb ->
+             return SablonMenu(this, sb, listOf("Ana", "Görseller", "Ayet/Hadis", "Vakitler", "Ayarlar"), sec) { i -> if (sayfa != hedef[i]) { sayfa = hedef[i]; secimModu = false; isaretli.clear(); kur() } } }
+@@ -1828,7 +1831,7 @@ class MainActivity : AppCompatActivity() {
+     private fun anaUst() {
+         val sonSure = getSharedPreferences("kilit", MODE_PRIVATE).getInt("sonSure", 1).coerceIn(1, 114)
+         sablon?.let { sb ->
+-            val v = SablonView(this, sb, t.zemin[2], "${Kuran.sureAdi(sonSure)} Sûresi") { i ->
++            val v = SablonView(this, sb, t.zemin[2], "${Kuran.sureAdi(sonSure)} Sûresi", Kaza.dugme(this)) { i -> if (i == SablonView.KAZA) { kazaAc(0); return@SablonView }
+                 sayfa = intArrayOf(3, 7, 8, 9, 6, 1, 4)[i]; if (i == 4) { kuranSure = sonSure; kuranBas = 0 }; kur() }
+             v.ust = ustBosluk
+             sayfaKutu.addView(v, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { marginStart = -px(18); marginEnd = -px(18) }); return }
+@@ -2842,6 +2845,139 @@ class MainActivity : AppCompatActivity() {
+             (if (imsakiye) " Oruç imsakta başlar, akşam vaktinde açılır." else "") + if (!imsakiye && (0L..30L).any { x -> val g = ay.plusDays(x); DiniGunler.gun(this, g).any { it.bayram && it.tarih == g } }) " $BAYRAM_NOTU" else "")
+     }
+ 
++    // ---------- Kaza namazı takvimi (17), geçmiş yılların borcu (18) ----------
++    private var kazaGun: java.time.LocalDate = java.time.LocalDate.now()
++    private var kazaAy: java.time.LocalDate = java.time.LocalDate.now().withDayOfMonth(1)
++    /** Takvimden geri dönülecek sayfa: 0 Ana, 3 Ayarlar. */
++    private var kazaGeri = 0
++    private var kazaSoruldu = false; private var kazaHepsi = false
++    private var kazaSonra: (() -> Unit)? = null
++    private fun kazaAc(geri: Int) { kazaGeri = geri; kazaSoruldu = false; kazaHepsi = false; kazaGun = java.time.LocalDate.now(); kazaAy = kazaGun.withDayOfMonth(1); git(17) }
++    private fun kazaDogrula(alt: String, sonra: () -> Unit) {
++        if (!Kaza.ekranKilidiVar(this)) { sonra(); return } // ekran kilidi sonradan kaldırılmışsa kayıtlar erişilmez kalmasın
++        kazaSonra = sonra; runCatching { Kaza.dogrula(this, alt) { kazaTamam() } }.onFailure { Toast.makeText(this, "Doğrulama penceresi açılamadı, yeniden deneyin", Toast.LENGTH_LONG).show() } }
++    private fun kazaTamam() { Kaza.acildi = true; val f = kazaSonra; kazaSonra = null; f?.invoke() }
++    @Deprecated("Deprecated in Java") @Suppress("DEPRECATION")
++    override fun onActivityResult(istek: Int, sonuc: Int, veri: Intent?) { super.onActivityResult(istek, sonuc, veri); if (istek == Kaza.ISTEK && sonuc == RESULT_OK) kazaTamam() }
++    override fun onStop() {
++        super.onStop()
++        if (isChangingConfigurations || !Kaza.cikinca(this) || !Kaza.acildi) return
++        Kaza.acildi = false; kazaSoruldu = false; if (sayfa in 17..18 && Kaza.kilitli(this)) yenile() // uygulamadan çıkınca kayıtlar ekrandan da kalkar
++    }
++    private fun kazaSor() { kazaSoruldu = true; kazaDogrula("Kayıtlarınızı görmek için doğrulayın") { yenile() } }
++
++    private fun geriHap(ad: String, f: () -> Unit) = ekle(LinearLayout(this).apply { addView(hap("‹ $ad", false, f).apply { setPadding(px(20), px(12), px(20), px(12)) }) }, 0)
++    private fun kazaKilitli() {
++        geriHap("Geri") { git(kazaGeri) }
++        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
++        k.addView(object : View(this) { override fun onDraw(c: Canvas) { val p = Paint(Paint.ANTI_ALIAS_FLAG); val r = width / 2f; p.color = (t.vurgu and 0x00FFFFFF) or 0x33000000; c.drawCircle(r, r, r, p); p.color = t.vurgu; c.drawCircle(r, r, r * .76f, p); Kaza.kilitSekli(c, r, r, r / 32f, t.vurguYazi, t.vurgu) } }, LinearLayout.LayoutParams(px(150), px(150)))
++        k.addView(yazi("Bu bölüm kilitli", 25f, t.yazi, true).apply { gravity = Gravity.CENTER; setPadding(0, px(20), 0, px(8)) })
++        k.addView(yazi("Kaza namazı kayıtlarınız parmak iziniz ya da telefonunuzun ekran kilidiyle açılır.", 15f, t.soluk).apply { gravity = Gravity.CENTER; setPadding(px(20), 0, px(20), 0) })
++        k.addView(hap("Kilidi aç", true) { kazaSor() }.apply { setPadding(px(40), px(14), px(40), px(14)) }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = px(26) })
++        ekle(k, 60)
++        if (!kazaSoruldu && !duraklatildi) { kazaSoruldu = true; kaydir.post { if (!isFinishing && sayfa in 17..18 && Kaza.gizli(this)) kazaSor() } }
++    }
++    private fun kazaGirdi(d: java.time.LocalDate, i: Int): Boolean { val b = java.time.LocalDate.now(); if (d != b) return d.isBefore(b)
++        val s = Calendar.getInstance(); return s.get(Calendar.HOUR_OF_DAY) * 60 + s.get(Calendar.MINUTE) >= vdk(Vakit.gun(this, s).v[Kaza.VAKIT[i]]) }
++    private fun kucukHap(s: String, dolu: Int, f: () -> Unit) = yazi(if (dolu != 0) "✓ $s" else s, 13.5f, if (dolu != 0) Color.WHITE else t.yazi, true).apply { gravity = Gravity.CENTER; maxLines = 1; minHeight = px(38); setPadding(px(13), px(6), px(13), px(6)); background = if (dolu != 0) sekil(dolu, 20) else sekil(0, 20, (t.soluk and 0x00FFFFFF) or 0x66000000); setOnClickListener { f() } }
++    /** Solda ad ve altında küçük açıklama, sağda düğmeler. */
++    private fun kazaSatir(k: LinearLayout, ad: String, alt: String, altRenk: Int, vararg sag: View) {
++        if (k.childCount > 0) k.addView(View(this).apply { setBackgroundColor(t.cerceve) }, LinearLayout.LayoutParams(MATCH_PARENT, maxOf(1, px(1) / 2)))
++        val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; minimumHeight = px(56); setPadding(px(14), px(6), px(10), px(6)) }
++        r.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(yazi(ad, 15.5f, t.yazi, true)); if (alt.isNotEmpty()) addView(yazi(alt, 12.5f, altRenk)) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
++        sag.forEach { r.addView(it, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = px(6) }) }
++        k.addView(r) }
++    private val kirmiziYazi get() = if (t.acik) 0xFFB04A32.toInt() else 0xFFFF9C80.toInt()
++    private val yesilYazi get() = if (t.acik) Kaza.YESIL else 0xFF8FD09A.toInt()
++
++    private fun kazaSayfa() {
++        if (Kaza.gizli(this)) { kazaKilitli(); return }
++        val bugun = java.time.LocalDate.now(); if (kazaGun.isAfter(bugun)) kazaGun = bugun
++        val n = Kaza.say(this); val oz = Kaza.ozet(this)
++        geriHap("Geri") { git(kazaGeri) }; ekle(yazi("Kaza Namazı Takvimi", 28f, t.yazi, true), 12)
++        // Özet
++        val u = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = gradyan(t.vurgu, t.vurgu2, t.yaricap); setPadding(px(16), px(14), px(16), px(14)) }
++        val r1 = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }; r1.addView(yazi("${oz.toplam}", 42f, t.vurguYazi, true).apply { includeFontPadding = false }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = px(14) })
++        r1.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(yazi("kaza namazı borcu", 17f, t.vurguYazi, true)); addView(yazi(if (oz.bugun > 0) "Bugün ${oz.bugun} kaza kıldınız" else if (oz.toplam == 0) "Kayıtlı borcunuz yok" else "Günü seçip vakitleri işaretleyin", 13f, t.vurguYazi)) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); u.addView(r1)
++        val r2 = LinearLayout(this); for (i in 0 until n) r2.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = sekil(0x2BFFFFFF, 12); setPadding(0, px(6), 0, px(6))
++            addView(yazi("${oz.kalan[i]}", if (oz.kalan[i] > 9999) 13f else 17f, t.vurguYazi, true).apply { gravity = Gravity.CENTER; maxLines = 1 }); addView(yazi(Kaza.ADLAR[i], 11.5f, t.vurguYazi).apply { gravity = Gravity.CENTER; maxLines = 1 }) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = px(6) })
++        u.addView(r2, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = px(12) }); ekle(u, 12)
++        // Ay
++        val buAy = bugun.withDayOfMonth(1); val ayR = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
++        fun ok(s: String, ad: String, acik: Boolean, f: () -> Unit) = yazi(s, 21f, if (acik) t.yazi else t.cerceve, true).apply { gravity = Gravity.CENTER; contentDescription = ad; background = sekil(t.kart, 22, t.cerceve); if (acik) setOnClickListener { f() } }
++        ayR.addView(ok("‹", "Önceki ay", kazaAy.year > 1950) { kazaAy = kazaAy.minusMonths(1); yenile() }, LinearLayout.LayoutParams(px(44), px(44)))
++        ayR.addView(yazi(tarihYaz(kazaAy, "LLLL yyyy"), 19f, t.yazi, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
++        ayR.addView(ok("›", "Sonraki ay", kazaAy.isBefore(buAy)) { kazaAy = kazaAy.plusMonths(1); yenile() }, LinearLayout.LayoutParams(px(44), px(44))); ekle(ayR, 12)
++        val tk = kart().apply { setPadding(px(6), px(10), px(6), 0) }; val bs = LinearLayout(this)
++        listOf("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz").forEach { bs.addView(yazi(it, 11.5f, t.soluk, true).apply { gravity = Gravity.CENTER; maxLines = 1 }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }; tk.addView(bs)
++        val bosluk = kazaAy.dayOfWeek.value - 1; val son = kazaAy.lengthOfMonth(); val bosRenk = (t.soluk and 0x00FFFFFF) or 0x55000000
++        for (s in 0 until (bosluk + son + 6) / 7) { val r = LinearLayout(this)
++            for (j in 0..6) { val g = s * 7 + j - bosluk + 1; val lp = LinearLayout.LayoutParams(0, px(58), 1f)
++                if (g !in 1..son) { r.addView(View(this), lp); continue }
++                val d = kazaAy.withDayOfMonth(g); val a = Kaza.gun(this, d); val gel = d.isAfter(bugun); val b = (0 until n).count { a[it] == Kaza.BORC }
++                r.addView(Kaza.GunView(this, g, a, n, d == bugun, gel, d == kazaGun, t.yazi, bosRenk, if (t.acik) t.vurgu else t.vurgu2, !t.acik).apply { contentDescription = tarihYaz(d, "d MMMM") + if (b > 0) ", $b kaza borcu" else if ((0 until n).all { a[it] != Kaza.BOS }) ", hepsi kılındı" else ""; if (!gel) setOnClickListener { kazaGun = d; yenile() } }, lp) }
++            tk.addView(r) }
++        val lg = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, px(8), 0, px(10)) }
++        listOf("Kılındı" to (if (t.acik) Kaza.YESIL else 0xFF7FC08A.toInt()), "Kaza borcu" to (if (t.acik) Kaza.KIRMIZI else 0xFFFF8F70.toInt()), "İşaretlenmedi" to bosRenk).forEachIndexed { i, (ad, rn) -> lg.addView(View(this).apply { background = sekil(rn, 5) }, LinearLayout.LayoutParams(px(10), px(10)).apply { marginStart = if (i > 0) px(14) else 0; marginEnd = px(5) }); lg.addView(yazi(ad, 12f, t.soluk).apply { maxLines = 1 }) }
++        tk.addView(View(this).apply { setBackgroundColor(t.cerceve) }, LinearLayout.LayoutParams(MATCH_PARENT, maxOf(1, px(1) / 2)).apply { topMargin = px(6) }); tk.addView(lg); ekle(tk, 10)
++        // Seçili gün
++        val a = Kaza.gun(this, kazaGun); val giren = (0 until n).filter { kazaGirdi(kazaGun, it) }; val bas = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
++        bas.addView(yazi(tarihYaz(kazaGun, if (kazaGun.year == bugun.year) "d MMMM EEEE" else "d MMMM yyyy EEEE") + if (kazaGun == bugun) " · Bugün" else "", 16f, t.yazi, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
++        if (giren.any { a[it] == Kaza.BOS }) bas.addView(kucukHap("Hepsini kıldım", 0) { giren.forEach { if (a[it] == Kaza.BOS) a[it] = Kaza.KILINDI }; Kaza.yaz(this, kazaGun, a); yenile() })
++        ekle(bas, 20); val gk = kart()
++        for (i in 0 until n) { val x = a[i]; val ed = x > Kaza.BORC
++            if (i !in giren) { kazaSatir(gk, Kaza.ADLAR[i], "Vakti ${Vakit.gun(this).v[Kaza.VAKIT[i]]}", t.soluk); continue }
++            kazaSatir(gk, Kaza.ADLAR[i], if (x == Kaza.BORC) "Kaza borcu" else if (ed) "Kaza edildi" + (Kaza.tarih(x)?.let { if (it == bugun) " · bugün" else " · " + tarihYaz(it, "d MMMM") } ?: "") else "", if (x == Kaza.BORC) kirmiziYazi else yesilYazi,
++                kucukHap("Kıldım", if (x == Kaza.KILINDI || ed) t.vurgu else 0) { if (x == Kaza.BORC) Kaza.kazaEt(this, kazaGun, i) else Kaza.yaz(this, kazaGun, i, if (x == Kaza.BOS) Kaza.KILINDI else Kaza.BOS); yenile() },
++                kucukHap("Kılmadım", if (x == Kaza.BORC) 0xFFB04A32.toInt() else 0) { Kaza.yaz(this, kazaGun, i, if (x == Kaza.BORC) Kaza.BOS else Kaza.BORC); yenile() }) }
++        ekle(gk, 8)
++        // Borçlar
++        val eski = (0 until n).filter { Kaza.eski(this, it) > 0 }
++        if (oz.borclar.isNotEmpty() || eski.isNotEmpty()) { bolum("Kaza borçları"); val bk = kart(); val l = if (kazaHepsi) oz.borclar.take(400) else oz.borclar.take(8)
++            l.forEach { (d, i) -> kazaSatir(bk, Kaza.ADLAR[i], tarihYaz(d, if (d.year == bugun.year) "d MMMM EEEE" else "d MMMM yyyy EEEE"), t.soluk, kucukHap("Kaza ettim", 0) { Kaza.kazaEt(this, d, i); yenile() }) }
++            if (l.size < oz.borclar.size && !kazaHepsi) kazaSatir(bk, "${oz.borclar.size - l.size} borç daha", "", t.soluk, kucukHap("Göster", 0) { kazaHepsi = true; yenile() })
++            eski.forEach { i -> kazaSatir(bk, Kaza.ADLAR[i], "Geçmiş yıllar · ${Kaza.eski(this, i)} kaldı", t.soluk, kucukHap("Kaza ettim", 0) { Kaza.eskiKazaEt(this, i); yenile() }) }; ekle(bk, 0) }
++        yatay(hap("📚 Geçmiş yılların borcu", false) { git(18) })
++        not("Kılamadığınız vakte \"Kılmadım\" deyin; kaza edince \"Kaza ettim\" ya da o günde \"Kıldım\" deyin, borçtan düşer. Seçili düğmeye yeniden dokunursanız işaret silinir.")
++    }
++
++    private fun kazaEski() {
++        if (Kaza.gizli(this)) { kazaKilitli(); return }
++        geriHap("Kaza takvimi") { git(17) }; ekle(yazi("Geçmiş Yılların Borcu", 28f, t.yazi, true), 12); altBaslik("Tek tek günleri işaretlemeden toplam sayıyı girin. Kaza ettikçe takvimdeki listeden düşersiniz.")
++        yatay(hap("Süreye göre hesapla", true) { kazaHesapla() }); val k = kart(); val n = Kaza.say(this)
++        fun d(s: String, ad: String, f: () -> Unit) = yazi(s, 21f, t.yazi, true).apply { gravity = Gravity.CENTER; contentDescription = ad; background = sekil(0, 21, t.cerceve); minWidth = px(42); minHeight = px(42); setOnClickListener { f() } }
++        for (i in 0 until n) { val e = Kaza.eski(this, i)
++            kazaSatir(k, Kaza.ADLAR[i], "", 0, d("−", "${Kaza.ADLAR[i]} azalt") { Kaza.eskiYaz(this, i, e - 1); yenile() },
++                yazi("$e", 18f, t.yazi, true).apply { gravity = Gravity.CENTER; minWidth = px(74); minHeight = px(42); background = sekil(t.ikonRenk[0], 12); contentDescription = "${Kaza.ADLAR[i]} sayısını yaz: $e"; setOnClickListener { sayiSor("${Kaza.ADLAR[i]} kaza borcu", listOf("Sayı" to "$e")) { v -> Kaza.eskiYaz(this@MainActivity, i, v[0]); yenile() } } },
++                d("+", "${Kaza.ADLAR[i]} artır") { Kaza.eskiYaz(this, i, e + 1); yenile() }) }
++        ekle(k, 14)
++        if ((0..5).any { Kaza.eski(this, it) > 0 }) yatay(hap("Sıfırla", false) { AlertDialog.Builder(this).setTitle("Geçmiş yılların borcu sıfırlansın mı?").setMessage("Takvimde gün gün işaretledikleriniz silinmez.").setPositiveButton("Sıfırla") { _, _ -> for (i in 0..5) Kaza.eskiYaz(this, i, 0); yenile() }.setNegativeButton("Vazgeç", null).show() })
++        not("Sayıya dokunup doğrudan yazabilirsiniz. Kadınların âdet ve lohusalık günlerinde kılmadıkları namazlar kaza edilmez, bu günleri hesaba katmayın.")
++    }
++    private fun sayiSor(ad: String, alanlar: List<Pair<String, String>>, mesaj: String? = null, f: (List<Int>) -> Unit) {
++        val kutu = LinearLayout(this).apply { setPadding(px(22), px(8), px(22), 0) }
++        val g = alanlar.map { (ip, ilk) -> android.widget.EditText(this).apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER; hint = ip; setText(ilk); setSelectAllOnFocus(true); filters = arrayOf(android.text.InputFilter.LengthFilter(5)); contentDescription = ip; kutu.addView(this, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = px(8) }) } }
++        AlertDialog.Builder(this).setTitle(ad).setMessage(mesaj).setView(kutu).setPositiveButton("Tamam") { _, _ -> f(g.map { it.text.toString().toIntOrNull() ?: 0 }) }.setNegativeButton("Vazgeç", null).show() }
++    private fun kazaHesapla() = sayiSor("Ne kadar süre kılınmadı?", listOf("Yıl" to "", "Ay" to "", "Gün" to ""), "Süre güne çevrilip her vaktin sayısına eklenir (yıl 365, ay 30 gün sayılır).") { (y, a, g) ->
++        val gun = minOf(Kaza.EN_COK.toLong(), y * 365L + a * 30L + g).toInt(); if (gun > 0) { for (i in 0 until Kaza.say(this)) Kaza.eskiYaz(this, i, Kaza.eski(this, i) + gun); Toast.makeText(this, "Her vakte $gun kaza eklendi", Toast.LENGTH_LONG).show(); yenile() } }
++
++    private fun kazaAyarlari() {
++        bolum("Namaz takibi"); val k = kart(); val kl = Kaza.kilitli(this)
++        satir(k, "🗓️", "Kaza namazı takvimi", deger(if (Kaza.gizli(this)) "🔒" else Kaza.ozet(this).toplam.let { if (it == 0) "Borç yok" else "$it kaza" })) { kazaAc(3) }
++        satir(k, "🔒", "Kaza bölümüne kilit koy (parmak izi / PIN)", anahtar(kl) { v ->
++            if (v && !Kaza.ekranKilidiVar(this)) { kaydir.post { yenile() }; AlertDialog.Builder(this).setTitle("Telefonda ekran kilidi yok").setMessage("Bu bölüm telefonunuzun parmak izi, PIN, desen ya da şifresiyle açılır. Önce telefonunuza bir ekran kilidi kurun.")
++                .setPositiveButton("Ayarları aç") { _, _ -> runCatching { startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } }.setNegativeButton("Sonra", null).show() }
++            else if (v) { Kaza.ayarla(this, "kilit", true); Kaza.acildi = false; kaydir.post { yenile() } }
++            else { kaydir.post { yenile() }; val kapat = { Kaza.ayarla(this, "kilit", false); yenile() }; if (Kaza.gizli(this)) kazaDogrula("Kilidi kaldırmak için doğrulayın", kapat) else kapat() } })
++        if (kl) satir(k, "🔁", "Uygulamadan çıkınca yeniden kilitle", anahtar(Kaza.cikinca(this)) { Kaza.ayarla(this, "cikinca", it) })
++        satir(k, "🏠", "Ana sayfada düğmesini göster", anahtar(Kaza.dugme(this)) { Kaza.ayarla(this, "dugme", it) })
++        satir(k, "👁️", "Düğmede borç sayısını göster", anahtar(Kaza.sayiGoster(this)) { v ->
++            if (v && Kaza.gizli(this)) { kaydir.post { yenile() }; kazaDogrula("Borç sayısını göstermek için doğrulayın") { Kaza.ayarla(this, "sayiGoster", true); yenile() } } else Kaza.ayarla(this, "sayiGoster", v) })
++        satir(k, "🌙", "Vitir namazını da say", anahtar(Kaza.vitir(this)) { Kaza.ayarla(this, "vitir", it); kaydir.post { yenile() } })
++        satir(k, "📚", "Geçmiş yılların borcu", deger(""), true) { kazaGeri = 3; kazaSoruldu = false; git(18) }
++        ekle(k, 0); not("Kayıtlar internete gönderilmez. Telefonunuzun kendi Google yedeklemesi açıksa uygulama verileriyle birlikte yedeklenir.", 8)
++    }
++
+     // ---------- Zümrüt Huzur teması (koyu yeşil, krem, altın): ana sayfa, vakitler, Kıble ----------
+     private val zumrut get() = st.uiTema == 10
+     /** Tepesi durum çubuğuna kadar yeşil olan sayfalar: Vakitler ve Kıble. */
+@@ -2872,7 +3008,7 @@ class MainActivity : AppCompatActivity() {
+     private fun zumMenu(): View = LinearLayout(this).apply {
+         gravity = Gravity.TOP; setPadding(px(4), px(7), px(4), px(5)); elevation = px(14).toFloat(); isClickable = true
+         background = GradientDrawable().apply { setColor(0xFFFFFBF4.toInt()); val r = px(24).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f); setStroke(maxOf(1, px(1)), t.cerceve) }
+-        val sec = when (sayfa) { 1 -> 1; 2, 5, 6 -> 2; 4, in 11..16 -> 3; 3, 10 -> 4; else -> 0 }
++        val sec = when (sayfa) { 1 -> 1; 2, 5, 6 -> 2; 4, in 11..16 -> 3; 3, 10 -> 4; 17, 18 -> if (kazaGeri == 3) 4 else 0; else -> 0 }
+         listOf(Triple(R.drawable.zi_ev, "Ana", 0), Triple(R.drawable.zi_gorsel, "Görseller", 1), Triple(R.drawable.zi_kitap, "Ayet/Hadis", 2), Triple(R.drawable.zi_vakit, "Vakitler", 4), Triple(R.drawable.zi_ayar, "Ayarlar", 3)).forEachIndexed { i, (ik, ad, h) ->
+             val o = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setOnClickListener { if (sayfa != h) { sayfa = h; secimModu = false; isaretli.clear(); kur() } } }
+             o.addView(simge(ik, if (i == sec) KREM else 0xFF6E7A70.toInt()).apply { setPadding(px(14), px(4), px(14), px(4)); if (i == sec) background = sekil(t.vurgu, 18) }, LinearLayout.LayoutParams(px(54), px(33)))
+@@ -2892,8 +3028,8 @@ class MainActivity : AppCompatActivity() {
+         val veri = TemaAna.Veri(Kible.aci(en, bo).toFloat(), "${zp.getInt("say_${zp.getInt("secili", 0)}", 0)} / ${zp.getInt("hedef", 33)}", Kuran.sureAdi(sonSure),
+             ayet = { k, enCok -> ayetler.filter { it.metin.length in 20..enCok }.let { a -> if (a.isEmpty()) null else a[((k.timeInMillis + k.timeZone.getOffset(k.timeInMillis)) / 86_400_000L % a.size).toInt()] } },
+             foto = { iv -> st.gorseller().getOrNull(st.gIndex)?.uri?.let { u -> arka.execute { val b = runCatching { Cizici.yukle(this, u, 720, 720) }.getOrNull(); if (b != null) runOnUiThread { iv.setImageBitmap(b) } } } },
+-            ustBosluk = ustBosluk, ekranBoy = ekranBoyu(this).second, ayetAc = { ayetAc(it) }, yenile = { yenile() })
+-        val ana = TemaAna(this, st.uiTema, veri) { h -> if (h == 6) { kuranSure = sonSure; kuranBas = 0 }; git(h) }
++            ustBosluk = ustBosluk, ekranBoy = ekranBoyu(this).second, ayetAc = { ayetAc(it) }, yenile = { yenile() }, kaza = Kaza.kisa(this))
++        val ana = TemaAna(this, st.uiTema, veri) { h -> if (h == 17) { kazaAc(0); return@TemaAna }; if (h == 6) { kuranSure = sonSure; kuranBas = 0 }; git(h) }
+         sayfaKutu.addView(ana.kur(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { marginStart = -px(18); marginEnd = -px(18) })
+         sayac.postDelayed(object : Runnable { override fun run() { if (sayfa != 0) return; sayac.postDelayed(this, 1000); runCatching { ana.tik() } } }, 1000)
+     }
+@@ -2953,6 +3089,8 @@ class MainActivity : AppCompatActivity() {
+                 o.addView(simge(ik), LinearLayout.LayoutParams(px(38), px(38))); o.addView(yazi(ad, 14.5f, t.yazi, true).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, px(7), 0, 0) })
+                 r.addView(o, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (j > 0) marginStart = px(10) }) }
+             ekle(r, if (s == 0) 0 else 10) }
++        Kaza.kisa(this)?.let { kz -> ekle(LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(20), px(12), px(20), px(12)); background = sekil(0xFFFFFDF9.toInt(), 22, t.cerceve); setOnClickListener { kazaAc(0) }
++            addView(Simge.gorunum(context, Simge.KAZA, t.vurgu), LinearLayout.LayoutParams(px(34), px(34)).apply { marginEnd = px(12) }); addView(yazi("Kaza Namazı", 15.5f, t.yazi, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(yazi("$kz  ›", 14f, t.soluk)) }, 10) }
+     }
+     /** "Bakara Sûresi, 152. ayet" → Kur'an sayfasında o ayet. */
+     private fun ayetAc(kaynak: String) {
+@@ -3043,6 +3181,7 @@ class MainActivity : AppCompatActivity() {
+         ekle(yazi("Uygulamada, vakit kartında, widget'larda ve kilit ekranındaki ayet/hadiste kullanılır.", 12f, t.soluk), 8)
+         bolum("Ezan ve hatırlatmalar")
+         kart().also { k -> satir(k, "🔔", "Ezan ve alarmlar", deger(alarmOzet()), true) { git(14) }; ekle(k, 0) }
++        kazaAyarlari()
+         bolum("Değişim")
+         val g1 = kart()
+         satir(g1, "🔄", "Otomatik değiştir", anahtar(st.aktif) { st.aktif = it; Degistirici.zamanla(this) })
