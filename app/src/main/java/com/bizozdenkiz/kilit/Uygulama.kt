@@ -1085,6 +1085,7 @@ class SaatServisi : Service() {
             if (a == Intent.ACTION_DATE_CHANGED || a == null || a == Intent.ACTION_SCREEN_ON) runCatching { Vakit.gerekirseCek(ctx) }
             if (a == Intent.ACTION_TIME_TICK || a == Intent.ACTION_SCREEN_ON) runCatching { Widgetlar.dakika(ctx) }
             if (!kilitResim) return@runCatching
+            if (KilitParallax.oncelikli(a)) { if (a == Intent.ACTION_SCREEN_ON) alarm(); return@runCatching }
             val olay = a == Intent.ACTION_SCREEN_OFF || a == Intent.ACTION_SCREEN_ON || a == Intent.ACTION_DATE_CHANGED || a == Intent.ACTION_TIME_CHANGED || a == Intent.ACTION_TIMEZONE_CHANGED || a == null
             // Ekran açılıp kapanırken aynı dakikada ikinci kez basılmaz; saat, tarih ya da saat dilimi değiştiyse her durumda basılır.
             if (olay || (a == Intent.ACTION_TIME_TICK && (kilitli && acik))) Degistirici.kilideBas(ctx, olay && a != Intent.ACTION_SCREEN_ON && a != Intent.ACTION_SCREEN_OFF, anaDa = a == Intent.ACTION_SCREEN_OFF)
@@ -1190,9 +1191,9 @@ object Derinlik {
     class On(private val d: FloatArray) {
         private val v = FloatArray(d.size * 2)
         /** [b]'yi (x,y,w,h) kutusuna çizer: arka plan (dx,dy) kadar, kişi bunun ON_KAYMA katı kadar kayar. */
-        fun ciz(c: Canvas, b: Bitmap, x: Float, y: Float, w: Float, h: Float, dx: Float, dy: Float, p: Paint) {
+        fun ciz(c: Canvas, b: Bitmap, x: Float, y: Float, w: Float, h: Float, dx: Float, dy: Float, p: Paint, guc: Float = 1f) {
             var i = 0
-            for (r in 0..AY) for (s in 0..AX) { val o = 1f - (1f - ON_KAYMA) * d[i]; v[i * 2] = x + w * s / AX + dx * o; v[i * 2 + 1] = y + h * r / AY + dy * o; i++ }
+            for (r in 0..AY) for (s in 0..AX) { val o = 1f - (1f - ON_KAYMA) * guc * d[i]; v[i * 2] = x + w * s / AX + dx * o; v[i * 2 + 1] = y + h * r / AY + dy * o; i++ }
             c.drawBitmapMesh(b, AX, AY, v, 0, null, 0, p)
         }
     }
@@ -1308,6 +1309,9 @@ fun egimSensoru(ctx: Context, sm: SensorManager?): Sensor? {
 /** Arka plan büyütmesi (kayma payı): Az / Orta / Çok. Ön katman (kişi) arka planın bu oranı kadar kayar. */
 fun parallaxPay(st: Store) = if (st.parallaxAcik) floatArrayOf(1.08f, 1.12f, 1.16f)[st.parallaxGuc.coerceIn(1, 3) - 1] else 1f
 const val ON_KAYMA = .4f
+/** Derinlik yalnız kullanıcının kendi fotoğraflarında: hazır cami görsellerinde kişi yok, ama kişi bulucu 51 görselin 15'inde kubbe/sütunu kişi sanıp
+ *  o bölgeyi yarı hızda kaydırıyordu (arka planın bir kısmı donuk görünüyordu). */
+fun derinlikVar(st: Store, g: Gorsel?) = st.parallaxAcik && st.derinlik && g?.uri != null && !g.uri.startsWith("asset:")
 
 class ParallaxDuvar : WallpaperService() {
     override fun onCreateEngine(): Engine = Motor()
@@ -1424,7 +1428,7 @@ class ParallaxDuvar : WallpaperService() {
                         u = Cizici.ciz(ctx, ww, hh, g, s, st, saatCiz = saatli, katman = 2, kilit = kilitli)
                     }
                     // Derinlik: kişi ayrı katmana alınır (hareket kapalıysa gerek yok)
-                    val on = if (hareket && st.derinlik) Derinlik.ayir(a) else null
+                    val on = if (hareket && derinlikVar(st, g)) Derinlik.ayir(a) else null
                     h.post { if (!hareket) egim.sifirla(); val eskiA = arkaB; val eskiU = ustB
                         arkaB = a; ustB = u; onK = on; ciz()
                         if (eskiA !== a) eskiA?.recycle(); if (eskiU !== u) eskiU?.recycle() }
@@ -1633,6 +1637,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(b)
         onBackPressedDispatcher.addCallback(this, geriKuran)
         st = Store(this)
+        if (intent.hasExtra("kilitYuz")) KilitParallax.yuzOnce(this, intent.getBooleanExtra("kilitYuz", true)) // test
         if (intent.hasExtra("kilitOrtu")) KilitParallax.ayarla(this, intent.getBooleanExtra("kilitOrtu", false)) // test
         if (intent.hasExtra("kilitEngelTest")) getSharedPreferences("kilit", MODE_PRIVATE).edit().putInt("kilitEngelTest", intent.getIntExtra("kilitEngelTest", 0)).commit() // test
         if (intent.hasExtra("uiTema")) { st.uiTema = intent.getIntExtra("uiTema", 0); VakitKart.temayaUy(this, st.uiTema) }
@@ -2217,7 +2222,7 @@ class MainActivity : AppCompatActivity() {
                 a = Cizici.ciz(this, (bw * k).toInt(), (bh * k).toInt(), gg, ss, st, katman = 1)
                 u = Cizici.ciz(this, bw, bh, gg, ss, st, katman = 2)
             }
-            val on = if (st.parallaxAcik && st.derinlik) Derinlik.ayir(a) else null
+            val on = if (derinlikVar(st, gg)) Derinlik.ayir(a) else null
             runOnUiThread { (iv as? DerinIv)?.let { it.resim = a; it.on = on }; iv.setImageBitmap(a); ust.setImageBitmap(u); iv.scaleX = k; iv.scaleY = k }
         }
     }
@@ -3220,8 +3225,9 @@ class MainActivity : AppCompatActivity() {
             if (v) { if (!st.parallaxAcik) st.parallaxAcik = true; KilitParallax.kur(this) } else KilitParallax.ayarla(this, false)
             kaydir.post { yenile() } })
         if (KilitParallax.acik(this)) satir(gp, "🩺", "Kilit parallax durumu", deger(KilitParallax.durum(this))) { KilitParallax.kur(this); kaydir.post { yenile() } }
+        if (KilitParallax.acik(this)) satir(gp, "🙂", "Önce yüz tanıma (hareketli kilit 1 sn sonra gelir)", anahtar(KilitParallax.yuzOnce(this)) { KilitParallax.yuzOnce(this, it) })
         satir(gp, "🌀", "Parallax hareketi (eğince kayma)", anahtar(st.parallaxAcik) { st.parallaxAcik = it; if (it && Degistirici.xiaomi && !KilitParallax.etkin(this)) KilitParallax.kur(this); sm?.unregisterListener(dinleyici); onizleme?.apply { translationX = 0f; translationY = 0f }; onizlemeUst?.apply { translationX = 0f; translationY = 0f }; yeniden() })
-        satir(gp, "🧍", "3B derinlik (kişi önde, arka plan ayrı kayar)", anahtar(st.derinlik) { st.derinlik = it; yeniden() })
+        satir(gp, "🧍", "3B derinlik (kendi fotoğraflarında kişi önde kayar)", anahtar(st.derinlik) { st.derinlik = it; yeniden() })
         satir(gp, "📐", "Hareket miktarı", deger(listOf("Az", "Orta", "Çok")[st.parallaxGuc.coerceIn(1, 3) - 1]), true) {
             secDialog("Hareket miktarı", listOf("Az", "Orta", "Çok"), st.parallaxGuc - 1) { st.parallaxGuc = it + 1; yenile() } }
         ekle(gp, 0)
