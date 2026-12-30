@@ -895,7 +895,7 @@ object Degistirici {
     private fun kimlik(ctx: Context, bayrak: Int) = runCatching { WallpaperManager.getInstance(ctx).getWallpaperId(bayrak) }.getOrDefault(-1)
     private fun canliBizde(ctx: Context) = runCatching { WallpaperManager.getInstance(ctx).wallpaperInfo?.packageName == ctx.packageName }.getOrDefault(false)
     /** Bu anahtarlar resmin görünümünü değiştirmez; değişince duvar kâğıdı yeniden basılmaz (yoksa her basım bir yenisini tetikler). */
-    val KAYIT_ANAHTARLARI = setOf("bizimAna", "bizimKilit", "bizimCanli", "baskasiAldi", "yaziliyor", "uygulandi", "sonDegisim", "sonBasim", "sonElle", "bizimRenk", "alinma", "izinSoruldu", "sablonGecis", "kilitOrtu", "kilitOrtuDevir", "xiaomiIzinGosterildi")
+    val KAYIT_ANAHTARLARI = KilitParallax.KAYIT + setOf("bizimAna", "bizimKilit", "bizimCanli", "baskasiAldi", "yaziliyor", "uygulandi", "sonDegisim", "sonBasim", "sonElle", "bizimRenk", "alinma", "izinSoruldu", "sablonGecis", "kilitOrtu", "kilitOrtuDevir", "xiaomiIzinGosterildi")
     private val sahiplik = Any()
     @Volatile private var basimda = 0
     /** Resmi basarken kimlik hemen, kaydı ise basım bitince değişir. Arada bakan "başka uygulama aldı" sanmasın; süreç yarıda kapatılırsa kalan işaretten anlaşılsın. */
@@ -1072,7 +1072,7 @@ class SaatServisi : Service() {
         val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
         val kilitli = km?.isKeyguardLocked == true; val acik = pm?.isInteractive == true
-        if (a == Intent.ACTION_SCREEN_OFF) KilitParallax.goster(ctx)
+        KilitParallax.olay(ctx, a)
         is_.execute { runCatching {
             val st = Store(ctx)
             // Duvar kâğıdını başka uygulama değiştirdiyse dokunma, servisi durdur (en son eklenen kalır).
@@ -1525,7 +1525,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
     override fun onResume() {
-        super.onResume(); KilitParallax.donus(this)
+        super.onResume(); KilitParallax.donus(this); KilitParallax.sor(this)
         sm = getSystemService(SENSOR_SERVICE) as? SensorManager
         if (st.parallaxAcik) egimSensoru(this, sm)?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
         // Geri dönüldüğünde geri sayım ve kıble pusulası yeniden başlar
@@ -1611,6 +1611,7 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, geriKuran)
         st = Store(this)
         if (intent.hasExtra("kilitOrtu")) KilitParallax.ayarla(this, intent.getBooleanExtra("kilitOrtu", false)) // test
+        if (intent.hasExtra("kilitEngelTest")) getSharedPreferences("kilit", MODE_PRIVATE).edit().putInt("kilitEngelTest", intent.getIntExtra("kilitEngelTest", 0)).commit() // test
         if (intent.hasExtra("uiTema")) { st.uiTema = intent.getIntExtra("uiTema", 0); VakitKart.temayaUy(this, st.uiTema) }
         if (intent.hasExtra("sayfa")) sayfa = intent.getIntExtra("sayfa", 0)
         // Test/kısayol ekstraları (emülatör testleri bunları kullanır)
@@ -3056,7 +3057,7 @@ class MainActivity : AppCompatActivity() {
             if (v) { if (!st.parallaxAcik) st.parallaxAcik = true; KilitParallax.kur(this) } else KilitParallax.ayarla(this, false)
             kaydir.post { yenile() } })
         if (KilitParallax.acik(this)) satir(gp, "🩺", "Kilit parallax durumu", deger(KilitParallax.durum(this))) { KilitParallax.kur(this); kaydir.post { yenile() } }
-        satir(gp, "🌀", "Parallax hareketi (eğince kayma)", anahtar(st.parallaxAcik) { st.parallaxAcik = it; sm?.unregisterListener(dinleyici); onizleme?.apply { translationX = 0f; translationY = 0f }; onizlemeUst?.apply { translationX = 0f; translationY = 0f }; yeniden() })
+        satir(gp, "🌀", "Parallax hareketi (eğince kayma)", anahtar(st.parallaxAcik) { st.parallaxAcik = it; if (it && Degistirici.xiaomi && !KilitParallax.etkin(this)) KilitParallax.kur(this); sm?.unregisterListener(dinleyici); onizleme?.apply { translationX = 0f; translationY = 0f }; onizlemeUst?.apply { translationX = 0f; translationY = 0f }; yeniden() })
         satir(gp, "🧍", "3B derinlik (kişi önde, arka plan ayrı kayar)", anahtar(st.derinlik) { st.derinlik = it; yeniden() })
         satir(gp, "📐", "Hareket miktarı", deger(listOf("Az", "Orta", "Çok")[st.parallaxGuc.coerceIn(1, 3) - 1]), true) {
             secDialog("Hareket miktarı", listOf("Az", "Orta", "Çok"), st.parallaxGuc - 1) { st.parallaxGuc = it + 1; yenile() } }
