@@ -34,7 +34,8 @@ saatAl 3 -3560; sleep 60; icer "30 dk sonra yeniden sordu" "İkindi namazını k
 # 6. Vakit çıkınca son soru: Kılmadım
 adb shell am force-stop com.android.launcher3; ev; saatAl 4 15; sleep 26; perde; cek so_son; dok "Kılmadım" 3; bek "Kılmadım borç yazdı" "$(gun)" "0,1,2,0,0,0"; icer "akşam vakti bildirimi" "Akşam vakti girdi"; ev
 # 7. Yatsı ve vitir, tam ekran
-kapa; saatAl 5 -1782; sleep 26; cek so_yatsi; dok "Vitirle kıldım" 3; bek "yatsı ve vitir" "$(gun)" "0,1,2,0,1,1"; bek "sayfa kapandı" "$(ustte)" 0; yak; adb shell wm dismiss-keyguard; sleep 2
+uy(){ echo "ekran $1: $(adb shell dumpsys power | tr -d "\r" | grep -E "mWakefulness=|mLastWake|mLastSleep|mLastGlobalWake" | tr -s " \n" " ")"; adb logcat -d | grep -E "Waking up|Going to sleep|Powering" | tail -4; }
+kapa; uy kapaninca; saatAl 5 -1782; uy "saat degisince"; sleep 26; uy "soru gelince"; bek "yatsı tam ekran" "$(ustte)" 1; cek so_yatsi; [ "$(ustte)" = 1 ] || perde; dok "Vitirle kıldım" 3; bek "yatsı ve vitir" "$(gun)" "0,1,2,0,1,1"; bek "sayfa kapandı" "$(ustte)" 0; yak; adb shell wm dismiss-keyguard; sleep 2
 # 8. Bölüm kilitliyse tam ekran açılmaz
 yazx $K '<boolean name="kilit" value="true" />'; ac --ei sayfa 0 --ei soruDene 1 --ei sn 12; ev; kapa; sleep 14; bek "kilitliyken tam ekran yok" "$(ustte)" 0; yak; sleep 2; cek so_gizli; icer "kilitliyken bildirim var" "Yatsı namazını kıldınız mı?"
 # 9. Kapatınca alarm kalmaz
