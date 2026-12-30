@@ -67,7 +67,7 @@ object NamazSor {
         val hepsi = (-1L..2L).flatMap { olaylar(ctx, bugun.plusDays(it)) }
         s.edit().putLong("son", simdi).commit()
         if (!sus) hepsi.filter { it.an in (son + 1)..simdi }.filter { o -> when (o.tur) { VAKIT -> simdi - o.an < 5 * DK; SOR -> simdi < bitis(ctx, o.gun, o.i); else -> simdi - o.an < 6 * 60 * DK } }
-            .groupBy { it.gun to it.i }.values.forEach { goster(ctx, it.maxByOrNull { o -> o.tur }!!, true) }
+            .groupBy { it.gun to it.i }.values.map { it.maxByOrNull { o -> o.tur }!! }.sortedBy { if (it.tur == VAKIT) 0 else 1 }.forEach { goster(ctx, it, true) } // soru en son: düğmeleriyle en üstte dursun
         val an = hepsi.filter { it.an > simdi }.minOfOrNull { it.an } ?: (simdi + 12 * 60 * DK)
         s.edit().putLong("an", an).commit()
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, an, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, an, pi)
@@ -90,7 +90,7 @@ object NamazSor {
         val (b, y) = metin(ctx, o); val kod = no(o.gun) % 10000 * 100 + o.i * 10
         val ac = PendingIntent.getActivity(ctx, 32 + if (o.tur == VAKIT) 1 else 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("sayfa", if (o.tur == VAKIT) 4 else 17), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, kanal).setSmallIcon(R.drawable.ic_ezan).setColor(0xFF1F6B4F.toInt()).setContentTitle(b).setContentText(y).setStyle(Notification.BigTextStyle().bigText(y)).setContentIntent(ac).setAutoCancel(true)
-            .setCategory(Notification.CATEGORY_REMINDER).setWhen(o.an).setShowWhen(true)
+            .setCategory(Notification.CATEGORY_REMINDER).setWhen(if (o.tur == VAKIT) o.an - 1000L else o.an).setShowWhen(true)
             .setGroup("${kanal}_${o.i}") // Ayrı grup: Android bildirimleri tek satırda toplayıp düğmeleri gizlemesin
         // Kaza bölümü kilitliyse soru, telefonun kilit ekranında içeriği gizli bildirim olarak durur
         val gizli = o.tur != VAKIT && Kaza.kilitli(ctx)
