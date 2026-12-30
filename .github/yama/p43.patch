@@ -1,0 +1,22 @@
+diff --git a/.github/deneme b/.github/deneme
+deleted file mode 100644
+index a65e3fa..0000000
+--- a/.github/deneme
++++ /dev/null
+@@ -1 +0,0 @@
+-Bu dosya varken yeni sürüm deneme (prerelease) olarak çıkar, indirme bağlantısı eski sürümde kalır
+diff --git a/.github/kisa b/.github/kisa
+deleted file mode 100644
+index d00491f..0000000
+--- a/.github/kisa
++++ /dev/null
+@@ -1 +0,0 @@
+-1
+diff --git a/.github/yalniz b/.github/yalniz
+deleted file mode 100644
+index c5898e5..0000000
+--- a/.github/yalniz
++++ /dev/null
+@@ -1 +0,0 @@
+-kaza.sh
+\ No newline at end of file
