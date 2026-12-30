@@ -22,12 +22,15 @@ jobs:
         with: { name: huzur-kilit-apk, path: HuzurKilit.apk }
       # Telefon paketi: yalniz arm64, cok daha kucuk
       - run: gradle :app:assembleDebug -Ptelefon --stacktrace && cp app/build/outputs/apk/debug/app-debug.apk HuzurKilit.apk && ls -l HuzurKilit.apk && unzip -l HuzurKilit.apk | grep ' lib/'
+      - run: cp HuzurKilit.apk Huzur-Vakti-v1.0.apk
       - uses: softprops/action-gh-release@v2
         if: ${{ !contains(github.event.head_commit.message, '[derle]') }}
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Huzur Kilit v1.0 (derleme ${{ github.run_number }})
-          files: HuzurKilit.apk
+          files: |
+            HuzurKilit.apk
+            Huzur-Vakti-v1.0.apk
           prerelease: ${{ hashFiles('.github/deneme') != '' }}
   ekran:
     needs: build
