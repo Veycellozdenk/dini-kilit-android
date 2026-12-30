@@ -122,7 +122,7 @@ object Alarmlar {
 
     private fun niyet(ctx: Context) = PendingIntent.getBroadcast(ctx, 21, Intent(ctx, Acilis::class.java).setAction(CAL), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     /** Sıradaki çalışı kurar. Her zaman tek alarm kuruludur; çalınca ya da vakitler/saat/ayar değişince yeniden hesaplanır. */
-    @Synchronized fun kur(ctx: Context) { runCatching {
+    @Synchronized fun kur(ctx: Context) { NamazSor.isle(ctx); runCatching {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager; val s = p(ctx); val simdi = System.currentTimeMillis()
         // Kurulu alarmın anı geldi ama henüz çalmadıysa dokunma: yeniden hesap onu atlatırdı
         val kurulu = s.getLong("an", 0L); if (kurulu in (simdi - GEC)..simdi && s.getString("calan", "") != "") { calistir(ctx); return }

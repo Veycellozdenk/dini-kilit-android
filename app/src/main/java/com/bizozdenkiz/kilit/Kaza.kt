@@ -29,7 +29,7 @@ object Kaza {
 
     fun gun(ctx: Context, d: LocalDate) = coz(p(ctx).getString("g${no(d)}", null))
     fun yaz(ctx: Context, d: LocalDate, i: Int, durum: Int) { val a = gun(ctx, d); a[i] = durum; yaz(ctx, d, a) }
-    fun yaz(ctx: Context, d: LocalDate, a: IntArray) = p(ctx).edit().apply { if (a.all { it == BOS }) remove("g${no(d)}") else putString("g${no(d)}", a.joinToString(",")) }.apply()
+    fun yaz(ctx: Context, d: LocalDate, a: IntArray) = p(ctx).edit().apply { if (a.all { it == BOS }) remove("g${no(d)}") else putString("g${no(d)}", a.joinToString(",")) }.apply().also { for (i in 0..4) if (a[i] != BOS && NamazSor.acik(ctx)) NamazSor.kapat(ctx, d, i) }
     /** Borç bugün kaza edildi. */
     fun kazaEt(ctx: Context, d: LocalDate, i: Int) = yaz(ctx, d, i, no(LocalDate.now()))
 

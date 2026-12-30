@@ -1130,6 +1130,7 @@ class Acilis : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action == KilitParallax.ALINDI) { KilitParallax.devret(c); return }
         if (i.action == Alarmlar.CAL) { runCatching { Alarmlar.calistir(c) }; return }
+        if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) Kisayollar.kur(c)
         Alarmlar.kur(c) // telefon açıldı, uygulama güncellendi, saat ya da saat dilimi değişti
         if (i.action == Intent.ACTION_TIME_CHANGED || i.action == Intent.ACTION_TIMEZONE_CHANGED) return
         if (i.action == Degistirici.DEGIS) {
@@ -1652,6 +1653,7 @@ class MainActivity : AppCompatActivity() {
         if (sayfa in 15..16 && taslak == null) { val x = intent.getStringExtra("alarmDuzen")?.let { Alarmlar.bul(this, it) }; if (x != null) taslak = x else sayfa = 14 }
         // Test: verilen alarmı açar ve verilen saniye sonra çaldırır
         if (b == null) intent.getStringExtra("alarmAc")?.split(',')?.forEach { id -> Alarmlar.bul(this, id)?.let { Alarmlar.yaz(this, it.copy(acik = true)) } }
+        if (b == null && intent.hasExtra("soruDene")) NamazSor.dene(this, intent.getIntExtra("sn", 10) * 1000L, intent.getIntExtra("soruDene", NamazSor.SOR)) // test
         if (b == null) intent.getStringExtra("alarmDene")?.let { id -> Alarmlar.bul(this, id)?.let { Alarmlar.tekKur(this, it, intent.getIntExtra("sn", 10) * 1000L) } }
         // Test: dinî gün sayfası türle (ör. R), aylık takvim ay kaymasıyla ya da imsakiyeyle açılır
         if (b == null) { intent.getStringExtra("dgun")?.firstOrNull()?.let { c -> gunSec = DiniGunler.hepsi(this).indexOf(DiniGunler.gelecek(this).first { it.tur == c }) }; ayKayma = intent.getIntExtra("ay", 0); imsakiye = intent.getBooleanExtra("imsakiye", false) }
@@ -1688,7 +1690,7 @@ class MainActivity : AppCompatActivity() {
         intent.getStringExtra("duzenKopyala")?.let { v -> st.gorseller().getOrNull(st.gIndex)?.let { gg -> duzeniKopyala(gg, v.toIntOrNull() ?: 0) } } // test
         if (intent.getBooleanExtra("widgetTest", false)) { widgetOnizle(); return }
         if (intent.hasExtra("tamEkranTema")) { tamEkran(intent.getIntExtra("tamEkranTema", 0)); return }
-        runCatching { Degistirici.zamanla(this) }; SaatServisi.guncelle(this); Alarmlar.kur(this)
+        runCatching { Degistirici.zamanla(this) }; SaatServisi.guncelle(this); Alarmlar.kur(this); Kisayollar.kur(this)
         arka.execute { if (runCatching { Vakit.gerekirseCek(applicationContext) }.isSuccess) runOnUiThread { if (sayfa == 0 || sayfa == 4) yenile() else if (sayfa == 1) onizle() } }
         kur()
         if (ilkKaydir > 0) kaydir.post { kaydir.scrollTo(0, ilkKaydir) }
@@ -1737,7 +1739,7 @@ class MainActivity : AppCompatActivity() {
         sayfaCiz()
     }
     private val geriKuran = object : androidx.activity.OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() { when (sayfa) { 6 -> { sayfa = 5; kur() }; 5 -> { sayfa = 2; kur() }; 7, 8, 9 -> { sayfa = 0; kur() }; 10 -> { sayfa = 3; kur() }; 14 -> { sayfa = 4; kur() }; 15 -> { sayfa = 14; kur() }; 16 -> { sayfa = 15; kur() }; 17 -> git(kazaGeri); 18 -> git(17); 11, 13 -> { sayfa = 4; kur() }; 12 -> { sayfa = 11; kur() }
+        override fun handleOnBackPressed() { when (sayfa) { 6 -> { sayfa = 5; kur() }; 5 -> { sayfa = 2; kur() }; 7, 8, 9 -> { sayfa = 0; kur() }; 10 -> { sayfa = 3; kur() }; 14 -> { sayfa = 4; kur() }; 19 -> git(3); 15 -> { sayfa = 14; kur() }; 16 -> { sayfa = 15; kur() }; 17 -> git(kazaGeri); 18 -> git(17); 11, 13 -> { sayfa = 4; kur() }; 12 -> { sayfa = 11; kur() }
             else -> { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true } } }
     }
 
@@ -1746,20 +1748,20 @@ class MainActivity : AppCompatActivity() {
     private fun sayfaCiz() {
         onizleme = null; onizlemeUst = null; temaKutu = null
         sayac.removeCallbacksAndMessages(null); kibleDurdur(); dinletDur(); zumUst = null
-        when (sayfa) { 1 -> gorselSayfa(); 2 -> sozSayfa(); 3 -> ayarSayfa(); 4 -> vakitSayfa(); 5 -> kuranSayfa(); 6 -> sureSayfa(); 7 -> kibleSayfa(); 8 -> zikirSayfa(); 9 -> widgetSayfa(); 10 -> kartSayfa(); 11 -> diniGunler(); 12 -> diniGun(); 13 -> aylikTakvim(); 14 -> alarmSayfa(); 15 -> alarmDuzenle(); 16 -> sesSayfa(); 17 -> kazaSayfa(); 18 -> kazaEski(); else -> anaSayfa() }
+        when (sayfa) { 1 -> gorselSayfa(); 2 -> sozSayfa(); 3 -> ayarSayfa(); 4 -> vakitSayfa(); 5 -> kuranSayfa(); 6 -> sureSayfa(); 7 -> kibleSayfa(); 8 -> zikirSayfa(); 9 -> widgetSayfa(); 10 -> kartSayfa(); 11 -> diniGunler(); 12 -> diniGun(); 13 -> aylikTakvim(); 14 -> alarmSayfa(); 15 -> alarmDuzenle(); 16 -> sesSayfa(); 17 -> kazaSayfa(); 18 -> kazaEski(); 19 -> soruSayfa(); else -> anaSayfa() }
     }
 
     // ---------- Alt menü ----------
     private fun menuOlustur(): View {
         if (zumrut) return zumMenu()
-        val hedef = intArrayOf(0, 1, 2, 4, 3); val sec = when (sayfa) { 1 -> 1; 2, 5, 6 -> 2; 4, in 11..16 -> 3; 3, 10 -> 4; 17, 18 -> if (kazaGeri == 3) 4 else 0; else -> 0 }
+        val hedef = intArrayOf(0, 1, 2, 4, 3); val sec = when (sayfa) { 1 -> 1; 2, 5, 6 -> 2; 4, in 11..16 -> 3; 3, 10, 19 -> 4; 17, 18 -> if (kazaGeri == 3) 4 else 0; else -> 0 }
         if (ozelTema) return TemaAna.menu(this, st.uiTema, sec) { i -> if (sayfa != hedef[i]) { sayfa = hedef[i]; secimModu = false; isaretli.clear(); kur() } }
         sablon?.let { sb ->
             return SablonMenu(this, sb, listOf("Ana", "Görseller", "Ayet/Hadis", "Vakitler", "Ayarlar"), sec) { i -> if (sayfa != hedef[i]) { sayfa = hedef[i]; secimModu = false; isaretli.clear(); kur() } } }
         val m = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(6), px(6), px(6), px(6))
             background = sekil(t.menu, 40, t.cerceve); elevation = px(12).toFloat() }
         listOf(Triple("🏠", "Ana", 0), Triple("🖼️", "Görseller", 1), Triple("📖", "Ayet/Hadis", 2), Triple("🕌", "Vakitler", 4), Triple("⚙️", "Ayarlar", 3)).forEach { (ik, ad, i) ->
-            val sec = i == sayfa || (i == 2 && sayfa in 5..6) || (i == 0 && sayfa in 7..9) || (i == 3 && sayfa == 10) || (i == 4 && sayfa in 11..16)
+            val sec = i == sayfa || (i == 2 && sayfa in 5..6) || (i == 0 && sayfa in 7..9) || (i == 3 && (sayfa == 10 || sayfa == 19)) || (i == 4 && sayfa in 11..16)
             val o = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 if (sec) { background = if (t.parilti) gradyan(t.vurgu, t.vurgu2, 40) else sekil(t.menuSec, 40); if (t.parilti) parilt(this) }
                 setOnClickListener { if (sayfa != i) { sayfa = i; secimModu = false; isaretli.clear(); kur() } } }
@@ -2600,7 +2602,7 @@ class MainActivity : AppCompatActivity() {
     private var taslak: Alarm? = null // düzenlenen alarm; Kaydet'e basılana kadar yazılmaz
     private var dinlenen: android.media.MediaPlayer? = null
     private var dinlenenId = ""
-    private val bildirimIzni = registerForActivityResult(ActivityResultContracts.RequestPermission()) { v -> if (!v) Toast.makeText(this, "Bildirim izni olmadan vakit bildirimi ekrana gelmez", Toast.LENGTH_LONG).show(); if (sayfa == 14) yenile() }
+    private val bildirimIzni = registerForActivityResult(ActivityResultContracts.RequestPermission()) { v -> if (!v) Toast.makeText(this, "Bildirim izni olmadan vakit bildirimi ekrana gelmez", Toast.LENGTH_LONG).show(); if (sayfa == 14 || sayfa == 19) yenile() }
     private val sesSec = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) arka.execute {
         val id = Sesler.dosyaEkle(applicationContext, u)
         runOnUiThread { if (id == null) Toast.makeText(this, "Bu dosya çalınamıyor. MP3, OGG, M4A ya da WAV seçin.", Toast.LENGTH_LONG).show() else { taslak = taslak?.copy(ses = id) }; if (sayfa == 16) yenile() } } }
@@ -2661,6 +2663,32 @@ class MainActivity : AppCompatActivity() {
         ekle(k)
         not("Alarm açıkken durum çubuğunda küçük bir saat simgesi görünür; telefon uykudayken de tam vaktinde çalması bununla sağlanır. Kerahat süreleri yaklaşıktır.")
     }
+
+    // ---------- Vakit bildirimi ve "Namazı kıldınız mı?" sorusu (19) ----------
+    private fun soruSayfa() {
+        geriHap("Ayarlar") { git(3) }; baslik("Vakit Bildirimi ve Namaz Sorusu")
+        altBaslik("Bildirimdeki düğmeye dokununca namaz, kaza takvimine işlenir."); val vb = NamazSor.vakitBildir(this); val sor = NamazSor.acik(this)
+        fun yaz(ad: String, izin: Boolean = false): (Boolean) -> Unit = { v -> NamazSor.ayarla(this, ad, v); if (v && izin && !bildirimAcik()) bildirimAyari(); kaydir.post { if (sayfa == 19) yenile() } }
+        val a = kart(); satir(a, "🔔", "Vakit girince bildirim gönder", anahtar(vb, yaz("vakit", true)))
+        satir(a, "❓", "\"Namazı kıldınız mı?\" diye sor", anahtar(sor, yaz("sor", true)), !(vb || sor))
+        if (vb || sor) satir(a, "🌙", "Ekran kapalıyken tam ekran göster", anahtar(NamazSor.tamEkran(this), yaz("tamEkran")), true); ekle(a, 16)
+        if (vb || sor) { val eksik = ArrayList<Triple<String, String, () -> Unit>>()
+            if (!bildirimAcik() || NamazSor.kanalKapali(this)) eksik += Triple("🔔", "Bildirimlere izin ver", { bildirimAyari() })
+            if (NamazSor.tamEkran(this) && !tamEkranIzni()) eksik += Triple("🌙", "Tam ekran bildirime izin ver") { if (Build.VERSION.SDK_INT >= 34) runCatching { startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))) } }
+            if (!(getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)) eksik += Triple("🔋", "Pil kısıtlamasını kaldır", { pilAyari() })
+            if (eksik.isNotEmpty()) { bolum("Bildirimin aksamaması için"); val k = kart(); eksik.forEachIndexed { i, (ik, ad, f) -> satir(k, ik, ad, deger("Aç"), i == eksik.lastIndex) { f() } }; ekle(k, 0) } }
+        if (sor) { bolum("Ne zaman sorulsun"); val k = kart(); val g = NamazSor.gecikme(this)
+            satir(k, "⏱️", "Vakit girdikten sonra", deger("$g dk")) { secDialog("Vakit girdikten kaç dakika sonra", NamazSor.DAKIKA.map { "$it dakika" }, NamazSor.DAKIKA.indexOf(g)) { NamazSor.gecikmeAyarla(this, NamazSor.DAKIKA[it]); yenile() } }
+            satir(k, "🔁", "Cevap yoksa vakit çıkınca yeniden sor", anahtar(NamazSor.sonSor(this), yaz("sonSor")), true); ekle(k, 0) }
+        if (vb || sor) { bolum("Hangi vakitler"); val v = kart(); for (i in 0..4) satir(v, "🕌", Kaza.ADLAR[i], anahtar(NamazSor.ayar(this, "v$i", true), yaz("v$i")), i == 4); ekle(v, 0) }
+        if (vb || sor) { val k = kart(); satir(k, "🧪", "10 saniye sonra dene", deger(""), true) { if (!bildirimAcik()) bildirimAyari() else { NamazSor.dene(this, 10_000L, if (sor) NamazSor.SOR else NamazSor.VAKIT); Toast.makeText(this, "Ekranı kapatırsanız tam ekran, açık bırakırsanız üstten bildirim gelir.", Toast.LENGTH_LONG).show() } }; ekle(k, 16)
+            not("Telefonu kullanırken bildirim üstten iner, ekran kapalıyken tam sayfa açılır." + (if (sor) " \"Henüz kılmadım\" derseniz 30 dakika sonra yeniden sorulur. Vakit çıkınca \"Kılmadım\" derseniz namaz kaza borcuna eklenir. Sabah ve yatsının son sorusu saat 09.00'dan önce gelmez." else "") + (if (vb) " Ezanı açık olan vakitlerde ayrıca vakit bildirimi gönderilmez." else "") + if (sor && Kaza.kilitli(this)) " Kaza bölümü kilitli olduğu için soru tam ekran açılmaz, kilit ekranında da içeriği gizli kalır." else "") }
+    }
+    /** Simgeye basılı tutunca açılan listenin seçimi. */
+    private fun kisayolSec() { val h = Kisayollar.HEPSI; val sec = Kisayollar.secili(this).map { it.id }.toMutableSet()
+        AlertDialog.Builder(this).setTitle("Simgeye basılı tutunca (en çok ${Kisayollar.EN_COK})").setMultiChoiceItems(h.map { it.ad }.toTypedArray(), BooleanArray(h.size) { h[it].id in sec }) { d, i, v ->
+            if (v && sec.size >= Kisayollar.EN_COK) { (d as AlertDialog).listView.setItemChecked(i, false); Toast.makeText(this, "En çok ${Kisayollar.EN_COK} kısayol seçilebilir. Önce birini kaldırın.", Toast.LENGTH_SHORT).show() } else if (v) sec += h[i].id else sec -= h[i].id }
+            .setPositiveButton("Tamam") { _, _ -> Kisayollar.sec(this, h.filter { it.id in sec }); yenile() }.setNegativeButton("Vazgeç", null).show() }
 
     private fun alarmDuzenle() {
         val a = taslak ?: return git(14); fun yaz(y: Alarm) { taslak = y; yenile() }
@@ -3013,7 +3041,7 @@ class MainActivity : AppCompatActivity() {
     private fun zumMenu(): View = LinearLayout(this).apply {
         gravity = Gravity.TOP; setPadding(px(4), px(7), px(4), px(5)); elevation = px(14).toFloat(); isClickable = true
         background = GradientDrawable().apply { setColor(0xFFFFFBF4.toInt()); val r = px(24).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f); setStroke(maxOf(1, px(1)), t.cerceve) }
-        val sec = when (sayfa) { 1 -> 1; 2, 5, 6 -> 2; 4, in 11..16 -> 3; 3, 10 -> 4; 17, 18 -> if (kazaGeri == 3) 4 else 0; else -> 0 }
+        val sec = when (sayfa) { 1 -> 1; 2, 5, 6 -> 2; 4, in 11..16 -> 3; 3, 10, 19 -> 4; 17, 18 -> if (kazaGeri == 3) 4 else 0; else -> 0 }
         listOf(Triple(R.drawable.zi_ev, "Ana", 0), Triple(R.drawable.zi_gorsel, "Görseller", 1), Triple(R.drawable.zi_kitap, "Ayet/Hadis", 2), Triple(R.drawable.zi_vakit, "Vakitler", 4), Triple(R.drawable.zi_ayar, "Ayarlar", 3)).forEachIndexed { i, (ik, ad, h) ->
             val o = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setOnClickListener { if (sayfa != h) { sayfa = h; secimModu = false; isaretli.clear(); kur() } } }
             o.addView(simge(ik, if (i == sec) KREM else 0xFF6E7A70.toInt()).apply { setPadding(px(14), px(4), px(14), px(4)); if (i == sec) background = sekil(t.vurgu, 18) }, LinearLayout.LayoutParams(px(54), px(33)))
@@ -3185,8 +3213,10 @@ class MainActivity : AppCompatActivity() {
         yatay(yaziKutu(Yazi.TEMANIN)); for (s in 0..1) yatay(yaziKutu(s * 2), yaziKutu(s * 2 + 1))
         ekle(yazi("Uygulamada, vakit kartında, widget'larda ve kilit ekranındaki ayet/hadiste kullanılır.", 12f, t.soluk), 8)
         bolum("Ezan ve hatırlatmalar")
-        kart().also { k -> satir(k, "🔔", "Ezan ve alarmlar", deger(alarmOzet()), true) { git(14) }; ekle(k, 0) }
+        kart().also { k -> satir(k, "🔔", "Ezan ve alarmlar", deger(alarmOzet())) { git(14) }
+            satir(k, "❓", "Vakit bildirimi ve namaz sorusu", deger(listOfNotNull("Bildirim".takeIf { NamazSor.vakitBildir(this) }, "Soru".takeIf { NamazSor.acik(this) }).joinToString(" + ").ifEmpty { "Kapalı" }), true) { git(19) }; ekle(k, 0) }
         kazaAyarlari()
+        bolum("Uygulama simgesi"); kart().also { k -> satir(k, "📌", "Basılı tutunca açılan kısayollar", deger("${Kisayollar.secili(this).size} seçili"), true) { kisayolSec() }; ekle(k, 0) }
         bolum("Değişim")
         val g1 = kart()
         satir(g1, "🔄", "Otomatik değiştir", anahtar(st.aktif) { st.aktif = it; Degistirici.zamanla(this) })

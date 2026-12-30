@@ -47,6 +47,9 @@
         <service android:name=".Calar" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <activity android:name=".EzanEkrani" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:launchMode="singleInstance"
             android:taskAffinity="" android:screenOrientation="portrait" />
+        <activity android:name=".SoruEkrani" android:exported="false" android:showWhenLocked="true" android:turnScreenOn="true" android:excludeFromRecents="true" android:launchMode="singleInstance"
+            android:taskAffinity="" android:screenOrientation="portrait" />
+        <receiver android:name=".SoruAlici" android:exported="false" />
         <receiver android:name=".Acilis" android:exported="true">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /><action android:name="android.intent.action.TIME_SET" /><action android:name="android.intent.action.TIMEZONE_CHANGED" /></intent-filter>
         </receiver>
