@@ -40,7 +40,7 @@ Deneme yeri: Android 16 emülatör. **Gerçek telefonda hiçbir şey denenmedi.*
 
 ## Kalan
 
-- Dal, Ezan kontrolüyle birlikte GitHub'a gönderildi. Ana dala alma ve sürüm yayımlama ayrıca onay bekliyor.
+- Ana dala alındı, kullanıcı onayıyla sürüm yayımı başlatıldı (1 Ocak 2027). Sıradaki: gerçek telefonda deneme.
 - İmza anahtarı ve depo görünürlüğü: takip sohbetinde karar bekliyor, dokunulmadı.
 - Yeni özellik seçimi (yalnız 1 yapıldı):
   1. Ezan güvenilirlik merkezi: izin, pil ve Xiaomi ayarlarını denetler, deneme alarmı çalar
