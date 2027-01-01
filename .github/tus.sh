@@ -19,6 +19,8 @@ for e in k.iter('node'):
 print(('HATA tuslarin altinda' if kotu else 'tamam'),ad,'sinir',sinir,'en alt yazi',enalt,kotu[:4])
 PY
 }
+# Ekran artık değişmeyene kadar aşağı kaydırır (uzun listeler 12 kaydırmada bitmiyor)
+sonaKay(){ local on= h; for _ in $(seq 15); do adb shell 'for i in 1 2 3 4 5 6 7 8; do input swipe 600 2000 600 500 90; done'; sleep 1.5; adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; h=$(adb shell md5sum /sdcard/u.xml); [ "$h" = "$on" ] && return; on=$h; done; echo "HATA liste sonu bulunamadi"; }
 pay(){ adb shell dumpsys window | tr -d '\r' | grep -m1 -oE 'type=navigationBars frame=\[[0-9,]+\]\[[0-9,]+\]'; }
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS; adb shell wm size 1220x2712; adb shell wm density 480; sleep 4
 adb shell getprop ro.build.version.sdk
@@ -26,7 +28,7 @@ for gz in threebutton gestural; do gez $gz; echo "== $gz"; pay
   PAY=$(pay | python3 -c "import re,sys; m=re.findall(r'\d+',sys.stdin.read()); print(int(m[3])-int(m[1]) if len(m)==4 else 0)"); echo "pay $PAY"
   for u in 5 6 7 8 9 10 0 1 2 3; do ac --ei uiTema $u --ei sayfa 0; cek n_${gz}_$u; alt "$gz tema$u ana" 2712; done
   [ $gz = gestural ] && continue
-  for s in 1 2 3 4 5 7 8 9 10; do for u in 5 0; do ac --ei uiTema $u --ei sayfa $s; for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do adb shell input swipe 600 2000 600 500 120; done; sleep 2; cek n_s${s}_$u; [ $s = 1 ] || alt "$gz tema$u sayfa$s son" 2712; done; done
+  for s in 1 2 3 4 5 7 8 9 10; do for u in 5 0; do ac --ei uiTema $u --ei sayfa $s; sonaKay; cek n_s${s}_$u; [ $s = 1 ] || alt "$gz tema$u sayfa$s son" 2712; done; done
   ac --ei uiTema 5 --ei sayfa 0 --ei secGorsel 5 --ez duzenle true; sleep 3; cek n_duzenleyici; alt "$gz duzenleyici" 2712; dok "Kaydet" 3; cek n_duzenleyici_kaydet; dok "Ayarlar" 3; cek n_menu_dokunma
   adb shell wm size 720x1600; adb shell wm density 320; sleep 4; for u in 5 0 1; do ac --ei uiTema $u --ei sayfa 0; cek n_kucuk$u; PAY=$((PAY*2/3)) alt "$gz kucuk tema$u" 1600; done; ac --ei uiTema 5 --ei sayfa 0 --ei secGorsel 5 --ez duzenle true; sleep 3; cek n_kucuk_duzen; PAY=$((PAY*2/3)) alt "$gz kucuk duzenleyici" 1600
   adb shell wm size 1220x2712; adb shell wm density 480; sleep 4

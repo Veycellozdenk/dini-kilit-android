@@ -3,8 +3,6 @@ package com.bizozdenkiz.kilit
 import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.hardware.*
 import android.media.*
 import android.net.Uri
@@ -236,7 +234,7 @@ class Calar : Service() {
 
     companion object {
         const val DUR = "dur"; const val ERTELE = "ertele"; const val BITTI = "com.bizozdenkiz.kilit.CALAR_BITTI"
-        private const val BILDIRIM = 40; private const val KANAL = "vakit"
+        private const val BILDIRIM = 40; private const val KANAL = "vakit"; private const val KALIR = 30 * 60_000L
         @Volatile var calan: Alarm? = null
         fun kanal(ctx: Context) { val nm = ctx.getSystemService(NotificationManager::class.java)
             // Sesi ve titreşimi servis verir; kanal yalnız ekrana düşen bildirimi gösterir
@@ -249,6 +247,7 @@ class Calar : Service() {
             val ac = PendingIntent.getActivity(ctx, 23, Intent(ctx, MainActivity::class.java).putExtra("sayfa", 4), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             return Notification.Builder(ctx, KANAL).setSmallIcon(R.drawable.ic_ezan).setColor(0xFF1F6B4F.toInt()).setContentTitle(b).setContentText(y).setStyle(Notification.BigTextStyle().bigText(y))
                 .setContentIntent(ac).setCategory(Notification.CATEGORY_ALARM).setVisibility(Notification.VISIBILITY_PUBLIC).setWhen(an).setShowWhen(true).setOnlyAlertOnce(!calar).setAutoCancel(!calar).apply {
+                    if (!calar) setTimeoutAfter(KALIR) // okunup biten bildirim ekranın üstünde birikmesin
                     if (calar) { setOngoing(true); if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                         addAction(Notification.Action.Builder(null, "Durdur", komut(ctx, DUR)).build()); addAction(Notification.Action.Builder(null, "5 dk ertele", komut(ctx, ERTELE)).build())
                         if (a.grup == Alarmlar.EZAN && Alarmlar.ayar(ctx, "tamEkran", true)) setFullScreenIntent(PendingIntent.getActivity(ctx, 24, Intent(ctx, EzanEkrani::class.java).putExtra("id", a.id).putExtra("an", an).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true) }
@@ -275,23 +274,15 @@ class EzanEkrani : AppCompatActivity() {
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); ciz(i) }
     private fun ciz(i: Intent) {
         val a = i.getStringExtra("id")?.let { Alarmlar.bul(this, it) } ?: return finish()
-        val an = i.getLongExtra("an", System.currentTimeMillis()); val dp = resources.displayMetrics.density; fun px(v: Int) = (v * dp).toInt()
-        val (ust, alt) = when (a.vakit) { 0 -> 0xFF14213F to 0xFFB5607A; 1 -> 0xFF2E4A78 to 0xFFE79A5E; 2 -> 0xFF17629A to 0xFF7DBBD6; 3 -> 0xFF7A4B2A to 0xFFE0A458; 4 -> 0xFF3A1F4E to 0xFFE0674C; else -> 0xFF070D22 to 0xFF24386B }
-        window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT; androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        val (ad, acik) = Alarmlar.metin(this, a, an)
-        fun yazi(s: String, sp: Float, kalin: Int, renk: Int = Color.WHITE) = TextView(this).apply { text = s; textSize = sp; setTextColor(renk); gravity = Gravity.CENTER; typeface = Yazi.tf(this@EzanEkrani, kalin) }
-        val saat = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(an))
-        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(28), px(60), px(28), px(48))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(ust.toInt(), alt.toInt())) }
-        k.addView(ImageView(this).apply { setImageResource(R.drawable.ic_ezan); setColorFilter(0xE6FFFFFF.toInt()) }, LinearLayout.LayoutParams(px(120), px(120)))
-        k.addView(yazi(ad, 30f, 650).apply { setPadding(0, px(22), 0, 0) }); k.addView(yazi(saat, 76f, 650)); k.addView(yazi(acik, 16f, 450, 0xE6FFFFFF.toInt()))
-        fun dugme(s: String, dolu: Boolean, f: () -> Unit) = yazi(s, 18f, 650, if (dolu) 0xFF1B2440.toInt() else Color.WHITE).apply { setPadding(0, px(17), 0, px(17))
-            background = GradientDrawable().apply { cornerRadius = px(32).toFloat(); if (dolu) setColor(0xF2FFFFFF.toInt()) else { setColor(0x26FFFFFF); setStroke(px(1), 0x66FFFFFF) } }; setOnClickListener { f() } }
+        val an = i.getLongExtra("an", System.currentTimeMillis()); val (_, acik) = Alarmlar.metin(this, a, an)
         fun gonder(kom: String) { runCatching { startService(Intent(this, Calar::class.java).setAction(kom)) }; finish() }
-        val lp = { ustDp: Int -> LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(ustDp) } }
-        k.addView(dugme("Durdur", true) { gonder(Calar.DUR) }, lp(56)); k.addView(dugme("5 dk ertele", false) { gonder(Calar.ERTELE) }, lp(12))
-        if (Alarmlar.ayar(this, "cevir", true)) k.addView(yazi("Telefonu yüzüstü çevirince de susar", 13f, 450, 0xB3FFFFFF.toInt()), lp(18))
-        setContentView(k)
+        // Vaktinde okunan ezanda o günün resmî vakti, öne ya da sonraya alınmış ezanda çalış saati büyük yazılır
+        val v = a.vakit.coerceIn(0, 5); val vaktinde = a.vakit < 6 && a.fark == 0
+        val saat = if (vaktinde) Vakit.gun(this, java.util.Calendar.getInstance().apply { timeInMillis = an }).v[v] else java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(an))
+        val aciklama = acik.substringBeforeLast(" · ").let { if (vaktinde) it.replace(" ($saat)", "") else it }
+        VakitEkrani.kur(this, v, if (vaktinde) VakitEkrani.BASLIK[v] else a.ad, saat, aciklama, an,
+            listOf(VakitEkrani.Dugme("Durdur", true) { gonder(Calar.DUR) }, VakitEkrani.Dugme("5 dk ertele", false) { gonder(Calar.ERTELE) }),
+            if (Alarmlar.ayar(this, "cevir", true)) "Telefonu yüzüstü çevirince de susar" else null)
     }
     /** Ses tuşları ezanı susturur. */
     override fun onKeyDown(kod: Int, e: KeyEvent?): Boolean { if (kod == KeyEvent.KEYCODE_VOLUME_DOWN || kod == KeyEvent.KEYCODE_VOLUME_UP) { Calar.durdur(this); finish(); return true }; return super.onKeyDown(kod, e) }

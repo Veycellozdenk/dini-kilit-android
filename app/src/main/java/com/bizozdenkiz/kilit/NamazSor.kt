@@ -25,13 +25,15 @@ object NamazSor {
     const val KILDIM = 1; const val HENUZ = 2; const val KILMADIM = 3; const val VITIRLE = 4
     class Olay(val an: Long, val tur: Int, val gun: LocalDate, val i: Int)
     val DAKIKA = listOf(10, 20, 30, 45, 60, 90)
+    /** Güneşin doğuşu: yalnız vakit bildirimi olur, sorusu ve kaza kaydı yoktur. */
+    const val GUNES = 5
     private const val DK = 60_000L; private const val ERTE = 30 * DK
     private const val KANAL_V = "vakit_girdi"; private const val KANAL_S = "namaz_sorusu"
 
     private fun p(ctx: Context) = ctx.getSharedPreferences("soru", Context.MODE_PRIVATE)
     fun ayar(ctx: Context, ad: String, ilk: Boolean) = p(ctx).getBoolean(ad, ilk)
     fun ayarla(ctx: Context, ad: String, v: Boolean) { p(ctx).edit().putBoolean(ad, v).commit(); yenidenBasla(ctx) }
-    fun vakitBildir(ctx: Context) = ayar(ctx, "vakit", false)
+    fun vakitBildir(ctx: Context) = ayar(ctx, "vakit", true)
     fun acik(ctx: Context) = ayar(ctx, "sor", true)
     fun sonSor(ctx: Context) = ayar(ctx, "sonSor", true)
     fun tamEkran(ctx: Context) = ayar(ctx, "tamEkran", true)
@@ -42,16 +44,20 @@ object NamazSor {
 
     private fun no(d: LocalDate) = d.year * 10000 + d.monthValue * 100 + d.dayOfMonth
     private fun gunAdi(d: LocalDate) = when (d) { LocalDate.now() -> "bugün"; LocalDate.now().minusDays(1) -> "dün"; else -> "${d.dayOfMonth} ${TemaCizim.AYLAR[d.monthValue - 1]}" }
-    fun baslangic(ctx: Context, d: LocalDate, i: Int) = Alarmlar.vakitAni(ctx, Kaza.VAKIT[i], d)
-    fun bitis(ctx: Context, d: LocalDate, i: Int) = if (i == 4) Alarmlar.vakitAni(ctx, 0, d.plusDays(1)) else Alarmlar.vakitAni(ctx, intArrayOf(1, 3, 4, 5)[i], d)
+    fun baslangic(ctx: Context, d: LocalDate, i: Int) = Alarmlar.vakitAni(ctx, vakitNo(i), d)
+    /** Vakit.ADLAR içindeki sıra. */
+    fun vakitNo(i: Int) = if (i == GUNES) 1 else Kaza.VAKIT[i]
+    fun vakitAcik(ctx: Context, i: Int) = ayar(ctx, "v$i", i != GUNES)
+    fun bitis(ctx: Context, d: LocalDate, i: Int) = if (i == GUNES) Alarmlar.vakitAni(ctx, 2, d) else if (i == 4) Alarmlar.vakitAni(ctx, 0, d.plusDays(1)) else Alarmlar.vakitAni(ctx, intArrayOf(1, 3, 4, 5)[i], d)
     /** Son soru; yatsı ve sabah için uykuyu bölmesin diye sabah 9'dan önce gelmez. */
     private fun sonAn(ctx: Context, d: LocalDate, i: Int): Long { val b = bitis(ctx, d, i); if (i in 1..3) return b
         return maxOf(b, (if (i == 4) d.plusDays(1) else d).atTime(9, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()) }
 
     private fun olaylar(ctx: Context, d: LocalDate): List<Olay> { val l = ArrayList<Olay>(); val s = p(ctx); val sor = acik(ctx); val kayit = Kaza.gun(ctx, d); val alarmlar = Alarmlar.liste(ctx)
+        if (vakitBildir(ctx) && vakitAcik(ctx, GUNES)) l += Olay(baslangic(ctx, d, GUNES), VAKIT, d, GUNES)
         for (i in 0..4) { val b = baslangic(ctx, d, i); val e = bitis(ctx, d, i)
             // Ezanı açık olan vakitte ezanın kendi bildirimi gelir
-            if (!ayar(ctx, "v$i", true)) continue
+            if (!vakitAcik(ctx, i)) continue
             if (vakitBildir(ctx) && alarmlar.none { it.acik && it.grup == Alarmlar.EZAN && it.vakit == Kaza.VAKIT[i] && it.fark == 0 && it.gunler shr (d.dayOfWeek.value - 1) and 1 == 1 }) l += Olay(b, VAKIT, d, i)
             if (!sor || kayit[i] != Kaza.BOS) continue
             l += Olay(minOf(b + gecikme(ctx) * DK, maxOf(b, e - 10 * DK)), SOR, d, i)
@@ -77,8 +83,8 @@ object NamazSor {
     fun kapat(ctx: Context, d: LocalDate, i: Int) { runCatching { ctx.getSystemService(NotificationManager::class.java).cancel(etiket(d), 60 + i) }; ctx.sendBroadcast(Intent(KAPAT).setPackage(ctx.packageName).putExtra("gun", no(d)).putExtra("i", i)) }
 
     /** Başlık ve açıklama. */
-    fun metin(ctx: Context, o: Olay): Pair<String, String> { val ad = Kaza.ADLAR[o.i]; fun saat(ms: Long) = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(ms))
-        return when (o.tur) { VAKIT -> "$ad vakti girdi" to "${saat(baslangic(ctx, o.gun, o.i))} · ${Vakit.yerAdi(ctx)}"
+    fun metin(ctx: Context, o: Olay): Pair<String, String> { val ad = if (o.i == GUNES) "Güneş" else Kaza.ADLAR[o.i]; fun saat(ms: Long) = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(ms))
+        return when (o.tur) { VAKIT -> (if (o.i == GUNES) "Güneş doğdu" else "$ad vakti girdi") to "${saat(baslangic(ctx, o.gun, o.i))} · ${Vakit.yerAdi(ctx)}"
             SOR -> "$ad namazını kıldınız mı?" to "Vaktin çıkışı: ${saat(bitis(ctx, o.gun, o.i))}"
             else -> "$ad namazını kıldınız mı?" to "Vakit çıktı (${gunAdi(o.gun)}). Kılmadıysanız kaza takvimine borç olarak yazılır." } }
     /** Olayın düğmeleri. */
@@ -88,10 +94,14 @@ object NamazSor {
     fun goster(ctx: Context, o: Olay, tam: Boolean) { runCatching {
         val nm = ctx.getSystemService(NotificationManager::class.java); val kanal = if (o.tur == VAKIT) KANAL_V else KANAL_S; kanallar(nm)
         val (b, y) = metin(ctx, o); val kod = no(o.gun) % 10000 * 100 + o.i * 10
-        val ac = PendingIntent.getActivity(ctx, 32 + if (o.tur == VAKIT) 1 else 0, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("sayfa", if (o.tur == VAKIT) 4 else 17), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        // Vakit bildirimine dokununca da vakit sayfası açılır
+        val ac = if (o.tur == VAKIT) PendingIntent.getActivity(ctx, kod + 8, koy(Intent(ctx, SoruEkrani::class.java), o).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            else PendingIntent.getActivity(ctx, 32, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("sayfa", 17), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = Notification.Builder(ctx, kanal).setSmallIcon(R.drawable.ic_ezan).setColor(0xFF1F6B4F.toInt()).setContentTitle(b).setContentText(y).setStyle(Notification.BigTextStyle().bigText(y)).setContentIntent(ac).setAutoCancel(true)
             .setCategory(Notification.CATEGORY_REMINDER).setWhen(if (o.tur == VAKIT) o.an - 1000L else o.an).setShowWhen(true)
             .setGroup("${kanal}_${o.i}") // Ayrı grup: Android bildirimleri tek satırda toplayıp düğmeleri gizlemesin
+        // Cevaplanmayan bildirim ekranın üstünde sürekli durmasın: vakit bildirimi yarım saat, soru vakit çıkana kadar, son soru üç saat kalır
+        n.setTimeoutAfter(when (o.tur) { VAKIT -> 30 * DK; SOR -> maxOf(bitis(ctx, o.gun, o.i) - System.currentTimeMillis(), 10 * DK); else -> 3 * 60 * DK })
         // Kaza bölümü kilitliyse soru, telefonun kilit ekranında içeriği gizli bildirim olarak durur
         val gizli = o.tur != VAKIT && Kaza.kilitli(ctx)
         n.setVisibility(if (gizli) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
@@ -109,7 +119,7 @@ object NamazSor {
     fun kanalKapali(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).let { nm -> listOf(KANAL_V, KANAL_S).any { k -> nm.getNotificationChannel(k)?.let { it.importance < NotificationManager.IMPORTANCE_HIGH } == true } }
 
     private fun koy(n: Intent, o: Olay) = n.putExtra("gun", no(o.gun)).putExtra("i", o.i).putExtra("tur", o.tur).putExtra("an", o.an)
-    fun oku(n: Intent): Olay? { val d = Kaza.tarih(n.getIntExtra("gun", 0)) ?: return null; val i = n.getIntExtra("i", -1); return if (i in 0..4) Olay(n.getLongExtra("an", 0L), n.getIntExtra("tur", SOR), d, i) else null }
+    fun oku(n: Intent): Olay? { val d = Kaza.tarih(n.getIntExtra("gun", 0)) ?: return null; val i = n.getIntExtra("i", -1); return if (i in 0..4 || i == GUNES && n.getIntExtra("tur", SOR) == VAKIT) Olay(n.getLongExtra("an", 0L), n.getIntExtra("tur", SOR), d, i) else null }
     fun cevapNiyeti(ctx: Context, o: Olay, c: Int): Intent = koy(Intent(ctx, SoruAlici::class.java).setAction(CEVAP), o).putExtra("cevap", c)
 
     /** Cevabı takvime yazar. */
@@ -126,8 +136,8 @@ object NamazSor {
         kapat(ctx, o.gun, o.i); isle(ctx); Toast.makeText(ctx.applicationContext, m, Toast.LENGTH_SHORT).show() } }
 
     /** Ayarlardaki "Dene" ve testler: içinde bulunulan (ya da en son giren) vakti [ms] sonra sorar. */
-    fun dene(ctx: Context, ms: Long, tur: Int) { val u = ctx.applicationContext
-        val pi = PendingIntent.getBroadcast(u, 33, Intent(u, SoruAlici::class.java).setAction(DENE).putExtra("tur", tur), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT); val am = u.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    fun dene(ctx: Context, ms: Long, tur: Int, i: Int = -1) { val u = ctx.applicationContext
+        val pi = PendingIntent.getBroadcast(u, 33, Intent(u, SoruAlici::class.java).setAction(DENE).putExtra("tur", tur).putExtra("i", i), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT); val am = u.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + ms, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + ms, pi) }
     fun simdiki(ctx: Context, tur: Int): Olay { val b = LocalDate.now(); val simdi = System.currentTimeMillis()
         val (d, i) = listOf(b, b.minusDays(1)).flatMap { d -> (4 downTo 0).map { d to it } }.first { (d, i) -> baslangic(ctx, d, i) <= simdi }; return Olay(simdi, tur, d, i) }
@@ -139,7 +149,8 @@ object NamazSor {
 class SoruAlici : BroadcastReceiver() {
     override fun onReceive(c: Context, n: Intent) { when (n.action) {
         NamazSor.CAL -> NamazSor.isle(c)
-        NamazSor.DENE -> NamazSor.goster(c, NamazSor.simdiki(c, n.getIntExtra("tur", NamazSor.SOR)), true)
+        NamazSor.DENE -> { val i = n.getIntExtra("i", -1); val tur = n.getIntExtra("tur", NamazSor.SOR)
+            NamazSor.goster(c, if (i < 0) NamazSor.simdiki(c, tur) else NamazSor.Olay(System.currentTimeMillis(), tur, LocalDate.now(), i), true) }
         NamazSor.CEVAP -> NamazSor.oku(n)?.let { NamazSor.cevap(c, it, n.getIntExtra("cevap", 0)) } } }
 }
 
@@ -152,7 +163,7 @@ class SoruEkrani : AppCompatActivity() {
         androidx.core.content.ContextCompat.registerReceiver(this, kapat, IntentFilter(NamazSor.KAPAT), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED); ciz(intent) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); ciz(i) }
     private fun ciz(n: Intent) {
-        val x = NamazSor.oku(n) ?: return finish(); o = x; val dp = resources.displayMetrics.density; fun px(v: Int) = (v * dp).toInt()
+        val x = NamazSor.oku(n) ?: return finish(); o = x; if (x.tur == NamazSor.VAKIT) return vakitCiz(x); val dp = resources.displayMetrics.density; fun px(v: Int) = (v * dp).toInt()
         val (ust, alt) = when (x.i) { 0 -> 0xFF14213F to 0xFFB5607A; 1 -> 0xFF17629A to 0xFF4F93B4; 2 -> 0xFF7A4B2A to 0xFFC28A44; 3 -> 0xFF3A1F4E to 0xFFC8553F; else -> 0xFF070D22 to 0xFF24386B }
         window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT; androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         fun yazi(s: String, sp: Float, kalin: Int, renk: Int = Color.WHITE) = TextView(this).apply { text = s; textSize = sp; setTextColor(renk); gravity = Gravity.CENTER; typeface = Yazi.tf(this@SoruEkrani, kalin) }
@@ -167,6 +178,9 @@ class SoruEkrani : AppCompatActivity() {
         d.forEachIndexed { j, (c, ad) -> dugme(ad, j == 0, if (j == 0) 52 else 12) { NamazSor.cevap(applicationContext, x, c); finish() } }
         if (d.isEmpty()) dugme("Tamam", true, 52) { NamazSor.kapat(this, x.gun, x.i); finish() } else k.addView(yazi("Kapat", 15f, 500, 0xCCFFFFFF.toInt()).apply { setPadding(px(24), px(16), px(24), px(16)); setOnClickListener { finish() } })
         setContentView(k) }
+    private fun vakitCiz(x: NamazSor.Olay) { val v = NamazSor.vakitNo(x.i); val an = NamazSor.baslangic(this, x.gun, x.i); val (b, _) = NamazSor.metin(this, x)
+        VakitEkrani.kur(this, v, VakitEkrani.BASLIK[v], Vakit.gun(this, Calendar.getInstance().apply { timeInMillis = an }).v[v], if (x.i == NamazSor.GUNES) "Kerahat vakti bitene kadar namaz kılınmaz" else b, an,
+            listOf(VakitEkrani.Dugme("Tamam", true) { NamazSor.kapat(this, x.gun, x.i); finish() })) }
     override fun onDestroy() { runCatching { unregisterReceiver(kapat) }; super.onDestroy() }
 }
 

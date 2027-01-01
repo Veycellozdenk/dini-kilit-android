@@ -7,7 +7,7 @@ dok(){ bash .github/dokun.sh "$1" | head -3 | sed "s/^/[$1] /"; sleep "${2:-2}";
 var(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | grep -qiE "(text|content-desc)=\"$1\""; }
 kay(){ adb shell input swipe 600 1900 600 "${1:-900}" 500; sleep 1.5; }
 # Yazı görünene kadar aşağı kaydırıp dokunur
-ara(){ for _ in 1 2 3 4 5 6 7 8 9 10; do b=$(merkez "$1"); if [ -n "$b" ]; then echo "[$1] $b"; adb shell input tap $b; sleep "${2:-2}"; return; fi; kay 1200; done; echo "HATA bulunamadi: $1"; }
+ara(){ for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do b=$(merkez "$1"); if [ -n "$b" ]; then echo "[$1] $b"; adb shell input tap $b; sleep "${2:-2}"; return; fi; kay 1200; done; echo "HATA bulunamadi: $1"; }
 # Yazının ortası; alt menünün ve durum çubuğunun altında kalanlar sayılmaz
 merkez(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > /tmp/u.xml; python3 - "$1" "$(adb shell wm size | tail -1 | grep -oE '[0-9]+$')" <<'PY'
 import sys,re,xml.etree.ElementTree as E

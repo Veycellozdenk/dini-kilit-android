@@ -98,6 +98,8 @@ class Store(private val ctx: Context) {
             if (!p.contains("saat")) p.edit().putInt("saat", SAAT_DIJITAL).apply()
             p.edit().putInt("surum", 2).apply()
         }
+        // Sürekli bildirim istemeyenler için saat servisi artık kendiliğinden açılmaz; eski sürümde açık kalmışsa bir kez kapatılır
+        if (!p.getBoolean("servisKapandi", false)) p.edit().putBoolean("servisKapandi", true).remove("saatServisi").apply()
         if (p.getInt("surum", 1) < 3) { // v0.3: büyük söz havuzu (assets/sozler.tsv)
             val eskiS = p.getString("sozler", null)
             if (eskiS != null) {
@@ -175,7 +177,7 @@ class Store(private val ctx: Context) {
     }
     var uygulandi: Boolean get() = p.getBoolean("uygulandi", false); set(v) = p.edit().putBoolean("uygulandi", v).apply()
     /** Kilit ekranı saatini ve saat başı değişimi canlı tutan ön plan servisi (Xiaomi'de varsayılan açık). */
-    var saatServisi: Boolean get() = p.getBoolean("saatServisi", Degistirici.xiaomi); set(v) = p.edit().putBoolean("saatServisi", v).apply()
+    var saatServisi: Boolean get() = p.getBoolean("saatServisi", false); set(v) = p.edit().putBoolean("saatServisi", v).apply()
     var parallaxGuc: Int get() = p.getInt("pGuc", 2); set(v) = p.edit().putInt("pGuc", v).apply()
     /** Parallax hareketi (telefon eğildikçe kayma). Kapalıyken sensör kullanılmaz, resim sabit durur. */
     var parallaxAcik: Boolean get() = p.getBoolean("pAcik", true); set(v) = p.edit().putBoolean("pAcik", v).apply()
@@ -1041,6 +1043,7 @@ object Degistirici {
         val pi = android.app.PendingIntent.getBroadcast(ctx, 7, Intent(ctx, Acilis::class.java).setAction(DEGIS), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         val st = Store(ctx)
         val kilit = kilitResimli(ctx) && st.hedef != Store.HEDEF_ANA && st.uygulandi && !pr(ctx).getBoolean("baskasiAldi", false)
+        ekranAlarmi(ctx)
         if (!st.aktif && !kilit) { am.cancel(pi); return }
         val simdi = System.currentTimeMillis()
         var an = Long.MAX_VALUE
@@ -1052,6 +1055,24 @@ object Degistirici {
             if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, an, pi)
             else am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, an, pi)
         }
+    }
+    const val EKRAN = "com.bizozdenkiz.kilit.EKRAN"
+    /** Bildirimli servis olmadan kilit resmi: telefonu uyandırmayan dakikalık alarm. Ekran kapalıyken bekler, ekran açılınca hemen gelir;
+     *  böylece kilitteki vakit ve kalan süre ekran her açıldığında ve kilit ekranı açık durdukça yenilenir. */
+    fun ekranAlarmi(ctx: Context) { runCatching {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val pi = android.app.PendingIntent.getBroadcast(ctx, 8, Intent(ctx, Acilis::class.java).setAction(EKRAN), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val st = Store(ctx)
+        if (!kilitResimli(ctx) || st.hedef == Store.HEDEF_ANA || !st.uygulandi || pr(ctx).getBoolean("baskasiAldi", false) || SaatServisi.gerekli(ctx)) { am.cancel(pi); return }
+        val an = (System.currentTimeMillis() / 60_000L + 1) * 60_000L + 300L
+        if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExact(android.app.AlarmManager.RTC, an, pi) else am.set(android.app.AlarmManager.RTC, an, pi)
+    } }
+    /** [ekranAlarmi] gelince: telefon açık ve kilitsizken dokunulmaz; kilit ekranı görünüyorsa ya da ekran kapalıysa resim basılır, o sırada görünmeyen ana ekrandaki kart da yenilenir.
+     *  Ekran kapalıyken Android bu alarmı seyrekleştirir (önce 2, sonra 15 dakika, sonra saatte bir). O anda basılmazsa hemen ardından açılan ekranda eski süre kalırdı. */
+    fun ekranOlayi(ctx: Context) {
+        val kilitli = (ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
+        val acik = (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive == true
+        if (kilitli || !acik) kilideBas(ctx, anaDa = true)
     }
     /** Alarm ve saatlik iş: değişim zamanı geldiyse yeni görsel/söz, gelmediyse kilit resmindeki vakit ve kalan süre yenilenir. */
     fun tazele(ctx: Context) {
@@ -1074,7 +1095,9 @@ class DegisimIsi(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     }.fold({ Result.success() }, { Result.retry() })
 }
 
-/** Xiaomi/HyperOS kilit resmini canlı tutan ön plan servisi. Telefon canlı duvar kâğıdını kilitte göstermediği ve arka planı kapattığı için
+/** Xiaomi/HyperOS kilit resmini canlı tutan ön plan servisi. Android çalışan servis için bildirim zorunlu tutar; bu yüzden yalnız hareketli kilit ekranı
+ *  (ekran kapanma olayını duymak için) açıkken ya da kullanıcı ayarlardan istediğinde çalışır. Yoksa işi [Degistirici.ekranAlarmi] ve [Degistirici.alarmKur] yapar.
+ *   Telefon canlı duvar kâğıdını kilitte göstermediği ve arka planı kapattığı için
  *  saat/tarih kilit resmine basılıdır: ekran açılınca/kapanınca, gün değişince ve kilit ekranı açıkken her dakika yeniden basılır.
  *  Otomatik değişim açıksa görsel ve söz de burada (saat başı) değişir; WorkManager yedek olarak kalır. */
 class SaatServisi : Service() {
@@ -1118,7 +1141,7 @@ class SaatServisi : Service() {
         if (Build.VERSION.SDK_INT >= 26) nm?.createNotificationChannel(NotificationChannel(KANAL, "Kilit ekranı saati", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
         val ac = android.app.PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, KANAL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm).setContentTitle("Huzur Vakti")
-            .setContentText("Kilit ekranındaki namaz vakti, kalan süre ve ayet/hadis güncel tutuluyor").setContentIntent(ac).setOngoing(true).build()
+            .setContentText(if (KilitParallax.etkin(this)) "Hareketli kilit ekranı açık" else "Kilit ekranı güncel tutuluyor").setContentIntent(ac).setShowWhen(false).setVisibility(Notification.VISIBILITY_SECRET).build()
         runCatching {
             if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(1, n)
         }
@@ -1127,16 +1150,21 @@ class SaatServisi : Service() {
         isle(null)
         runCatching { Degistirici.alarmKur(this) }
     }
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int { basliyor = false
+        if (!gerekli(this)) { stopSelf(); return START_NOT_STICKY }
+        return START_STICKY }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() { runCatching { unregisterReceiver(alici) }; is_.shutdown(); konumIs.shutdown(); super.onDestroy() }
     companion object {
-        private const val KANAL = "saat"
-        fun gerekli(ctx: Context): Boolean { val st = Store(ctx); return KilitParallax.etkin(ctx) || st.saatServisi && (st.aktif || Degistirici.kilitResimli(ctx)) && !ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getBoolean("baskasiAldi", false) }
+        const val KANAL = "saat"
+        /** Başlatma istendi ama servis henüz kurulmadı: bu arada durdurulursa Android uygulamayı çökertir; servis kurulunca gerekmiyorsa kendisi kapanır. */
+        @Volatile private var basliyor = false
+        fun gerekli(ctx: Context): Boolean { val st = Store(ctx); return KilitParallax.etkin(ctx) || st.saatServisi && Degistirici.kilitResimli(ctx) && st.hedef != Store.HEDEF_ANA && !ctx.getSharedPreferences("kilit", Context.MODE_PRIVATE).getBoolean("baskasiAldi", false) }
         /** Ayarlara göre servisi başlatır ya da durdurur. Arka plandan başlatma yasaksa sessizce geçer. */
         fun guncelle(ctx: Context) {
             val i = Intent(ctx, SaatServisi::class.java)
-            runCatching { if (gerekli(ctx)) { if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i) } else ctx.stopService(i) }
+            if (gerekli(ctx)) { basliyor = true; runCatching { ctx.startForegroundService(i) }.onFailure { basliyor = false } } else if (!basliyor) runCatching { ctx.stopService(i) }
+            Degistirici.ekranAlarmi(ctx)
         }
     }
 }
@@ -1145,6 +1173,10 @@ class SaatServisi : Service() {
 class Acilis : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action == KilitParallax.ALINDI) { KilitParallax.devret(c); return }
+        if (i.action == Degistirici.EKRAN) {
+            val pr = goAsync()
+            Thread { runCatching { Degistirici.ekranOlayi(c) }; Degistirici.ekranAlarmi(c); pr.finish() }.start(); return
+        }
         if (i.action == Alarmlar.CAL) { runCatching { Alarmlar.calistir(c) }; return }
         if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED) Kisayollar.kur(c)
         Alarmlar.kur(c) // telefon açıldı, uygulama güncellendi, saat ya da saat dilimi değişti
@@ -1671,7 +1703,7 @@ class MainActivity : AppCompatActivity() {
         // Test: verilen alarmı açar ve verilen saniye sonra çaldırır
         if (b == null) intent.getStringExtra("alarmAc")?.split(',')?.forEach { id -> Alarmlar.bul(this, id)?.let { Alarmlar.yaz(this, it.copy(acik = true)) } }
         if (intent.getBooleanExtra("soruKapali", false)) NamazSor.ayarla(this, "sor", false) // test: öteki denemelerde soru araya girmesin
-        if (b == null && intent.hasExtra("soruDene")) NamazSor.dene(this, intent.getIntExtra("sn", 10) * 1000L, intent.getIntExtra("soruDene", NamazSor.SOR)) // test
+        if (b == null && intent.hasExtra("soruDene")) NamazSor.dene(this, intent.getIntExtra("sn", 10) * 1000L, intent.getIntExtra("soruDene", NamazSor.SOR), intent.getIntExtra("soruVakit", -1)) // test
         if (b == null) intent.getStringExtra("alarmDene")?.let { id -> Alarmlar.bul(this, id)?.let { Alarmlar.tekKur(this, it, intent.getIntExtra("sn", 10) * 1000L) } }
         // Test: dinî gün sayfası türle (ör. R), aylık takvim ay kaymasıyla ya da imsakiyeyle açılır
         if (b == null) { intent.getStringExtra("dgun")?.firstOrNull()?.let { c -> gunSec = DiniGunler.hepsi(this).indexOf(DiniGunler.gelecek(this).first { it.tur == c }) }; ayKayma = intent.getIntExtra("ay", 0); imsakiye = intent.getBooleanExtra("imsakiye", false) }
@@ -2706,7 +2738,7 @@ class MainActivity : AppCompatActivity() {
         geriHap("Ayarlar") { git(3) }; baslik("Vakit Bildirimi ve Namaz Sorusu")
         altBaslik("Bildirimdeki düğmeye dokununca namaz, kaza takvimine işlenir."); val vb = NamazSor.vakitBildir(this); val sor = NamazSor.acik(this)
         fun yaz(ad: String, izin: Boolean = false): (Boolean) -> Unit = { v -> NamazSor.ayarla(this, ad, v); if (v && izin && !bildirimAcik()) bildirimAyari(); kaydir.post { if (sayfa == 19) yenile() } }
-        val a = kart(); satir(a, "🔔", "Vakit girince bildirim gönder", anahtar(vb, yaz("vakit", true)))
+        val a = kart(); satir(a, "🔔", "Vakit girince vakit sayfasını göster", anahtar(vb, yaz("vakit", true)))
         satir(a, "❓", "\"Namazı kıldınız mı?\" diye sor", anahtar(sor, yaz("sor", true)), !(vb || sor))
         if (vb || sor) satir(a, "🌙", "Ekran kapalıyken tam ekran göster", anahtar(NamazSor.tamEkran(this), yaz("tamEkran")), true); ekle(a, 16)
         if (vb || sor) { val eksik = ArrayList<Triple<String, String, () -> Unit>>()
@@ -2717,8 +2749,9 @@ class MainActivity : AppCompatActivity() {
         if (sor) { bolum("Ne zaman sorulsun"); val k = kart(); val g = NamazSor.gecikme(this)
             satir(k, "⏱️", "Vakit girdikten sonra", deger("$g dk")) { secDialog("Vakit girdikten kaç dakika sonra", NamazSor.DAKIKA.map { "$it dakika" }, NamazSor.DAKIKA.indexOf(g)) { NamazSor.gecikmeAyarla(this, NamazSor.DAKIKA[it]); yenile() } }
             satir(k, "🔁", "Cevap yoksa vakit çıkınca yeniden sor", anahtar(NamazSor.sonSor(this), yaz("sonSor")), true); ekle(k, 0) }
-        if (vb || sor) { bolum("Hangi vakitler"); val v = kart(); for (i in 0..4) satir(v, "🕌", Kaza.ADLAR[i], anahtar(NamazSor.ayar(this, "v$i", true), yaz("v$i")), i == 4); ekle(v, 0) }
-        if (vb || sor) { val k = kart(); satir(k, "🧪", "10 saniye sonra dene", deger(""), true) { if (!bildirimAcik()) bildirimAyari() else { NamazSor.dene(this, 10_000L, if (sor) NamazSor.SOR else NamazSor.VAKIT); Toast.makeText(this, "Ekranı kapatırsanız tam ekran, açık bırakırsanız üstten bildirim gelir.", Toast.LENGTH_LONG).show() } }; ekle(k, 16)
+        if (vb || sor) { bolum("Hangi vakitler"); val v = kart(); for (i in 0..4) satir(v, "🕌", Kaza.ADLAR[i], anahtar(NamazSor.ayar(this, "v$i", true), yaz("v$i")), !vb && i == 4)
+            if (vb) satir(v, "🌅", "Güneşin doğuşu", anahtar(NamazSor.vakitAcik(this, NamazSor.GUNES), yaz("v${NamazSor.GUNES}")), true); ekle(v, 0) }
+        if (vb || sor) { val k = kart(); satir(k, "🧪", "10 saniye sonra dene", deger(""), true) { if (!bildirimAcik()) bildirimAyari() else { NamazSor.dene(this, 10_000L, if (vb) NamazSor.VAKIT else NamazSor.SOR); Toast.makeText(this, "Ekranı kapatırsanız tam ekran, açık bırakırsanız üstten bildirim gelir.", Toast.LENGTH_LONG).show() } }; ekle(k, 16)
             not("Telefonu kullanırken bildirim üstten iner, ekran kapalıyken tam sayfa açılır." + (if (sor) " \"Henüz kılmadım\" derseniz 30 dakika sonra yeniden sorulur. Vakit çıkınca \"Kılmadım\" derseniz namaz kaza borcuna eklenir. Sabah ve yatsının son sorusu saat 09.00'dan önce gelmez." else "") + (if (vb) " Ezanı açık olan vakitlerde ayrıca vakit bildirimi gönderilmez." else "") + if (sor && Kaza.kilitli(this)) " Kaza bölümü kilitli olduğu için soru tam ekran açılmaz, kilit ekranında da içeriği gizli kalır." else "") }
     }
     /** Simgeye basılı tutunca açılan listenin seçimi. */
@@ -3278,7 +3311,10 @@ class MainActivity : AppCompatActivity() {
         val telAd = listOf("Ortada büyük", "Sol üstte küçük", "Sol üstte dikey (saat, tarih, hava)")
         satir(g2, "📍", "Telefon saatinin yeri (kilit ekranı)", deger(telAd[st.telSaat.coerceIn(0, 2)])) {
             secDialog("Telefonunuzun kilit ekranı saati nerede?", telAd, st.telSaat.coerceIn(0, 2)) { st.telSaat = it; yeniden(); uygula(); yenile() } }
-        satir(g2, "⏰", "Saat ve takvim donmasın (bildirimde servis)", anahtar(st.saatServisi) { st.saatServisi = it; SaatServisi.guncelle(this) })
+        satir(g2, "⏰", "Kilit resmi donarsa: bildirimli servis", anahtar(st.saatServisi) { st.saatServisi = it; SaatServisi.guncelle(this); kaydir.post { if (sayfa == 3) yenile() } })
+        // Servis bildirimi Android kuralıdır; kanalı kullanıcı kapatınca servis bildirimsiz çalışmayı sürdürür
+        if (SaatServisi.gerekli(this)) satir(g2, "🔕", "Sürekli duran bildirimi gizle", deger("Aç")) { runCatching { startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, SaatServisi.KANAL)) }
+            Toast.makeText(this, "Açılan ekranda bildirimi kapatın; kilit ekranı çalışmaya devam eder.", Toast.LENGTH_LONG).show() }
         satir(g2, "🔋", "Pil kısıtlamasını kaldır (donmayı önler)", deger("")) { pilAyari() }
         satir(g2, "🚀", "Otomatik başlatmaya izin ver (Xiaomi)", deger("")) { otoBaslat() }
         satir(g2, "🖼️", "Hazır fotoğraflar tam ekran", anahtar(st.fotoTamEkran) { st.fotoTamEkran = it; yeniden() })

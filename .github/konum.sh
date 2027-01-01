@@ -30,6 +30,8 @@ echo "== K5 uygulama kapalı, kilit servisi yok: arka plan işi yeni ilçeyi bul
 N=$(adb shell dumpsys jobscheduler | tr -d '\r' | grep -oE "JOB #u0a[0-9]+/[0-9]+: [0-9a-f]+ $P" | grep -oE '/[0-9]+' | tr -d / ); echo "isler: $N"
 oldur; adb shell "am stopservice -n $P/com.bizozdenkiz.kilit.SaatServisi" | tail -1; oldur
 duz vakit 's#name="otoSon" value="[0-9]+"#name="otoSon" value="0"#'
+# WorkManager süresi gelmeyen işi zorla da çalıştırmaz: saat 40 dakika ileri alınır
+adb shell settings put global auto_time 0; adb shell cmd alarm set-time $(( ($(adb shell date +%s | tr -d '\r') + 2400) * 1000 )); sleep 2
 ver fused 39.9180,32.8620 20 & for n in $N; do adb shell cmd jobscheduler run -f $P $n; done; bekle yerAd 'Çankaya, Ankara' 60; hal K5; wait
 echo "== K6 izin var ama düğme eski sürümden kapalı: bir kez sorulur"
 adb shell am force-stop $P; duz vakit '/otoHatirlatildi/d; s#name="otoKonum" value="true"#name="otoKonum" value="false"#'
