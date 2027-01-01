@@ -59,6 +59,9 @@ object KilitParallax {
         return if (a == false || b == false) false else if (a == null || b == null) null else true
     }
     /** Xiaomi'ye özel izin (10008 otomatik başlatma): verildi / verilmedi / okunamadı. */
+    fun otoBaslatIzni(ctx: Context): Boolean? = op(ctx, 10008)
+    /** Xiaomi'nin bu uygulamaya ait izin sayfası. */
+    fun xiaomiIzinAc(a: Activity) = a.startActivity(Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", a.packageName))
     private fun op(ctx: Context, no: Int): Boolean? = if (!Degistirici.xiaomi) true else runCatching {
         val m = AppOpsManager::class.java.getMethod("checkOpNoThrow", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType, String::class.java)
         m.invoke(ctx.getSystemService(Context.APP_OPS_SERVICE), no, Process.myUid(), ctx.packageName) as Int == AppOpsManager.MODE_ALLOWED
@@ -189,7 +192,7 @@ object KilitParallax {
         2 -> pencere(a, "Kilitte parallax: Xiaomi izinleri", (if (engel(a) != null) "Son denemede telefon hareketli kilit ekranını açtırmadı.\n\n" else "") +
             "Açılan ekranda şu iki iznin de \"İzin ver\" olması gerekir:\n\n${isaret(op(a, 10020))} Kilit ekranında görüntüle\n${isaret(op(a, 10021))} Arka planda çalışırken yeni pencereler açın\n\n(✓ açık, ✗ kapalı, • okunamadı)\nSonra geri dönün.", n) {
             p(a).edit().putBoolean("xiaomiIzinGosterildi", true).apply()
-            a.startActivity(Intent("miui.intent.action.APP_PERM_EDITOR").setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity").putExtra("extra_pkgname", a.packageName)) }
+            xiaomiIzinAc(a) }
         3 -> pencere(a, "Kilitte parallax: otomatik başlatma", "Kapalıyken Xiaomi uygulamayı arka planda durdurur ve kilit ekranı sabit kalır.\n\nAçılan listede bu uygulamanın anahtarını açın, sonra geri dönün.", n) {
             a.startActivity(Intent().setClassName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")) }
         4 -> pencere(a, "Kilitte parallax: pil kısıtlaması", "Pil kısıtlaması varken telefon uygulamayı arka planda durdurabilir. Açılan pencerede izin verin.", n) {

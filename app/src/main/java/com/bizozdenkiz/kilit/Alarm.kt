@@ -124,6 +124,7 @@ object Alarmlar {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager; val s = p(ctx); val simdi = System.currentTimeMillis()
         // Kurulu alarmın anı geldi ama henüz çalmadıysa dokunma: yeniden hesap onu atlatırdı
         val kurulu = s.getLong("an", 0L); if (kurulu in (simdi - GEC)..simdi && s.getString("calan", "") != "") { calistir(ctx); return }
+        if (kurulu in 1 until simdi - GEC) kacti(ctx, kurulu, s.getString("calan", "")!!)
         val sus = sus(ctx); val bas = maxOf(simdi, sus)
         var an = Long.MAX_VALUE; val ids = ArrayList<String>()
         if (sus != Long.MAX_VALUE) liste(ctx).filter { it.acik }.forEach { a -> val z = sonraki(ctx, a, bas) ?: return@forEach; if (z < an) { an = z; ids.clear() }; if (z == an) ids += a.id }
@@ -136,11 +137,15 @@ object Alarmlar {
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setAlarmClock(AlarmManager.AlarmClockInfo(an, ac), niyet(ctx))
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, an, niyet(ctx))
     } }
+    private fun kacti(ctx: Context, an: Long, ids: String) { ids.lineSequence().firstOrNull { it.isNotEmpty() }?.let { bul(ctx, it) }?.let { EzanKontrol.kaydet(ctx, it, an, EzanKontrol.Sonuc.KACTI) } }
     /** Sıradaki alarm: anı ve adı (arayüz için). */
     fun siradaki(ctx: Context): Pair<Long, Alarm>? { val s = p(ctx); val an = s.getLong("an", 0L); if (an <= System.currentTimeMillis()) return null
         return an to (bul(ctx, s.getString("calan", "")!!.lineSequence().first()) ?: return null) }
     fun bul(ctx: Context, id: String): Alarm? = id.removePrefix("tek:").let { x -> liste(ctx).firstOrNull { it.id == x } }
     fun tekKur(ctx: Context, a: Alarm, ms: Long) { p(ctx).edit().putLong("tekAn", System.currentTimeMillis() + ms).putString("tekId", a.id).commit(); kur(ctx) }
+    /** Bekleyen deneme ya da erteleme: anı ve alarmı. */
+    fun tekBekleyen(ctx: Context): Pair<Long, Alarm>? { val an = p(ctx).getLong("tekAn", 0L); if (an <= System.currentTimeMillis()) return null; return an to (bul(ctx, p(ctx).getString("tekId", "")!!) ?: return null) }
+    fun tekSil(ctx: Context) { p(ctx).edit().remove("tekAn").remove("tekId").commit(); kur(ctx) }
 
     /** Kurulu alarmın anı gelince: önce ezan, yoksa ilk hatırlatma sesle; aynı andaki ötekiler yalnız bildirimle gelir. */
     @Synchronized fun calistir(ctx: Context) {
@@ -150,8 +155,8 @@ object Alarmlar {
         s.edit().putString("calan", "").apply { if (ids.any { it.startsWith("tek:") }) remove("tekAn").remove("tekId") }.commit()
         if (simdi - an <= GEC) {
             val l = ids.mapNotNull { id -> bul(ctx, id)?.let { it to id.startsWith("tek:") } }.sortedBy { (a, _) -> if (a.ses == "sessiz") 9 else a.grup }
-            l.forEachIndexed { i, (a, _) -> if (i == 0) Calar.basla(ctx, a, an) else Calar.bildir(ctx, a, an, 40 + i) }
-        }
+            l.forEachIndexed { i, (a, _) -> if (i == 0) { EzanKontrol.kaydet(ctx, a, an, EzanKontrol.Sonuc.BILDIRIM); Calar.basla(ctx, a, an) } else Calar.bildir(ctx, a, an, 40 + i) }
+        } else kacti(ctx, an, ids.joinToString("\n"))
         kur(ctx)
     }
 
@@ -203,12 +208,13 @@ class Calar : Service() {
         val n = if (y != null) bildirim(this, y, an, true) else Notification.Builder(this, KANAL).setSmallIcon(R.drawable.ic_ezan).build()
         val oldu = runCatching { if (Build.VERSION.SDK_INT >= 29) startForeground(no, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK) else startForeground(no, n) }.isSuccess
         if (y == null) { kaldir(true); return START_NOT_STICKY }
-        if (!oldu) { bildir(this, y, an, no); stopSelf(); return START_NOT_STICKY }
+        if (!oldu) { EzanKontrol.sonuc(this, an, EzanKontrol.Sonuc.ENGEL); bildir(this, y, an, no); stopSelf(); return START_NOT_STICKY }
         calan = y; titret(this)
         val am = getSystemService(AUDIO_SERVICE) as AudioManager
         val gorusme = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION || am.mode == AudioManager.MODE_RINGTONE
         val sessiz = am.ringerMode != AudioManager.RINGER_MODE_NORMAL && !y.sessizde
-        if (gorusme || sessiz) { h.postDelayed({ bitir() }, 4000); return START_NOT_STICKY }
+        if (gorusme || sessiz) { EzanKontrol.sonuc(this, an, if (gorusme) EzanKontrol.Sonuc.GORUSME else EzanKontrol.Sonuc.SESSIZ)
+            h.postDelayed({ bitir() }, 4000); return START_NOT_STICKY }
         val oz = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
         if (Build.VERSION.SDK_INT >= 26) { odak = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(oz)
             .setOnAudioFocusChangeListener({ d -> if (d == AudioManager.AUDIOFOCUS_LOSS || d == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) bitir() }, h).build(); am.requestAudioFocus(odak!!) }
@@ -217,7 +223,8 @@ class Calar : Service() {
             val d = Alarmlar.duzey(this) / 100f; mp.setVolume(d * d, d * d); mp.setOnCompletionListener { bitir() }; mp.setOnErrorListener { _, _, _ -> bitir(); true }
             mp.prepare(); mp.start() }
         // Kullanıcının dosyası bozulduysa sessiz kalmak yerine bip çalar
-        runCatching { cal(y.ses) }.onFailure { runCatching { m?.release() }; m = null; runCatching { cal("uzunbip") }.onFailure { bitir() } }
+        runCatching { cal(y.ses); EzanKontrol.sonuc(this, an, EzanKontrol.duyulur(this) ?: EzanKontrol.Sonuc.CALDI) }.onFailure { runCatching { m?.release() }; m = null
+            runCatching { cal("uzunbip"); EzanKontrol.sonuc(this, an, EzanKontrol.duyulur(this) ?: EzanKontrol.Sonuc.YEDEK) }.onFailure { bitir() } }
         if (Alarmlar.ayar(this, "cevir", true)) { sm = getSystemService(SENSOR_SERVICE) as? SensorManager; sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm?.registerListener(cevirme, it, SensorManager.SENSOR_DELAY_NORMAL) } }
         return START_NOT_STICKY
     }
@@ -255,7 +262,7 @@ class Calar : Service() {
         fun bildir(ctx: Context, a: Alarm, an: Long, no: Int, sakin: Boolean = false) { runCatching { ctx.getSystemService(NotificationManager::class.java).notify(no, bildirim(ctx, a, an, false)); if (!sakin && no == BILDIRIM) titret(ctx) } }
         fun basla(ctx: Context, a: Alarm, an: Long) {
             if (a.ses == "sessiz") { bildir(ctx, a, an, BILDIRIM); return }
-            runCatching { ctx.startForegroundService(Intent(ctx, Calar::class.java).putExtra("id", a.id).putExtra("an", an)) }.onFailure { bildir(ctx, a, an, BILDIRIM) }
+            runCatching { ctx.startForegroundService(Intent(ctx, Calar::class.java).putExtra("id", a.id).putExtra("an", an)) }.onFailure { EzanKontrol.sonuc(ctx, an, EzanKontrol.Sonuc.ENGEL); bildir(ctx, a, an, BILDIRIM) }
         }
         fun durdur(ctx: Context) { if (calan != null) runCatching { ctx.startService(Intent(ctx, Calar::class.java).setAction(DUR)) } }
     }

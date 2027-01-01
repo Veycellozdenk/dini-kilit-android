@@ -18,9 +18,12 @@ Deneme yeri: Android 16 emülatör. **Gerçek telefonda hiçbir şey denenmedi.*
 4. **Konum (K5, Gebze / Çankaya)**: uygulama hatası değil, test hatası. Android süresi gelmeyen arka plan işini zorla da çalıştırmıyor. Süre dolunca Çankaya ve Bornova doğru bulundu. `konum.sh` düzeltildi.
 5. **`tus` 3 hata**: test hatası; liste sona kadar kaydırılmıyordu. Sayfa 2 ve 5 sonuna inince yazılar tuşların üstünde kalıyor. `tus.sh` düzeltildi.
 6. **`bolumler`**: "Ekran koruyucu (şarjdayken)" satırı ve pil izni penceresindeki "Allow" yerinde ve çalışıyor. Test daha çok kaydıracak biçimde düzeltildi (`ortak.sh`).
+7. **Ezan kontrolü** (`EzanKontrol.kt`, sayfa 20; "Ezan ve alarmlar" sayfasından açılır): ezanı engelleyebilecek ayarları denetler ve düzeltir, 10 sn / 1 dk sonra deneme çalar, son çalışları (zamanında, geç, sessiz, çalmadı) kaydeder.
 
 ## Emülatörde denenen
 
+- Ezan kontrolü: ekran açık ve kapalıyken deneme, Durdur, İptal; pil, bildirim, tam ekran izni, alarm sesi, sessiz kip, tam sessizlik, susturma, arka plan yasağı; kaçan alarm kaydı; büyük yazı ve küçük ekran. Çökme yok.
+- Gerçek ikindi vakti (1 Ocak 2027, emülatörde 15:31): vakit sayfası kendiliğinden açıldı.
 - Altı vaktin sayfası, ekran kapalıyken. Sesli ezan ekranı, Durdur, 5 dk ertele. Büyük yazı ve küçük ekran.
 - Servis kapalıyken kilit resminin ekran açılınca yenilenmesi, servisi hızlı aç/kapa.
 - Ekran açılınca kilit ve ana ekran resminin birlikte yenilenmesi; yeni ilçe ikisinde de görünüyor.
@@ -33,13 +36,13 @@ Deneme yeri: Android 16 emülatör. **Gerçek telefonda hiçbir şey denenmedi.*
 - Gerçek telefon, özellikle Xiaomi / HyperOS: pil kısıtı alarmı ve tam ekran sayfayı geciktirebilir.
 - Hareketli (parallax) kilit ekranı açıkken servis (servis elle açılarak denendi). Yeni düzenin pil tüketimi.
 - Düzeltilen test betiklerinin GitHub'daki tam koşusu. `bolumler` içinde konum adımından sonra pil penceresinin kendiliğinden gelmesi.
-- Gerçek bir vakit anının beklenmesi: denemeler uygulamanın test düğmesiyle yapıldı.
+- Gerçek vakitte sesli ezan. Ezan kontrolünde Xiaomi satırları, "Tam saatinde çalma izni" eksikken (Android 12) ve görüşme sırasında çalış.
 
 ## Kalan
 
-- Dal GitHub'a gönderildi. Ana dala alma ve sürüm yayımlama ayrıca onay bekliyor.
+- Dal, Ezan kontrolüyle birlikte GitHub'a gönderildi. Ana dala alma ve sürüm yayımlama ayrıca onay bekliyor.
 - İmza anahtarı ve depo görünürlüğü: takip sohbetinde karar bekliyor, dokunulmadı.
-- Yeni özellik seçimi (hiçbiri yapılmadı):
+- Yeni özellik seçimi (yalnız 1 yapıldı):
   1. Ezan güvenilirlik merkezi: izin, pil ve Xiaomi ayarlarını denetler, deneme alarmı çalar
   2. "Kıldım" işaretini geri alma
   3. Cuma, bayram ve Ramazan için özel vakit sayfası
@@ -55,4 +58,3 @@ Deneme yeri: Android 16 emülatör. **Gerçek telefonda hiçbir şey denenmedi.*
 
 - Görünen sürüm adı 1.0 kalır, `versionCode` artabilir.
 - Ezan alarmı kuruluyken durum çubuğundaki küçük saat simgesini Android koyar; alarmın zamanında çalması için gereklidir.
-- 1 Ocak 2027, 16:15: video üretimi için emülatör (port 5620) ve Gradle kapatıldı. Takip sohbetinden "bitti, sıra sende" gelmeden açılmayacak. Yarım kalan test yok. Denemeler port 5620'deki HuzurVakti emülatöründe yapıldı.
