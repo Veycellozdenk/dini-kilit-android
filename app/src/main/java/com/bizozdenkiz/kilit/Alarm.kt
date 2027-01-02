@@ -210,6 +210,8 @@ class Calar : Service() {
         if (y == null) { kaldir(true); return START_NOT_STICKY }
         if (!oldu) { EzanKontrol.sonuc(this, an, EzanKontrol.Sonuc.ENGEL); bildir(this, y, an, no); stopSelf(); return START_NOT_STICKY }
         calan = y; titret(this)
+        // Cevaplanmamış bir soru sayfası kilidin üstünde duruyorsa tam ekran bildirimi öne geçemeyebilir: ezan sayfası doğrudan açılır
+        if (y.grup == Alarmlar.EZAN && Alarmlar.ayar(this, "tamEkran", true) && VakitEkrani.acik && NamazSor.kilitte(this)) runCatching { startActivity(ezanSayfasi(this, y, an)) }
         val am = getSystemService(AUDIO_SERVICE) as AudioManager
         val gorusme = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION || am.mode == AudioManager.MODE_RINGTONE
         val sessiz = am.ringerMode != AudioManager.RINGER_MODE_NORMAL && !y.sessizde
@@ -248,6 +250,7 @@ class Calar : Service() {
             nm.createNotificationChannel(NotificationChannel(KANAL, "Ezan ve hatırlatmalar", NotificationManager.IMPORTANCE_HIGH).apply { description = "Vakit girince ekrana gelen bildirim"; setSound(null, null); enableVibration(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC }) }
         private fun titret(ctx: Context) { runCatching { if (Alarmlar.ayar(ctx, "titre", true)) { @Suppress("DEPRECATION") val v = ctx.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
             v.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 350, 200, 350), -1), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()) } } }
+        private fun ezanSayfasi(ctx: Context, a: Alarm, an: Long) = Intent(ctx, EzanEkrani::class.java).putExtra("id", a.id).putExtra("an", an).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         fun komut(ctx: Context, k: String): PendingIntent = PendingIntent.getService(ctx, k.hashCode(), Intent(ctx, Calar::class.java).setAction(k), PendingIntent.FLAG_IMMUTABLE)
         private fun bildirim(ctx: Context, a: Alarm, an: Long, calar: Boolean): Notification {
             kanal(ctx); val (b, y) = Alarmlar.metin(ctx, a, an)
@@ -257,7 +260,7 @@ class Calar : Service() {
                     if (!calar) setTimeoutAfter(KALIR) // okunup biten bildirim ekranın üstünde birikmesin
                     if (calar) { setOngoing(true); if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                         addAction(Notification.Action.Builder(null, "Durdur", komut(ctx, DUR)).build()); addAction(Notification.Action.Builder(null, "5 dk ertele", komut(ctx, ERTELE)).build())
-                        if (a.grup == Alarmlar.EZAN && Alarmlar.ayar(ctx, "tamEkran", true)) setFullScreenIntent(PendingIntent.getActivity(ctx, 24, Intent(ctx, EzanEkrani::class.java).putExtra("id", a.id).putExtra("an", an).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true) }
+                        if (a.grup == Alarmlar.EZAN && Alarmlar.ayar(ctx, "tamEkran", true)) setFullScreenIntent(PendingIntent.getActivity(ctx, 24, ezanSayfasi(ctx, a, an), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true) }
                 }.build() }
         fun bildir(ctx: Context, a: Alarm, an: Long, no: Int, sakin: Boolean = false) { runCatching { ctx.getSystemService(NotificationManager::class.java).notify(no, bildirim(ctx, a, an, false)); if (!sakin && no == BILDIRIM) titret(ctx) } }
         fun basla(ctx: Context, a: Alarm, an: Long) {
@@ -283,6 +286,7 @@ class EzanEkrani : AppCompatActivity() {
         val a = i.getStringExtra("id")?.let { Alarmlar.bul(this, it) } ?: return finish()
         val an = i.getLongExtra("an", System.currentTimeMillis()); val (_, acik) = Alarmlar.metin(this, a, an)
         val caliyor = Calar.calan != null; val s = NamazSor.onceki(this, an); soruVar = s != null; cevaplandi = false
+        sendBroadcast(Intent(NamazSor.KAPAT).setPackage(packageName).putExtra("i", NamazSor.HEPSI)) // eski soru sayfası bunun altında kalmasın
         // Ezan bitince ekran açık tutulmaz
         if (caliyor) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         fun gonder(kom: String) = runCatching { startService(Intent(this, Calar::class.java).setAction(kom)) }

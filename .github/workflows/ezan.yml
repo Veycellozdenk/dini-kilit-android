@@ -1,11 +1,11 @@
 name: Ezan sayfası testi
-# Şifreli kilit ekranında vakit ve ezan sayfası. Karşılaştırma için önce yayındaki sürüm, sonra bu derleme denenir; sürüm yayımlamaz.
+# Şifreli kilit ekranında vakit ve ezan sayfası. Görüntüler ve deneme paketi ön sürüm (prerelease) olarak eklenir; "latest" değişmez.
 on:
   workflow_dispatch:
   push:
     paths: ['.github/ezan.sh']
 permissions:
-  contents: read
+  contents: write
   actions: read
 jobs:
   derle:
@@ -32,12 +32,11 @@ jobs:
     needs: derle
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { surum: [eski, yeni], api: [34, 36] } }
+    strategy: { fail-fast: false, matrix: { surum: [yeni], api: [34, 36] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: emulator-apk }
-      - run: curl -fL --retry 5 -o eski.apk https://github.com/${{ github.repository }}/releases/download/v1.0.180/HuzurKilit.apk
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -61,3 +60,20 @@ jobs:
           path: |
             *.png
             sonuc.txt
+  sonuc:
+    needs: dene
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: a }
+      - run: |
+          mkdir c; cp a/telefon-apk/*.apk c/
+          for d in a/sonuc-*; do for f in "$d"/*; do cp "$f" "c/$(basename "$d" | sed 's/sonuc-//')_$(basename "$f")"; done; done; ls c
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ezan-test-${{ github.run_number }}
+          name: Ezan sayfası test görüntüleri ${{ github.run_number }}
+          prerelease: true
+          make_latest: 'false'
+          files: c/*

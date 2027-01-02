@@ -26,6 +26,8 @@ object NamazSor {
     val DAKIKA = listOf(10, 20, 30, 45, 60, 90)
     /** Güneşin doğuşu: yalnız vakit bildirimi olur, sorusu ve kaza kaydı yoktur. */
     const val GUNES = 5
+    /** [KAPAT] ile: hangi namaz olursa olsun açık soru sayfası kapanır. */
+    const val HEPSI = -2
     private const val DK = 60_000L; private const val ERTE = 30 * DK
     private const val KANAL_V = "vakit_girdi"; private const val KANAL_S = "namaz_sorusu"
 
@@ -80,7 +82,7 @@ object NamazSor {
     } } }
 
     /** Ekran kapalı ya da kilit ekranı açık: sayfa kendiliğinden açılabilir. */
-    private fun kilitte(ctx: Context) = !ctx.getSystemService(PowerManager::class.java).isInteractive || ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    fun kilitte(ctx: Context) = !ctx.getSystemService(PowerManager::class.java).isInteractive || ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked
     /** Aynı anda açılan yeni vaktin sayfası bu soruyu zaten soruyor mu (ezan ya da vakit sayfası)? Öyleyse soru ikinci kez öne çıkmaz. */
     private fun sayfadaSorulur(ctx: Context, o: Olay, l: List<Olay>): Boolean {
         if (o.i !in 1..3 || !EzanKontrol.tamEkranIzni(ctx) || System.currentTimeMillis() - o.an > 5 * DK) return false
@@ -175,7 +177,7 @@ class SoruEkrani : AppCompatActivity() {
     private var soru: NamazSor.Olay? = null
     private var cevaplandi = false
     private val kapat = object : BroadcastReceiver() { override fun onReceive(c: Context?, n: Intent?) { val x = o ?: return finish(); if (cevaplandi) return; val i = n?.getIntExtra("i", -1)
-        if (i == x.i) finish() else if (i == soru?.i) ciz(intent) } } // soru bildirimden cevaplandı
+        if (i == x.i || i == NamazSor.HEPSI) finish() else if (i == soru?.i) ciz(intent) } } // soru bildirimden cevaplandı
     override fun onCreate(b: Bundle?) { super.onCreate(b); VakitEkrani.kilitUstu(this)
         androidx.core.content.ContextCompat.registerReceiver(this, kapat, IntentFilter(NamazSor.KAPAT), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED); ciz(intent) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); ciz(i) }

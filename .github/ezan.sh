@@ -19,8 +19,9 @@ dok "Kılmadım" 0; sleep 1; cek ${E}1b_cevap; sleep 3; bek "Kılmadım kazaya y
 # 2. Ekran yanık ama kilitli: akşam girince ikindi sorulur, Kıldım
 kilitle; yak; sleep 2; saatAl 4 12; bekle SoruEkrani 25; sleep 3; bek "yanık kilit ekranında sayfa" "$(ust)/$(kilit)" SoruEkrani/1; cek ${E}2_aksam
 dok "Kıldım" 4; bek "Kıldım işaretlendi" "$(gun)" "0,2,1,0,0,0"
-# 3. Sesli yatsı ezanı: Durdur sesi keser, soru kalır
+# 3. Sesli yatsı ezanı: Durdur sesi keser, soru kalır. Saat ileri alınınca akşamın vakit içi sorusu da açılır ve cevapsız kalır; ezan sayfası onun önüne geçmeli
 adb shell input keyevent 82; sleep 1; adb shell input text 1234; adb shell input keyevent 66; sleep 2; ac --ei sayfa 14 --es alarmAc e5; kilitle; saatAl 5 12; bekle EzanEkrani 25; sleep 4; bek "ezan sayfası kilidin üstünde" "$(ust)/$(kilit)" EzanEkrani/1; cek ${E}3_yatsi
+adb logcat -d | grep -E "START u0.*(SoruEkrani|EzanEkrani)" | tail -4 | cut -c1-170
 dok "Durdur" 3; bek "Durdur sonrası soru duruyor" "$(ust)" EzanEkrani; cek ${E}3b_durdur; dok "Kıldım" 4; bek "akşam kılındı" "$(gun)" "0,2,1,1,0,0"; bek "ezan sayfası kapandı" "$(ust | grep -c EzanEkrani)" 0
 # 4. Hareketli kilit ekranı açıkken sayfanın üstü örtülmemeli
 adb shell input keyevent 82; sleep 1; adb shell input text 1234; adb shell input keyevent 66; sleep 2; adb shell am start -S -f 0x10008000 -n $A --ez kilitResmi true --ez xiaomiDuzen true --ez saatServisi true --ez kilitOrtu true --ei soruDene 0 --ei sn 25 >/dev/null; sleep 10; kilitle; sleep 22
