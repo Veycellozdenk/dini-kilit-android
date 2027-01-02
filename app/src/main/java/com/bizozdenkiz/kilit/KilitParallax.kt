@@ -130,6 +130,8 @@ object KilitParallax {
     private fun test(ctx: Context) = p(ctx).getInt("kilitEngelTest", 0)
     private fun hazir(ctx: Context): Boolean {
         if (!etkin(ctx) || !ustteCizebilir(ctx)) return false
+        // Ezan ya da vakit sayfası açıkken üstü örtülmez
+        if (VakitEkrani.acik) return false
         // Telefon görüşmesinde ekran kulakta kapanır: araya girilmez.
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
         return am == null || am.mode == android.media.AudioManager.MODE_NORMAL
@@ -202,18 +204,21 @@ object KilitParallax {
                 .setPositiveButton("Tamam", null).show() }
     } }
     /** Uygulama açılınca: kilitte parallax açık ama çalışamıyorsa eksik adım, Xiaomi'de hiç kurulmadıysa bir kez öneri gösterilir. */
-    fun sor(a: Activity) {
+    fun sor(a: Activity): Boolean {
         val elle = a.intent.getBooleanExtra("kilitDurum", false)
-        if (elle) { a.intent.removeExtra("kilitDurum"); soruldu = System.currentTimeMillis(); kur(a); return }
-        if (System.currentTimeMillis() - soruldu < 6 * 3600_000L || bekleyen != 0 || a.intent.action != Intent.ACTION_MAIN || devirde(a)) return
+        if (elle) { a.intent.removeExtra("kilitDurum"); soruldu = System.currentTimeMillis(); kur(a); return true }
+        if (System.currentTimeMillis() - soruldu < 6 * 3600_000L || bekleyen != 0 || a.intent.action != Intent.ACTION_MAIN || devirde(a)) return false
         soruldu = System.currentTimeMillis()
         val st = Store(a)
-        if (acik(a)) { atla.clear(); if (eksik(a) in 1..2) adim(a) }
+        if (acik(a)) { atla.clear(); if (eksik(a) in 1..2) { adim(a); return true } }
         else if (Degistirici.xiaomi && st.parallaxAcik && st.hedef != Store.HEDEF_ANA && !p(a).contains("kilitOrtu") && !p(a).getBoolean("kilitSoruldu", false)) {
             p(a).edit().putBoolean("kilitSoruldu", true).apply()
+            // pencere açıldı: öteki hatırlatmalar sonraki açılışa kalır
             AlertDialog.Builder(a).setTitle("Kilit ekranında parallax kapalı").setMessage("Parallax şu an yalnız önizlemede ve ana ekranda çalışır. Xiaomi kilit ekranı hareketli duvar kâğıdını göstermediği için kilitte ayrıca açılması gerekir.\n\nŞimdi açılsın mı?")
                 .setPositiveButton("Aç") { _, _ -> kur(a) }.setNegativeButton("Sonra", null).show()
+            return true
         }
+        return false
     }
     private fun uygulamaAyari(a: Activity) = runCatching { a.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${a.packageName}"))) }
     private fun pencere(a: Activity, b: String, m: String, n: Int, f: () -> Unit) {

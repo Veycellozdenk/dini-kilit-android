@@ -20,6 +20,13 @@ Deneme yeri: Android 16 emülatör. **Gerçek telefonda hiçbir şey denenmedi.*
 6. **`bolumler`**: "Ekran koruyucu (şarjdayken)" satırı ve pil izni penceresindeki "Allow" yerinde ve çalışıyor. Test daha çok kaydıracak biçimde düzeltildi (`ortak.sh`).
 7. **Ezan kontrolü** (`EzanKontrol.kt`, sayfa 20; "Ezan ve alarmlar" sayfasından açılır): ezanı engelleyebilecek ayarları denetler ve düzeltir, 10 sn / 1 dk sonra deneme çalar, son çalışları (zamanında, geç, sessiz, çalmadı) kaydeder.
 
+8. **Kilit ekranında vakit sayfası** (2 Ocak 2027, dal `ezan-kilit-soru`): kullanıcı sayfanın ancak kilit açılınca geldiğini bildirdi. Bulunan nedenler:
+   - Ekran yanık ama kilitliyken tam ekran hiç istenmiyordu; artık isteniyor.
+   - Hareketli kilit ekranı açıksa, ekran yanınca vakit sayfasının üstünü örtüyordu; sayfa açıkken artık açılmaz.
+   - Xiaomi'de "Kilit ekranında görüntüle" izni kapalıysa sayfa kilidin arkasında kalır. Uygulama bunu kendisi açamaz; açılışta günde en çok bir kez izni ister.
+9. **Önceki namaz sorusu**: vakit ve ezan sayfasında vakti en son çıkan namaz sorulur. "Kıldım" takvime, "Kılmadım" kazaya yazar. Kaza bölümü kilitliyse sorulmaz.
+   - Soru sayfaları da artık aynı tasarımda (yer, söz, vakit şeridi). Deneme: `.github/ezan.sh`, iş akışı `ezan.yml`.
+
 ## Emülatörde denenen
 
 - Ezan kontrolü: ekran açık ve kapalıyken deneme, Durdur, İptal; pil, bildirim, tam ekran izni, alarm sesi, sessiz kip, tam sessizlik, susturma, arka plan yasağı; kaçan alarm kaydı; büyük yazı ve küçük ekran. Çökme yok.

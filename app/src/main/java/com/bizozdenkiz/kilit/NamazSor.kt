@@ -5,7 +5,6 @@ import android.content.*
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
 import android.graphics.*
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.*
@@ -73,11 +72,25 @@ object NamazSor {
         val hepsi = (-1L..2L).flatMap { olaylar(ctx, bugun.plusDays(it)) }
         s.edit().putLong("son", simdi).commit()
         if (!sus) hepsi.filter { it.an in (son + 1)..simdi }.filter { o -> when (o.tur) { VAKIT -> simdi - o.an < 5 * DK; SOR -> simdi < bitis(ctx, o.gun, o.i); else -> simdi - o.an < 6 * 60 * DK } }
-            .groupBy { it.gun to it.i }.values.map { it.maxByOrNull { o -> o.tur }!! }.sortedBy { if (it.tur == VAKIT) 0 else 1 }.forEach { goster(ctx, it, true) } // soru en son: düğmeleriyle en üstte dursun
+            .groupBy { it.gun to it.i }.values.map { it.maxByOrNull { o -> o.tur }!! }.sortedBy { if (it.tur == VAKIT) 0 else 1 } // soru en son: düğmeleriyle en üstte dursun
+            .let { l -> val kilitte = kilitte(ctx); l.forEach { o -> goster(ctx, o, true, kilitte && o.tur == SON && sayfadaSorulur(ctx, o, l)) } }
         val an = hepsi.filter { it.an > simdi }.minOfOrNull { it.an } ?: (simdi + 12 * 60 * DK)
         s.edit().putLong("an", an).commit()
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, an, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, an, pi)
     } } }
+
+    /** Ekran kapalı ya da kilit ekranı açık: sayfa kendiliğinden açılabilir. */
+    private fun kilitte(ctx: Context) = !ctx.getSystemService(PowerManager::class.java).isInteractive || ctx.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    /** Aynı anda açılan yeni vaktin sayfası bu soruyu zaten soruyor mu (ezan ya da vakit sayfası)? Öyleyse soru ikinci kez öne çıkmaz. */
+    private fun sayfadaSorulur(ctx: Context, o: Olay, l: List<Olay>): Boolean {
+        if (o.i !in 1..3 || !EzanKontrol.tamEkranIzni(ctx) || System.currentTimeMillis() - o.an > 5 * DK) return false
+        if (tamEkran(ctx) && l.any { v -> v.tur == VAKIT && onceki(ctx, v.an)?.let { it.gun == o.gun && it.i == o.i } == true }) return true
+        return Alarmlar.ayar(ctx, "tamEkran", true) && Alarmlar.liste(ctx).any { it.acik && it.grup == Alarmlar.EZAN && it.ses != "sessiz" && it.vakit == Kaza.VAKIT[o.i + 1] && it.fark == 0 && it.gunler shr (o.gun.dayOfWeek.value - 1) and 1 == 1 } }
+    /** [an] itibarıyla vakti en son çıkmış namaz, cevabı yoksa: ikindi ezanında öğle, imsakta dünkü yatsı. Soru kapalıysa ya da kaza bölümü kilitliyse null. */
+    fun onceki(ctx: Context, an: Long): Olay? { if (!acik(ctx) || !sonSor(ctx) || Kaza.kilitli(ctx)) return null
+        val b = java.time.Instant.ofEpochMilli(an).atZone(ZoneId.systemDefault()).toLocalDate()
+        val (d, i) = listOf(b, b.minusDays(1)).flatMap { d -> (4 downTo 0).map { d to it } }.firstOrNull { (d, i) -> bitis(ctx, d, i) <= an + DK } ?: return null
+        return if (vakitAcik(ctx, i) && Kaza.gun(ctx, d)[i] == Kaza.BOS) Olay(an, SON, d, i) else null }
 
     private fun etiket(d: LocalDate) = "n${no(d)}"
     fun kapat(ctx: Context, d: LocalDate, i: Int) { runCatching { ctx.getSystemService(NotificationManager::class.java).cancel(etiket(d), 60 + i) }; ctx.sendBroadcast(Intent(KAPAT).setPackage(ctx.packageName).putExtra("gun", no(d)).putExtra("i", i)) }
@@ -91,7 +104,8 @@ object NamazSor {
     fun dugmeler(ctx: Context, o: Olay): List<Pair<Int, String>> = when { o.tur == VAKIT -> emptyList()
         else -> listOf(KILDIM to "Kıldım") + (if (o.i == 4 && Kaza.vitir(ctx)) listOf(VITIRLE to "Vitirle kıldım") else emptyList()) + (if (o.tur == SOR) HENUZ to "Henüz kılmadım" else KILMADIM to "Kılmadım") }
 
-    fun goster(ctx: Context, o: Olay, tam: Boolean) { runCatching {
+    /** [sessiz]: soru o anda açılan vakit sayfasında da var; bildirim yalnız listede durur. */
+    fun goster(ctx: Context, o: Olay, tam: Boolean, sessiz: Boolean = false) { runCatching {
         val nm = ctx.getSystemService(NotificationManager::class.java); val kanal = if (o.tur == VAKIT) KANAL_V else KANAL_S; kanallar(nm)
         val (b, y) = metin(ctx, o); val kod = no(o.gun) % 10000 * 100 + o.i * 10
         // Vakit bildirimine dokununca da vakit sayfası açılır
@@ -107,9 +121,9 @@ object NamazSor {
         n.setVisibility(if (gizli) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
         if (gizli) n.setPublicVersion(Notification.Builder(ctx, kanal).setSmallIcon(R.drawable.ic_ezan).setColor(0xFF1F6B4F.toInt()).setContentTitle("Huzur Vakti").setContentText("Yeni hatırlatma").build())
         dugmeler(ctx, o).forEach { (c, ad) -> n.addAction(Notification.Action.Builder(null, ad, PendingIntent.getBroadcast(ctx, kod + c, cevapNiyeti(ctx, o, c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)).build()) }
-        // Ekran açıkken eklenirse, telefon bundan hemen sonra kapatıldığında Android ekranı yeniden yakıyor
-        val kapali = !ctx.getSystemService(android.os.PowerManager::class.java).isInteractive
-        if (tam && kapali && !gizli && tamEkran(ctx)) n.setFullScreenIntent(PendingIntent.getActivity(ctx, kod + 9, koy(Intent(ctx, SoruEkrani::class.java), o).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
+        if (sessiz) n.setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+        // Telefon kullanılırken eklenirse, telefon bundan hemen sonra kapatıldığında Android ekranı yeniden yakıyor. Ekran yanık ama kilitliyse sayfa yine açılır.
+        if (tam && !sessiz && kilitte(ctx) && !gizli && tamEkran(ctx)) n.setFullScreenIntent(PendingIntent.getActivity(ctx, kod + 9, koy(Intent(ctx, SoruEkrani::class.java), o).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
         nm.notify(etiket(o.gun), 60 + o.i, n.build())
     } }
     private fun kanallar(nm: NotificationManager) {
@@ -122,8 +136,8 @@ object NamazSor {
     fun oku(n: Intent): Olay? { val d = Kaza.tarih(n.getIntExtra("gun", 0)) ?: return null; val i = n.getIntExtra("i", -1); return if (i in 0..4 || i == GUNES && n.getIntExtra("tur", SOR) == VAKIT) Olay(n.getLongExtra("an", 0L), n.getIntExtra("tur", SOR), d, i) else null }
     fun cevapNiyeti(ctx: Context, o: Olay, c: Int): Intent = koy(Intent(ctx, SoruAlici::class.java).setAction(CEVAP), o).putExtra("cevap", c)
 
-    /** Cevabı takvime yazar. */
-    fun cevap(ctx: Context, o: Olay, c: Int) { synchronized(Alarmlar) {
+    /** Cevabı takvime yazar, sonucu yazı olarak döndürür. */
+    fun cevap(ctx: Context, o: Olay, c: Int, goster: Boolean = true): String { synchronized(Alarmlar) {
         val ad = Kaza.ADLAR[o.i]; var m = "$ad namazı kılındı olarak işaretlendi"; val a = Kaza.gun(ctx, o.gun); val simdi = System.currentTimeMillis()
         when (c) {
             KILDIM -> { a[o.i] = Kaza.KILINDI; Kaza.yaz(ctx, o.gun, a) }
@@ -133,7 +147,7 @@ object NamazSor {
                 if (z < bitis(ctx, o.gun, o.i) - 5 * DK) { p(ctx).edit().putString("ert${o.i}", "${no(o.gun)},$z").commit(); m = "30 dakika sonra yeniden sorulacak" }
                 else m = if (sonSor(ctx)) "Vakit çıkınca son kez sorulacak" else "Vakit çıkmak üzere, geciktirmeyin" }
         }
-        kapat(ctx, o.gun, o.i); isle(ctx); Toast.makeText(ctx.applicationContext, m, Toast.LENGTH_SHORT).show() } }
+        kapat(ctx, o.gun, o.i); isle(ctx); if (goster) Toast.makeText(ctx.applicationContext, m, Toast.LENGTH_SHORT).show(); return m } }
 
     /** Ayarlardaki "Dene" ve testler: içinde bulunulan (ya da en son giren) vakti [ms] sonra sorar. */
     fun dene(ctx: Context, ms: Long, tur: Int, i: Int = -1) { val u = ctx.applicationContext
@@ -154,33 +168,26 @@ class SoruAlici : BroadcastReceiver() {
         NamazSor.CEVAP -> NamazSor.oku(n)?.let { NamazSor.cevap(c, it, n.getIntExtra("cevap", 0)) } } }
 }
 
-/** Ekran kapalıyken bildirimin yerine açılan tam ekran sayfa. */
+/** Ekran kapalıyken ya da kilitliyken bildirimin yerine açılan tam ekran sayfa. */
 class SoruEkrani : AppCompatActivity() {
     private var o: NamazSor.Olay? = null
-    private val kapat = object : BroadcastReceiver() { override fun onReceive(c: Context?, n: Intent?) { val x = o ?: return finish(); if (n?.getIntExtra("i", -1) == x.i) finish() } }
-    override fun onCreate(b: Bundle?) { super.onCreate(b)
-        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
+    /** Sayfada sorulan namaz: vakit sayfasında bir önceki, soru sayfasında kendisi. */
+    private var soru: NamazSor.Olay? = null
+    private var cevaplandi = false
+    private val kapat = object : BroadcastReceiver() { override fun onReceive(c: Context?, n: Intent?) { val x = o ?: return finish(); if (cevaplandi) return; val i = n?.getIntExtra("i", -1)
+        if (i == x.i) finish() else if (i == soru?.i) ciz(intent) } } // soru bildirimden cevaplandı
+    override fun onCreate(b: Bundle?) { super.onCreate(b); VakitEkrani.kilitUstu(this)
         androidx.core.content.ContextCompat.registerReceiver(this, kapat, IntentFilter(NamazSor.KAPAT), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED); ciz(intent) }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); ciz(i) }
     private fun ciz(n: Intent) {
-        val x = NamazSor.oku(n) ?: return finish(); o = x; if (x.tur == NamazSor.VAKIT) return vakitCiz(x); val dp = resources.displayMetrics.density; fun px(v: Int) = (v * dp).toInt()
-        val (ust, alt) = when (x.i) { 0 -> 0xFF14213F to 0xFFB5607A; 1 -> 0xFF17629A to 0xFF4F93B4; 2 -> 0xFF7A4B2A to 0xFFC28A44; 3 -> 0xFF3A1F4E to 0xFFC8553F; else -> 0xFF070D22 to 0xFF24386B }
-        window.statusBarColor = Color.TRANSPARENT; window.navigationBarColor = Color.TRANSPARENT; androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
-        fun yazi(s: String, sp: Float, kalin: Int, renk: Int = Color.WHITE) = TextView(this).apply { text = s; textSize = sp; setTextColor(renk); gravity = Gravity.CENTER; typeface = Yazi.tf(this@SoruEkrani, kalin) }
-        val k = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(px(28), px(60), px(28), px(48)); background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(ust.toInt(), alt.toInt())) }
-        val (b, y) = NamazSor.metin(this, x)
-        k.addView(ImageView(this).apply { setImageResource(R.drawable.ic_ezan); setColorFilter(0xE6FFFFFF.toInt()) }, LinearLayout.LayoutParams(px(104), px(104)))
-        k.addView(yazi(b, 32f, 650).apply { setPadding(0, px(24), 0, px(10)) }); k.addView(yazi(y, 16f, 450, 0xE6FFFFFF.toInt()))
-        fun dugme(s: String, dolu: Boolean, ustDp: Int, f: () -> Unit) = k.addView(yazi(s, 18f, 650, if (dolu) 0xFF1B2440.toInt() else Color.WHITE).apply { setPadding(0, px(17), 0, px(17)); setOnClickListener { f() }
-            background = GradientDrawable().apply { cornerRadius = px(32).toFloat(); if (dolu) setColor(0xF2FFFFFF.toInt()) else { setColor(0x26FFFFFF); setStroke(px(1), 0x66FFFFFF) } } },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = px(ustDp) })
-        val d = NamazSor.dugmeler(this, x)
-        d.forEachIndexed { j, (c, ad) -> dugme(ad, j == 0, if (j == 0) 52 else 12) { NamazSor.cevap(applicationContext, x, c); finish() } }
-        if (d.isEmpty()) dugme("Tamam", true, 52) { NamazSor.kapat(this, x.gun, x.i); finish() } else k.addView(yazi("Kapat", 15f, 500, 0xCCFFFFFF.toInt()).apply { setPadding(px(24), px(16), px(24), px(16)); setOnClickListener { finish() } })
-        setContentView(k) }
-    private fun vakitCiz(x: NamazSor.Olay) { val v = NamazSor.vakitNo(x.i); val an = NamazSor.baslangic(this, x.gun, x.i); val (b, _) = NamazSor.metin(this, x)
-        VakitEkrani.kur(this, v, VakitEkrani.BASLIK[v], Vakit.gun(this, Calendar.getInstance().apply { timeInMillis = an }).v[v], if (x.i == NamazSor.GUNES) "Kerahat vakti bitene kadar namaz kılınmaz" else b, an,
-            listOf(VakitEkrani.Dugme("Tamam", true) { NamazSor.kapat(this, x.gun, x.i); finish() })) }
+        val x = NamazSor.oku(n) ?: return finish(); o = x; cevaplandi = false
+        val v = NamazSor.vakitNo(x.i); val an = NamazSor.baslangic(this, x.gun, x.i); val (b, y) = NamazSor.metin(this, x); val vakit = x.tur == NamazSor.VAKIT
+        val s = if (vakit) NamazSor.onceki(this, an) else x; soru = s
+        VakitEkrani.kur(this, v, VakitEkrani.BASLIK[v], Vakit.gun(this, Calendar.getInstance().apply { timeInMillis = an }).v[v],
+            when { !vakit -> y; x.i == NamazSor.GUNES -> "Kerahat vakti bitene kadar namaz kılınmaz"; else -> b }, an,
+            listOf(VakitEkrani.Dugme(if (s == null) "Tamam" else "Kapat", s == null) { if (vakit) NamazSor.kapat(this, x.gun, x.i); finish() }),
+            soru = s?.let { q -> VakitEkrani.Soru(NamazSor.metin(this, q).first, NamazSor.dugmeler(this, q), { c -> cevaplandi = true; NamazSor.cevap(applicationContext, q, c, false) }) {
+                window.decorView.postDelayed({ if (cevaplandi) { if (vakit) NamazSor.kapat(this, x.gun, x.i); finish() } }, 1600) } }) }
     override fun onDestroy() { runCatching { unregisterReceiver(kapat) }; super.onDestroy() }
 }
 

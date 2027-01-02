@@ -1578,7 +1578,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
     override fun onResume() {
-        super.onResume(); KilitParallax.donus(this); KilitParallax.sor(this)
+        super.onResume(); KilitParallax.donus(this); val parallaxSordu = KilitParallax.sor(this)
         sm = getSystemService(SENSOR_SERVICE) as? SensorManager
         if (st.parallaxAcik) egimSensoru(this, sm)?.let { sm?.registerListener(dinleyici, it, SensorManager.SENSOR_DELAY_GAME) }
         // Geri dönüldüğünde geri sayım ve kıble pusulası yeniden başlar
@@ -1588,7 +1588,7 @@ class MainActivity : AppCompatActivity() {
         if (!Konum.secildi(this) && Konum.izinVar(this)) Konum.otomatikAyarla(this, true)
         if (Konum.otomatik(this) && Konum.izinVar(this) && Konum.zamaniGeldi(this)) konumBul(false)
         uyariDenetle()
-        if (intent.action == Intent.ACTION_MAIN) { guncelKalsinSor(); otoHatirlat(); soruIzni() }
+        if (intent.action == Intent.ACTION_MAIN) { guncelKalsinSor(); otoHatirlat(); soruIzni(); if (!parallaxSordu) kilitEzanSor() }
         if (sonucGoster && sonucPencere?.isShowing != true) birakSonucu()
         // Saat isteniyor ama canlı duvar kâğıdımız kurulu değilse kilit ekranında saat görünmez: her açılışta bir kez hatırlat.
         val canli = runCatching { WallpaperManager.getInstance(this).wallpaperInfo?.packageName == packageName }.getOrDefault(false)
@@ -1639,6 +1639,19 @@ class MainActivity : AppCompatActivity() {
                 if (konum) { Konum.otomatikAyarla(this, true); if (Konum.izinVar(this)) { konumBul(true); arkaKonumIste() } else konumIzni.launch(arrayOf(android.Manifest.permission.ACCESS_COARSE_LOCATION)) } else akisBitti() }
             .setNegativeButton("Sonra") { _, _ -> bitti() }.setOnCancelListener { bitti() }.show()
     }
+    /** Ezan sayfası kilit ekranında açılamıyorsa eksik izni ister: izin yokken telefon sayfayı ancak kilit açılınca gösterir. */
+    private fun kilitEzanSor() {
+        if (soruAcik) return
+        val ne = EzanKontrol.kilitEksik(this) ?: return; if (!EzanKontrol.kilitSorulabilir(this)) return
+        soruAcik = true
+        AlertDialog.Builder(this).setTitle("Ezan sayfası kilit ekranında açılsın")
+            .setMessage("Telefon şu an buna izin vermiyor; sayfa ancak kilidi açınca görünür.\n\n" + when (ne) {
+                EzanKontrol.Is.XIAOMI_KILIT -> "Açılacak ekranda şu iki izni \"İzin ver\" yapın:\n\n• Kilit ekranında görüntüle\n• Arka planda çalışırken yeni pencereler açın"
+                EzanKontrol.Is.TAM_EKRAN -> "Açılacak ekranda Huzur Vakti için tam ekran bildirim iznini açın."
+                else -> "Açılacak ekranda, varsa \"Kilit ekranında göster\" ve \"Arka planda açılır pencere\" izinlerini açın." })
+            .setPositiveButton("Ayarı aç") { _, _ -> soruAcik = false; kilitIzinAc(ne) }.setNegativeButton("Sonra") { _, _ -> soruAcik = false }.setOnCancelListener { soruAcik = false }.show()
+    }
+    private fun kilitIzinAc(ne: EzanKontrol.Is) { EzanKontrol.kilitGosterildi(this); ezanDuzelt(ne) }
     /** Konum izni verilmiş ama uygulamadaki düğme kapalı kalmışsa bir kez sorulur. */
     private fun otoHatirlat() {
         if (soruAcik || !Konum.hatirlatilmali(this)) return
@@ -2794,10 +2807,10 @@ class MainActivity : AppCompatActivity() {
         fun yaz(ad: String, izin: Boolean = false): (Boolean) -> Unit = { v -> NamazSor.ayarla(this, ad, v); if (v && izin && !bildirimAcik()) bildirimAyari(); kaydir.post { if (sayfa == 19) yenile() } }
         val a = kart(); satir(a, "🔔", "Vakit girince vakit sayfasını göster", anahtar(vb, yaz("vakit", true)))
         satir(a, "❓", "\"Namazı kıldınız mı?\" diye sor", anahtar(sor, yaz("sor", true)), !(vb || sor))
-        if (vb || sor) satir(a, "🌙", "Ekran kapalıyken tam ekran göster", anahtar(NamazSor.tamEkran(this), yaz("tamEkran")), true); ekle(a, 16)
+        if (vb || sor) satir(a, "🌙", "Ekran kapalı ya da kilitliyken tam ekran göster", anahtar(NamazSor.tamEkran(this), yaz("tamEkran")), true); ekle(a, 16)
         if (vb || sor) { val eksik = ArrayList<Triple<String, String, () -> Unit>>()
             if (!bildirimAcik() || NamazSor.kanalKapali(this)) eksik += Triple("🔔", "Bildirimlere izin ver", { bildirimAyari() })
-            if (NamazSor.tamEkran(this) && !EzanKontrol.tamEkranIzni(this)) eksik += Triple("🌙", "Tam ekran bildirime izin ver") { if (Build.VERSION.SDK_INT >= 34) runCatching { startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))) } }
+            EzanKontrol.kilitEksik(this)?.let { ne -> eksik += Triple("🌙", if (ne == EzanKontrol.Is.TAM_EKRAN) "Tam ekran bildirime izin ver" else "Kilit ekranında göstermeye izin ver") { kilitIzinAc(ne) } }
             if (!(getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)) eksik += Triple("🔋", "Pil kısıtlamasını kaldır", { pilAyari() })
             if (eksik.isNotEmpty()) { bolum("Bildirimin aksamaması için"); val k = kart(); eksik.forEachIndexed { i, (ik, ad, f) -> satir(k, ik, ad, deger("Aç"), i == eksik.lastIndex) { f() } }; ekle(k, 0) } }
         if (sor) { bolum("Ne zaman sorulsun"); val k = kart(); val g = NamazSor.gecikme(this)
@@ -2806,7 +2819,7 @@ class MainActivity : AppCompatActivity() {
         if (vb || sor) { bolum("Hangi vakitler"); val v = kart(); for (i in 0..4) satir(v, "🕌", Kaza.ADLAR[i], anahtar(NamazSor.ayar(this, "v$i", true), yaz("v$i")), !vb && i == 4)
             if (vb) satir(v, "🌅", "Güneşin doğuşu", anahtar(NamazSor.vakitAcik(this, NamazSor.GUNES), yaz("v${NamazSor.GUNES}")), true); ekle(v, 0) }
         if (vb || sor) { val k = kart(); satir(k, "🧪", "10 saniye sonra dene", deger(""), true) { if (!bildirimAcik()) bildirimAyari() else { NamazSor.dene(this, 10_000L, if (vb) NamazSor.VAKIT else NamazSor.SOR); Toast.makeText(this, "Ekranı kapatırsanız tam ekran, açık bırakırsanız üstten bildirim gelir.", Toast.LENGTH_LONG).show() } }; ekle(k, 16)
-            not("Telefonu kullanırken bildirim üstten iner, ekran kapalıyken tam sayfa açılır." + (if (sor) " \"Henüz kılmadım\" derseniz 30 dakika sonra yeniden sorulur. Vakit çıkınca \"Kılmadım\" derseniz namaz kaza borcuna eklenir. Sabah ve yatsının son sorusu saat 09.00'dan önce gelmez." else "") + (if (vb) " Ezanı açık olan vakitlerde ayrıca vakit bildirimi gönderilmez." else "") + if (sor && Kaza.kilitli(this)) " Kaza bölümü kilitli olduğu için soru tam ekran açılmaz, kilit ekranında da içeriği gizli kalır." else "") }
+            not("Telefonu kullanırken bildirim üstten iner, ekran kapalı ya da kilitliyken tam sayfa açılır." + (if (sor) " \"Henüz kılmadım\" derseniz 30 dakika sonra yeniden sorulur. Yeni vakit girince açılan sayfada bir önceki namaz da sorulur; \"Kılmadım\" derseniz namaz kaza borcuna eklenir. Sabah ve yatsının son sorusu saat 09.00'dan önce gelmez." else "") + (if (vb) " Ezanı açık olan vakitlerde ayrıca vakit bildirimi gönderilmez." else "") + if (sor && Kaza.kilitli(this)) " Kaza bölümü kilitli olduğu için soru tam ekran açılmaz, kilit ekranında da içeriği gizli kalır." else "") }
     }
     /** Simgeye basılı tutunca açılan listenin seçimi. */
     private fun kisayolSec() { val h = Kisayollar.HEPSI; val sec = Kisayollar.secili(this).map { it.id }.toMutableSet()

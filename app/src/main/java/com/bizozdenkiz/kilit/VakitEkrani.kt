@@ -1,9 +1,11 @@
 package com.bizozdenkiz.kilit
 
+import android.app.KeyguardManager
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.PowerManager
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -12,6 +14,9 @@ import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import java.time.LocalDate
 import java.util.Calendar
 
@@ -21,6 +26,27 @@ import java.util.Calendar
  */
 object VakitEkrani {
     class Dugme(val ad: String, val dolu: Boolean, val tik: () -> Unit)
+    /** Sayfadaki "namazı kıldınız mı?" kutusu. [cevapla] seçilen düğmenin sonucunu yazı olarak döndürür, sonra [bitti] çağrılır. */
+    class Soru(val metin: String, val dugmeler: List<Pair<Int, String>>, val cevapla: (Int) -> String, val bitti: () -> Unit)
+
+    /** Vakit sayfası açık: hareketli kilit ekranı ([KilitParallax]) bu sırada üstüne açılmaz. */
+    @Volatile var acik = false; private set
+    /** Sayfayı kilidin üstünde gösterir ve telefon buna izin vermediyse bunu kaydeder ([EzanKontrol.kilitEksik]). */
+    fun kilitUstu(a: AppCompatActivity) {
+        if (Build.VERSION.SDK_INT >= 27) { a.setShowWhenLocked(true); a.setTurnScreenOn(true) }
+        else @Suppress("DEPRECATION") a.window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        val km = a.getSystemService(KeyguardManager::class.java); val pm = a.getSystemService(PowerManager::class.java)
+        acik = true
+        a.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) { acik = true }
+            override fun onResume(owner: LifecycleOwner) { if (pm.isInteractive && km.isKeyguardLocked) EzanKontrol.kilitEngeli(a, false) }
+            // Kullanıcı kilidi açıp başka yere geçtiyse sayfa arkada kalmıştır
+            override fun onStop(owner: LifecycleOwner) { if (pm.isInteractive && !km.isKeyguardLocked) acik = false }
+            override fun onDestroy(owner: LifecycleOwner) { acik = false }
+        })
+        // Ekran yandığı hâlde sayfa kilidin arkasında kaldıysa telefon izin vermiyordur
+        a.window.decorView.postDelayed({ if (!a.isFinishing && !a.isDestroyed && pm.isInteractive && km.isKeyguardLocked && !a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) EzanKontrol.kilitEngeli(a, true) }, 4000)
+    }
 
     /** Vakte göre uygulamanın kendi görselleri (assets/foto); her gün sıradaki gelir. */
     private val GORSEL = arrayOf(
@@ -58,7 +84,7 @@ object VakitEkrani {
      * Sayfayı kurar. [saat] büyük saat, [aciklama] altındaki satır (boşsa görünmez), [an] gösterilen vaktin günü için.
      * Yazı büyütülmüş ya da küçük ekranlarda sayfa kayar, düğmeler hep altta kalır.
      */
-    fun kur(a: AppCompatActivity, vakit: Int, baslik: String, saat: String, aciklama: String, an: Long, dugmeler: List<Dugme>, dip: String? = null) {
+    fun kur(a: AppCompatActivity, vakit: Int, baslik: String, saat: String, aciklama: String, an: Long, dugmeler: List<Dugme>, dip: String? = null, soru: Soru? = null) {
         val dp = a.resources.displayMetrics.density; fun px(v: Int) = (v * dp).toInt()
         val w = a.window; val renk = VURGU[vakit]
         w.statusBarColor = Color.TRANSPARENT; w.navigationBarColor = Color.TRANSPARENT
@@ -116,10 +142,16 @@ object VakitEkrani {
         val kay = ScrollView(a).apply { isFillViewport = true; isVerticalScrollBarEnabled = false; addView(ic, FrameLayout.LayoutParams(TAM, TAM)) }
 
         val alt = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; setPadding(px(22), px(4), px(22), px(14)) }
-        alt.addView(LinearLayout(a).apply { dugmeler.forEachIndexed { j, d -> addView(yazi(d.ad, 17f, 650, if (d.dolu) 0xFF1B2440.toInt() else Color.WHITE).apply { if (d.dolu) setShadowLayer(0f, 0f, 0f, 0)
+        fun sira(l: List<Dugme>) = LinearLayout(a).apply { l.forEachIndexed { j, d -> addView(yazi(d.ad, 17f, 650, if (d.dolu) 0xFF1B2440.toInt() else Color.WHITE).apply { if (d.dolu) setShadowLayer(0f, 0f, 0f, 0)
             setPadding(px(8), px(16), px(8), px(16)); background = if (d.dolu) cam(30, 0xF2FFFFFF.toInt(), 0) else cam(30, 0x40101626, 0x80FFFFFF.toInt()); isClickable = true; isFocusable = true
             ViewCompat.setAccessibilityDelegate(this, object : androidx.core.view.AccessibilityDelegateCompat() { override fun onInitializeAccessibilityNodeInfo(v: View, i: androidx.core.view.accessibility.AccessibilityNodeInfoCompat) { super.onInitializeAccessibilityNodeInfo(v, i); i.className = Button::class.java.name } })
-            setOnClickListener { d.tik() } }, LinearLayout.LayoutParams(0, SAR, 1f).apply { if (j > 0) marginStart = px(10) }) } }, lp(TAM, 4))
+            setOnClickListener { d.tik() } }, LinearLayout.LayoutParams(0, SAR, 1f).apply { if (j > 0) marginStart = px(10) }) } }
+        // Namaz sorusu: kaydırmadan görünsün diye düğmelerin hemen üstünde
+        if (soru != null) alt.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; background = cam(22, 0xB3101626.toInt(), (renk and 0x00FFFFFF) or 0x99000000.toInt()); setPadding(px(14), px(13), px(14), px(14))
+            addView(yazi(soru.metin, 18f, 650), lp(TAM, 0))
+            soru.dugmeler.mapIndexed { j, (c, ad) -> Dugme(ad, j == 0) { val m = soru.cevapla(c); removeAllViews(); addView(yazi("✓ $m", 17f, 650, renk).apply { ViewCompat.setAccessibilityLiveRegion(this, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE) }, lp(TAM, 0)); soru.bitti() } }
+                .chunked(2).forEach { addView(sira(it), lp(TAM, 11)) } }, lp(TAM, 6))
+        alt.addView(sira(dugmeler), lp(TAM, if (soru != null) 10 else 4))
         if (dip != null) alt.addView(yazi(dip, 12.5f, 450, 0xBFFFFFFF.toInt()), lp(TAM, 9))
         kok.addView(LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; addView(kay, LinearLayout.LayoutParams(TAM, 0, 1f)); addView(alt, LinearLayout.LayoutParams(TAM, SAR))
             ViewCompat.setOnApplyWindowInsetsListener(this) { v, i -> val b = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()); v.setPadding(b.left, b.top, b.right, b.bottom); i } }, FrameLayout.LayoutParams(TAM, TAM))

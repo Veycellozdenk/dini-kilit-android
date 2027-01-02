@@ -268,13 +268,13 @@ class Calar : Service() {
     }
 }
 
-/** Ezan okunurken kilit ekranının üstünde açılan sayfa. Ses bitince kendiliğinden kapanır. */
+/** Ezan okunurken kilit ekranının üstünde açılan sayfa. Ses bitince kendiliğinden kapanır; önceki namazın sorusu cevapsızsa cevap için açık kalır. */
 class EzanEkrani : AppCompatActivity() {
-    private val bitti = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) = finish() }
+    private var soruVar = false
+    private val bitti = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (isFinishing) return; if (soruVar) ciz(intent) else if (!cevaplandi) finish() } }
+    private var cevaplandi = false
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
-        if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onCreate(b); VakitEkrani.kilitUstu(this)
         androidx.core.content.ContextCompat.registerReceiver(this, bitti, IntentFilter(Calar.BITTI), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         ciz(intent)
     }
@@ -282,16 +282,23 @@ class EzanEkrani : AppCompatActivity() {
     private fun ciz(i: Intent) {
         val a = i.getStringExtra("id")?.let { Alarmlar.bul(this, it) } ?: return finish()
         val an = i.getLongExtra("an", System.currentTimeMillis()); val (_, acik) = Alarmlar.metin(this, a, an)
-        fun gonder(kom: String) { runCatching { startService(Intent(this, Calar::class.java).setAction(kom)) }; finish() }
+        val caliyor = Calar.calan != null; val s = NamazSor.onceki(this, an); soruVar = s != null; cevaplandi = false
+        // Ezan bitince ekran açık tutulmaz
+        if (caliyor) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        fun gonder(kom: String) = runCatching { startService(Intent(this, Calar::class.java).setAction(kom)) }
         // Vaktinde okunan ezanda o günün resmî vakti, öne ya da sonraya alınmış ezanda çalış saati büyük yazılır
         val v = a.vakit.coerceIn(0, 5); val vaktinde = a.vakit < 6 && a.fark == 0
         val saat = if (vaktinde) Vakit.gun(this, java.util.Calendar.getInstance().apply { timeInMillis = an }).v[v] else java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(an))
         val aciklama = acik.substringBeforeLast(" · ").let { if (vaktinde) it.replace(" ($saat)", "") else it }
         VakitEkrani.kur(this, v, if (vaktinde) VakitEkrani.BASLIK[v] else a.ad, saat, aciklama, an,
-            listOf(VakitEkrani.Dugme("Durdur", true) { gonder(Calar.DUR) }, VakitEkrani.Dugme("5 dk ertele", false) { gonder(Calar.ERTELE) }),
-            if (Alarmlar.ayar(this, "cevir", true)) "Telefonu yüzüstü çevirince de susar" else null)
+            // Durdur yalnız sesi keser: soru varsa sayfa cevap için kalır ([bitti])
+            if (caliyor) listOf(VakitEkrani.Dugme("Durdur", s == null) { gonder(Calar.DUR); if (!soruVar) finish() }, VakitEkrani.Dugme("5 dk ertele", false) { gonder(Calar.ERTELE); finish() })
+            else listOf(VakitEkrani.Dugme(if (s == null) "Tamam" else "Kapat", s == null) { finish() }),
+            if (caliyor && Alarmlar.ayar(this, "cevir", true)) "Telefonu yüzüstü çevirince de susar" else null,
+            s?.let { q -> VakitEkrani.Soru(NamazSor.metin(this, q).first, NamazSor.dugmeler(this, q), { c -> soruVar = false; NamazSor.cevap(applicationContext, q, c, false) }) {
+                if (Calar.calan == null) { cevaplandi = true; window.decorView.postDelayed({ if (cevaplandi) finish() }, 1600) } } })
     }
     /** Ses tuşları ezanı susturur. */
-    override fun onKeyDown(kod: Int, e: KeyEvent?): Boolean { if (kod == KeyEvent.KEYCODE_VOLUME_DOWN || kod == KeyEvent.KEYCODE_VOLUME_UP) { Calar.durdur(this); finish(); return true }; return super.onKeyDown(kod, e) }
+    override fun onKeyDown(kod: Int, e: KeyEvent?): Boolean { if (Calar.calan != null && (kod == KeyEvent.KEYCODE_VOLUME_DOWN || kod == KeyEvent.KEYCODE_VOLUME_UP)) { Calar.durdur(this); if (!soruVar) finish(); return true }; return super.onKeyDown(kod, e) }
     override fun onDestroy() { runCatching { unregisterReceiver(bitti) }; super.onDestroy() }
 }

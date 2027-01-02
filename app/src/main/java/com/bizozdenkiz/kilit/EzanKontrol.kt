@@ -18,6 +18,20 @@ object EzanKontrol {
     /** [vakit] kanalı kapatılmış ya da ekrana düşmeyecek kadar kısılmışsa bildirim de eksik sayılır. */
     fun bildirimAcik(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).let { it.areNotificationsEnabled() && it.getNotificationChannel("vakit").let { k -> k == null || k.importance >= NotificationManager.IMPORTANCE_HIGH } }
     fun tamEkranIzni(ctx: Context) = Build.VERSION.SDK_INT < 34 || ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+    private fun sp(ctx: Context) = ctx.getSharedPreferences("soru", Context.MODE_PRIVATE)
+    /** Vakit sayfası açıldı ama kilidin arkasında kaldı mı ([VakitEkrani.kilitUstu] yazar). */
+    fun kilitEngeli(ctx: Context, v: Boolean) { if (sp(ctx).getBoolean("kilitEngel", false) != v) sp(ctx).edit().putBoolean("kilitEngel", v).apply() }
+    /** Vakit ya da ezan sayfasının kilit ekranında açılması isteniyor ama izin eksik: TAM_EKRAN, XIAOMI_KILIT, ARKA_PLAN (öteki telefonlarda uygulama ayarı); eksik yoksa null. */
+    fun kilitEksik(ctx: Context): Is? {
+        val istenen = NamazSor.tamEkran(ctx) && (NamazSor.vakitBildir(ctx) || NamazSor.acik(ctx)) || Alarmlar.ayar(ctx, "tamEkran", true) && Alarmlar.liste(ctx).any { it.acik && it.grup == Alarmlar.EZAN }
+        val engel = sp(ctx).getBoolean("kilitEngel", false)
+        return when { !istenen -> null; !tamEkranIzni(ctx) -> Is.TAM_EKRAN
+            Degistirici.xiaomi -> if (KilitParallax.xiaomiIzin(ctx).let { it == false || it == null && !sp(ctx).getBoolean("xiaomiGosterildi", false) } || engel) Is.XIAOMI_KILIT else null
+            engel -> Is.ARKA_PLAN; else -> null } }
+    /** İzin sayfası açıldı: bir sonraki vakitte yeniden denenir. */
+    fun kilitGosterildi(ctx: Context) = sp(ctx).edit().remove("kilitEngel").putBoolean("xiaomiGosterildi", true).apply()
+    /** Açılıştaki hatırlatma en çok günde bir gelir. */
+    fun kilitSorulabilir(ctx: Context): Boolean { val s = System.currentTimeMillis(); return if (s - sp(ctx).getLong("kilitSoruldu", 0L) < 20 * 3600_000L) false else { sp(ctx).edit().putLong("kilitSoruldu", s).apply(); true } }
     fun pilSerbest(ctx: Context) = (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(ctx.packageName)
     private fun tamSessiz(ctx: Context) = ctx.getSystemService(NotificationManager::class.java).currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_NONE
     private fun ses(ctx: Context) = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
